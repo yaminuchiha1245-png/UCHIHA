@@ -84,7 +84,7 @@ async function tools() {
 /* Once the app has started. */
 window.previewReady = () => {
   const D = window.Daftar; D.exports.onPages = (list) => { pages = list.slice(0, 10).map((c) => { const k = 1000 / c.width, q = document.createElement('canvas'); q.width = 1000; q.height = Math.round(c.height * k); const g = q.getContext('2d'); g.imageSmoothingQuality = 'high'; g.drawImage(c, 0, 0, q.width, q.height); return q.toDataURL('image/jpeg', 0.86); }); };
-  D.ui.on({ 'pv-tools': tools, 'pv-save': () => made && saveFile(made.name, made.bytes.slice()), 'pv-zoom': () => { const b = document.querySelector('.pvp'); b.classList.toggle('big'); b.scrollLeft = b.classList.contains('big') ? -1 : 0; } });
+  D.ui.on({ 'pv-tools': tools, 'pv-save': () => made && saveFile(made.name, made.bytes.slice()), 'pv-zoom': () => { const b = document.querySelector('.pvp'); b.classList.toggle('pan', b.classList.toggle('big')); b.scrollLeft = b.classList.contains('big') ? -1 : 0; } });
   const hint = document.getElementById('pvh'), code = { 'new-shop': 'SHOP-PREVIEW', 'new-partner': 'PARTNER-PREVIEW' }[kind], gate = document.getElementById('gate');
   const look = () => { const at = D.gate.open ? D.gate.name : ''; hint.textContent = at === 'lock' && kind === 'demo' ? 'معاينة ببيانات تجريبية. الرمز 1234' : at === 'activate' && code ? 'كود التجربة مكتوب، اضغط تفعيل' : at === 'newpin' || at === 'setup' ? 'معاينة، اكتب ما تريد' : ''; const room = hint.textContent ? 34 : 0; if (room !== look.room) { look.room = room; D.ui.fit(room, 0); } if (at === 'activate' && code) { const i = gate.querySelector('[name=code]'); if (i && !i.value) i.value = code; } };
   /* The sample shop is already complete when the lock opens. */

@@ -146,10 +146,13 @@ jobs:
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
+      - name: A tool that makes small copies of the pictures
+        run: npm install --no-save --no-audit --no-fund --prefix /tmp/tools sharp@0.34.5
       - name: The app on a real Android system
         uses: reactivecircus/android-emulator-runner@v2
         env:
           SHOTS: /tmp/phone-shots
+          NODE_PATH: /tmp/tools/node_modules
         with:
           api-level: ${{ matrix.api }}
           target: google_apis

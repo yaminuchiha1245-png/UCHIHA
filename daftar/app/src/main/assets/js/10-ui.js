@@ -153,13 +153,14 @@ function sheet(o) {
 }
 const blurIn = (el) => { if (el.contains(document.activeElement)) document.activeElement.blur(); };
 function closeSheets() { while (sheets.length) sheets[sheets.length - 1].close(); }
-/* A drag is ours from its first move, by preventDefault: once the browser takes it for a scroll it reports the finger only
+/* In every drag the lift says where the finger ended: a busy phone may not have reported its last steps.
+   A drag is ours from its first move, by preventDefault: once the browser takes it for a scroll it reports the finger only
    now and then. The CSS way (touch-action: pan-y or none) is not used: after a flick it swallows the next tap. */
 function drag(h) {
   const el = h.el; let y0 = 0, dy = 0, t0 = 0, on = false, ok = false; if (h.o.side) { dragSide(h); return; }
   el.addEventListener('touchstart', (e) => { if (e.touches.length > 1) return; const sc = e.target.closest('.sc'); ok = !e.target.closest('[data-nodrag]') && (!sc || sc.scrollTop <= 0); y0 = e.touches[0].clientY; t0 = e.timeStamp; dy = 0; on = false; }, { passive: true });
   el.addEventListener('touchmove', (e) => { if (!ok) return; dy = e.touches[0].clientY - y0; if (!on) { if (dy < -4) { ok = false; return; } if (dy > 0 && e.cancelable) e.preventDefault(); if (dy < 9) return; on = true; el.style.transition = 'none'; blurIn(el); } if (e.cancelable) e.preventDefault(); el.style.transform = 'translateY(' + Math.max(0, dy - 9) + 'px)'; }, { passive: false });
-  const end = (e) => { if (!on) return; on = false; el.style.transition = ''; const fast = dy > 40 && dy / Math.max(1, e.timeStamp - t0) > 0.55; if (e.type === 'touchend' && (dy > el.offsetHeight * 0.34 || fast)) { el.style.transform = 'translateY(100%)'; h.close(); } else el.style.transform = ''; };
+  const end = (e) => { if (!on) return; on = false; el.style.transition = ''; if (e.type === 'touchend') dy = e.changedTouches[0].clientY - y0; const fast = dy > 40 && dy / Math.max(1, e.timeStamp - t0) > 0.55; if (e.type === 'touchend' && (dy > el.offsetHeight * 0.34 || fast)) { el.style.transform = 'translateY(100%)'; h.close(); } else el.style.transform = ''; };
   el.addEventListener('touchend', end); el.addEventListener('touchcancel', end);
 }
 /* The side menu follows the finger to the right and closes. */
@@ -167,7 +168,7 @@ function dragSide(h) {
   const el = h.el; let x0 = 0, y0 = 0, dx = 0, t0 = 0, on = false, ok = false;
   h.wrap.addEventListener('touchstart', (e) => { x0 = e.touches[0].clientX; y0 = e.touches[0].clientY; t0 = e.timeStamp; dx = 0; on = false; ok = true; }, { passive: true });
   h.wrap.addEventListener('touchmove', (e) => { if (!ok) return; dx = e.touches[0].clientX - x0; if (!on) { const v = Math.abs(e.touches[0].clientY - y0); if (v > 12) { ok = false; return; } if (dx > v && e.cancelable) e.preventDefault(); if (dx < 10) return; on = true; el.style.transition = 'none'; } if (e.cancelable) e.preventDefault(); el.style.transform = 'translateX(' + Math.max(0, dx - 10) + 'px)'; }, { passive: false });
-  const end = (e) => { if (!on) return; on = false; el.style.transition = ''; if (e.type === 'touchend' && (dx > el.offsetWidth * 0.32 || (dx > 40 && dx / Math.max(1, e.timeStamp - t0) > 0.5))) { el.style.transform = 'translateX(100%)'; h.close(); } else el.style.transform = ''; };
+  const end = (e) => { if (!on) return; on = false; el.style.transition = ''; if (e.type === 'touchend') dx = e.changedTouches[0].clientX - x0; if (e.type === 'touchend' && (dx > el.offsetWidth * 0.32 || (dx > 40 && dx / Math.max(1, e.timeStamp - t0) > 0.5))) { el.style.transform = 'translateX(100%)'; h.close(); } else el.style.transform = ''; };
   h.wrap.addEventListener('touchend', end); h.wrap.addEventListener('touchcancel', end);
 }
 /* On the main pages a finger drawn in from the right edge pulls the side menu with it. Phones that use the very edge
@@ -176,7 +177,7 @@ function dragSide(h) {
   let x0 = 0, y0 = 0, t0 = 0, dx = 0, ok = false, h = null; const w = () => document.querySelector('#app').getBoundingClientRect().right;
   document.addEventListener('touchstart', (e) => { ok = e.touches.length === 1 && !sheets.length && !stack.length && !!tab && !D.gate?.open && !!acts.drawer && e.touches[0].clientX > w() - 60 && !e.target.closest('[data-scrub]'); x0 = e.touches[0].clientX; y0 = e.touches[0].clientY; t0 = e.timeStamp; h = null; dx = 0; }, { passive: true });
   document.addEventListener('touchmove', (e) => { if (!ok) return; dx = x0 - e.touches[0].clientX; if (!h) { const v = Math.abs(e.touches[0].clientY - y0); if (v > 14) { ok = false; return; } if (dx > v && e.cancelable) e.preventDefault(); if (dx < 12) return; h = acts.drawer(); h.el.style.animation = 'none'; h.el.style.transition = 'none'; } else if (e.cancelable) e.preventDefault(); h.el.style.transform = 'translateX(' + Math.max(0, h.el.offsetWidth - dx) + 'px)'; }, { passive: false });
-  const end = (e) => { if (!ok) return; ok = false; if (!h) return; const q = h; h = null; q.el.style.transition = ''; if (e.type === 'touchend' && (dx > q.el.offsetWidth * 0.4 || dx / Math.max(1, e.timeStamp - t0) > 0.4)) requestAnimationFrame(() => { q.el.style.transform = ''; }); else { q.el.style.transform = 'translateX(100%)'; q.close(); } };
+  const end = (e) => { if (!ok) return; ok = false; if (!h) return; const q = h; h = null; q.el.style.transition = ''; if (e.type === 'touchend') dx = x0 - e.changedTouches[0].clientX; if (e.type === 'touchend' && (dx > q.el.offsetWidth * 0.4 || dx / Math.max(1, e.timeStamp - t0) > 0.4)) requestAnimationFrame(() => { q.el.style.transform = ''; }); else { q.el.style.transform = 'translateX(100%)'; q.close(); } };
   document.addEventListener('touchend', end, { passive: true }); document.addEventListener('touchcancel', end, { passive: true });
 })();
 /* A question with one clear answer button. Resolves true only when it is pressed. */
@@ -228,12 +229,20 @@ UI.on({
 UI.back = () => { if (sheets.length) { sheets[sheets.length - 1].close(); return true; } if (D.gate?.open) return D.gate.back(); if (top()?.v.back?.(top())) return true; return back(); };
 window.appBack = () => { live2(); return UI.back(); };
 
+/* Nothing here scrolls sideways, so a sideways finger is kept from the browser: it would start an empty fling, and the tap after
+   it would be lost. As soon as the finger goes up or down enough, the page scrolls as always. */
+(function sideways() {
+  let x0 = 0, y0 = 0, way = 0; const FREE = 2;
+  document.addEventListener('touchstart', (e) => { way = e.touches.length === 1 && !e.target.closest?.('input,textarea,.pan') ? 0 : FREE; x0 = e.touches[0].clientX; y0 = e.touches[0].clientY; }, { passive: true });
+  document.addEventListener('touchmove', (e) => { if (way === FREE || !e.cancelable) return; if (!way) { const dx = Math.abs(e.touches[0].clientX - x0), dy = Math.abs(e.touches[0].clientY - y0); if (dx < 3 && dy < 3) return; if (dy > dx * 0.6) { way = FREE; return; } if (dx > 30) way = 1; } e.preventDefault(); }, { passive: false });
+})();
+
 /* ---- pull down to sync ---- */
 (function pull() {
   let y0 = 0, on = false, ok = false, dy = 0, pg = null; const host = () => $('#pages'), mark = () => $('#pull');
   document.addEventListener('touchstart', (e) => { ok = false; if (sheets.length || D.gate?.open || !S.linked()) return; pg = top(); const sc = pg && $('.sc', pg.el); if (!pg?.v.pull || !sc || sc.scrollTop > 0 || !sc.contains(e.target) || !host().contains(e.target)) return; ok = true; on = false; dy = 0; y0 = e.touches[0].clientY; }, { passive: true });
   document.addEventListener('touchmove', (e) => { if (!ok) return; dy = e.touches[0].clientY - y0; if (!on) { if (dy < 0) { ok = false; return; } if (dy > 0 && e.cancelable) e.preventDefault(); if (dy < 14) return; on = true; } else if (e.cancelable) e.preventDefault(); const k = Math.min(1, dy / 130); mark().style.transform = 'translate(-50%,' + (k * 74 - 52) + 'px) rotate(' + k * 270 + 'deg)'; mark().style.opacity = k; }, { passive: false });
-  const end = (e) => { if (!ok || !on) return; ok = on = false; const m = mark(); if (dy > 105 && e.type === 'touchend') { D.native?.haptic('tick'); m.classList.add('spin'); D.sync.run({}).then((r) => { m.classList.remove('spin'); m.style.opacity = 0; m.style.transform = ''; toast(r ? 'كل شيء مزامن' : D.sync.statusView().title, r ? { good: true } : {}); }); } else { m.style.opacity = 0; m.style.transform = ''; } };
+  const end = (e) => { if (!ok || !on) return; ok = on = false; const m = mark(); if (e.type === 'touchend') dy = e.changedTouches[0].clientY - y0; if (dy > 105 && e.type === 'touchend') { D.native?.haptic('tick'); m.classList.add('spin'); D.sync.run({}).then((r) => { m.classList.remove('spin'); m.style.opacity = 0; m.style.transform = ''; toast(r ? 'كل شيء مزامن' : D.sync.statusView().title, r ? { good: true } : {}); }); } else { m.style.opacity = 0; m.style.transform = ''; } };
   document.addEventListener('touchend', end, { passive: true }); document.addEventListener('touchcancel', end, { passive: true });
 })();
 

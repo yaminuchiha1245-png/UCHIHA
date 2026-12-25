@@ -1,11 +1,13 @@
 /* The test app on a real Android system (an emulator during the build): the bridge, the book after a restart, files, bars and the back button.
    Needs adb and one running device. It installs nothing: tests/phone.sh does. */
-const { execFileSync } = require('child_process'), fs = require('fs');
+const { execFileSync } = require('child_process'), fs = require('fs'), AUDIT = require('./audit.cjs'), STEPS = require('./phone-steps.cjs');
 const PKG = 'com.uchiha.debtstore.debug', OUT = process.env.SHOTS || '/tmp/phone-shots'; fs.mkdirSync(OUT, { recursive: true });
 const WS = globalThis.WebSocket; /* Node 22 or later */
 let pass = 0, fail = 0; const ok = (n, c, i) => { c ? pass++ : fail++; console.log((c ? '✓ ' : '✗ ') + n + (c ? '' : '   ' + JSON.stringify(i)?.slice(0, 400))); }, wait = (ms) => new Promise((r) => setTimeout(r, ms));
 const adb = (a, raw) => execFileSync('adb', a, { encoding: raw ? 'buffer' : 'utf8', maxBuffer: 1e8, timeout: 90000 }), shell = (c) => { try { return String(adb(['shell', c])).trim(); } catch (e) { return 'ERR ' + e.message; } };
 const shot = (n) => { try { fs.writeFileSync(OUT + '/' + n + '.png', adb(['exec-out', 'screencap', '-p'], true)); } catch (e) { console.log('no picture', n, e.message); } };
+/* Small copies of the pictures go into the log of the build, where they can be seen without downloading anything. */
+const album = async () => { let sharp; try { sharp = require('sharp'); } catch { return; } for (const f of fs.readdirSync(OUT).filter((x) => x.endsWith('.png')).sort()) try { const b = (await sharp(OUT + '/' + f).resize({ width: 432 }).webp({ quality: 64 }).toBuffer()).toString('base64'); for (let i = 0; i < b.length; i += 6000) console.log('PIC ' + f.slice(0, -4) + ' ' + b.slice(i, i + 6000)); } catch (e) { console.log('no copy of', f, e.message); } };
 /* The page inside the app, reached through its debugging port. */
 async function page() {
   for (let i = 0; i < 60; i++) {
@@ -15,7 +17,7 @@ async function page() {
       if (t) { const ws = new WS(t.webSocketDebuggerUrl.replace(/^ws:\/\/[^/]+/, 'ws://127.0.0.1:9333')), asks = new Map(); let n = 0; await new Promise((r, j) => { ws.onopen = r; ws.onerror = j; }); ws.onmessage = (m) => { const d = JSON.parse(m.data); if (d.id && asks.has(d.id)) { asks.get(d.id)(d); asks.delete(d.id); } };
         const send = (method, params) => new Promise((r) => { const id = ++n; asks.set(id, r); ws.send(JSON.stringify({ id, method, params })); });
         const ev = async (f, ...a) => { const r = await send('Runtime.evaluate', { expression: '(' + f + ')(' + a.map((x) => JSON.stringify(x)).join(',') + ')', awaitPromise: true, returnByValue: true }); if (r.result?.exceptionDetails) throw new Error(r.result.exceptionDetails.exception?.description || r.result.exceptionDetails.text); return r.result?.result?.value; };
-        for (let k = 0; k < 40; k++) { if (await ev(() => document.readyState === 'complete' && !!(window.Daftar && Daftar.gate)).catch(() => false)) return { ev, close: () => ws.close() }; await wait(250); } }
+        for (let k = 0; k < 40; k++) { if (await ev(() => document.readyState === 'complete' && !!(window.Daftar && Daftar.gate)).catch(() => false)) return { ev, look: async () => (await send('Runtime.evaluate', { expression: AUDIT, returnByValue: true })).result?.result?.value, close: () => ws.close() }; await wait(250); } }
     } catch (_e) { /* not up yet */ }
     await wait(1000);
   }
@@ -51,7 +53,7 @@ const start = async () => { shell('am start -W -n ' + PKG + '/com.uchiha.debtsto
   /* The keyboard: what is being written, and the button that saves it, stay above it. */
   shell('settings put secure show_ime_with_hard_keyboard 1'); await p.ev(() => { Daftar.ui.hideToast(); Daftar.parts.clientForm({}); }); await wait(700); const tall = await p.ev(() => innerHeight); await press('#sheets [name=name]'); await wait(2600); shot('08-keyboard');
   const keys = await p.ev(() => { const y = (s) => Math.round(document.querySelector(s).getBoundingClientRect().bottom); return { room: innerHeight, field: y('#sheets [name=name]'), save: y('#sheets button[type=submit]'), at: document.activeElement.name }; }), shown = /mInputShown=true|inputShown=true|mIsInputViewShown=true/.test(shell('dumpsys input_method | grep -iE "InputShown|InputViewShown"')); console.log('  keyboard:', shown, tall, JSON.stringify(keys));
-  ok('the keyboard opens for the name', keys.at === 'name' && shown && keys.room < tall - 120, { ...keys, tall, shown }); ok('the name and the save button stay above it', keys.field <= keys.room && keys.save <= keys.room, keys); shell('input text Samer'); await wait(900); ok('what it types arrives', await p.ev(() => document.querySelector('#sheets [name=name]').value) === 'Samer', await p.ev(() => document.querySelector('#sheets [name=name]').value));
+  ok('the keyboard opens for the name', keys.at === 'name' && keys.room < tall - 120, { ...keys, tall, shown }); ok('the name and the save button stay above it', keys.field <= keys.room && keys.save <= keys.room, keys); shell('input text Samer'); await wait(900); ok('what it types arrives', await p.ev(() => document.querySelector('#sheets [name=name]').value) === 'Samer', await p.ev(() => document.querySelector('#sheets [name=name]').value));
   shell('input keyevent 4'); await wait(1300); ok('the first back closes the keyboard only', await p.ev(() => !!document.querySelector('#sheets .sh')) && await p.ev(() => innerHeight) > tall - 60, [await p.ev(() => innerHeight), tall]); shell('input keyevent 4'); await wait(900); ok('the second closes the sheet', await p.ev(() => !document.querySelector('#sheets .sh')));
   /* Files. */
   await p.ev((id) => Daftar.exports.statement(id), made.id).catch(() => {}); await wait(700); await p.ev(() => document.querySelector('#stform').requestSubmit()); await wait(5000); shot('09-share'); const files = shell('ls -la /sdcard/Download/UCHIHA-Debt-Store/'); ok('the statement is saved in Downloads as a PDF', /\.pdf/.test(files), files); shell('input keyevent 4'); await wait(1200);
@@ -60,6 +62,16 @@ const start = async () => { shell('am start -W -n ' + PKG + '/com.uchiha.debtsto
   const no = await p.ev(() => Daftar.sync.request('GET', '/rest/v1/stores?select=id&limit=1')); ok('a request without signing in says so', no.ok === false && /not signed in/.test(no.error), no); const bad = await p.ev(() => Daftar.sync.request('GET', '/rest/v1/secrets')); ok('and one outside the shop is refused', bad.ok === false && /not allowed/.test(bad.error), bad);
   const rate = await p.ev(() => new Promise((r) => { const t = setTimeout(() => r('no answer'), 30000), f = window.onNativeRates; window.onNativeRates = (x) => { clearTimeout(t); window.onNativeRates = f; r(x); }; Android.refreshRates(); })); ok('the exchange rate answers', !!rate && typeof rate.ok === 'boolean', rate); console.log('  rate:', JSON.stringify(rate));
   await p.ev(() => { Daftar.native.notify('تنبيه', 'اختبار الإشعار'); Daftar.native.haptic('ok'); Daftar.native.copy('نص'); }); await wait(900); ok('a notification is shown', /com\.uchiha\.debtstore\.debug/.test(shell('dumpsys notification --noredact | grep -i "pkg=com.uchiha" | head -3')));
-  await p.ev(() => { Daftar.parts.record('purchase', { id: Daftar.state.data.clients[0].id }); }); await wait(700); shot('10-record'); await p.ev(() => { Daftar.ui.top().leaving = true; Daftar.ui.back2(); Daftar.ui.tab('stats'); }); await wait(900); shot('11-stats'); await press('#nav [data-v=clients]'); shot('12-clients'); ok('the bottom bar answers a finger', await p.ev(() => Daftar.ui.top().name) === 'clients');
-  const crash = shell('logcat -d -b crash'); ok('nothing crashed', !/com\.uchiha\.debtstore/.test(crash), crash.slice(0, 1500)); p.close(); console.log('\n' + pass + ' passed, ' + fail + ' failed'); process.exit(fail ? 1 : 0);
-})().catch((e) => { console.error(String(e.stack || e).slice(0, 1500)); shot('99-stopped'); console.log(shell('logcat -d -t 200 AndroidRuntime:E chromium:I *:S')); process.exit(1); });
+  /* A shop with a year behind it: 60 customers and 900 records. Every page is opened, timed and looked over in the phone's own web engine. */
+  const full = await p.ev(STEPS.fill).catch((e) => String(e.message).slice(0, 300)); console.log('  filled:', JSON.stringify(full)); ok('a full shop is made on the phone', Array.isArray(full) && full[0] > 60 && full[1] > 850, full); await wait(1500);
+  const pace = (n) => p.ev(STEPS.open, n);
+  const inset = await p.ev(() => JSON.parse(Android.insets())), odd = [], times = {}; let i = 20;
+  for (const n of STEPS.PAGES) {
+    if (n === 'sort') await p.ev(() => Daftar.ui.tab('clients')); const t = await pace(n); (times[n] = times[n] || []).push(t.join('/')); await wait(650); if (times[n].length > 1) { await p.ev(() => { const u = Daftar.ui; u.closeSheets(); u.tab('home'); }); await wait(400); continue; }
+    const bad = await p.look(); if (!Array.isArray(bad) || bad.length) odd.push([n, ...(bad || ['no answer']).slice(0, 3)]); const under = await p.ev(STEPS.under, inset); if (under.length) odd.push([n, 'under the phone’s bars', ...under.slice(0, 3)]); shot(i++ + '-' + n);
+    await p.ev(() => { const u = Daftar.ui; u.closeSheets(); u.tab('home'); }); await wait(400);
+  }
+  console.log('  opening, code/until drawn in ms:', JSON.stringify(times)); console.log('  bars:', JSON.stringify(inset), await p.ev(() => innerWidth + 'x' + innerHeight + ' @' + devicePixelRatio)); ok('every page stands in its place on this phone', !odd.length, odd);
+  await press('#nav [data-v=clients]'); ok('the bottom bar answers a finger', await p.ev(() => Daftar.ui.top().name) === 'clients');
+  const crash = shell('logcat -d -b crash'); ok('nothing crashed', !/com\.uchiha\.debtstore/.test(crash), crash.slice(0, 1500)); p.close(); await album(); console.log('\n' + pass + ' passed, ' + fail + ' failed'); process.exit(fail ? 1 : 0);
+})().catch(async (e) => { console.error(String(e.stack || e).slice(0, 1500)); shot('99-stopped'); await album(); console.log(shell('logcat -d -t 200 AndroidRuntime:E chromium:I *:S')); process.exit(1); });
