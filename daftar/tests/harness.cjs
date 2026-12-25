@@ -48,6 +48,8 @@ async function start(assets, simOpts) {
   const devices = [];
   async function device(cfg) {
     const ctx = await browser.newContext({ viewport: cfg.viewport || { width: 390, height: 844 }, deviceScaleFactor: cfg.dpr || 2, isMobile: true, hasTouch: true, locale: 'ar', timezoneId: cfg.tz || 'Asia/Damascus', colorScheme: cfg.dark ? 'dark' : 'light' });
+    /* A page outside the app never leaves the computer: its address is what is checked. */
+    await ctx.route(/^https:\/\/(wa\.me|api\.whatsapp\.com)\//, (r) => r.fulfill({ contentType: 'text/html', body: '<title>WhatsApp</title>' }));
     const page = await ctx.newPage(); const errors = [];
     page.on('pageerror', (e) => errors.push('pageerror: ' + e.message));
     page.on('console', (m) => { if (m.type() === 'error' && !/favicon|404|ERR_/.test(m.text())) errors.push('console: ' + m.text()); });

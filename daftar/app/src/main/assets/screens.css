@@ -165,7 +165,7 @@ button.cust:active{background:#122535}
 .ch{display:flex;align-items:center;gap:12px;font-size:13px;color:var(--t2);padding-bottom:8px}.ch b{flex:1;font-size:15.5px;color:var(--t1);white-space:nowrap}.ch span{display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
 .kb,.kp{width:10px;height:10px;border-radius:3px;background:#4F9DEB}.kp{background:#2BB38A}
 .cap{display:block;padding-top:7px;font-size:12.5px;line-height:1.6;color:var(--t3)}
-.chart{display:block;width:100%;touch-action:pan-y;overflow:visible}
+.chart{display:block;width:100%;overflow:visible}
 .chart .grid{stroke:#1A3041;stroke-width:1;fill:none}.chart .axis{stroke:#34526A;stroke-width:1;fill:none}
 .chart .cb{fill:#4F9DEB}.chart .cp{fill:#2BB38A}
 .chart g{transition:opacity .16s}.chart .off{opacity:.36}.chart .pick{fill:rgba(116,206,255,.13)}

@@ -21,9 +21,11 @@ C.bars = (rows, o) => {
 };
 C.room = (less) => Math.min(window.innerWidth, 560) - less;
 const reads = {}; C.on = (name, f) => { reads[name] = f; };
-let el = null, last = -1;
-const read = (e) => { const r = el.getBoundingClientRect(), i = Math.floor(Math.min(.9999, Math.max(0, (r.right - e.clientX) / r.width)) * Number(el.dataset.n)); if (i === last) return; last = i; D.native?.haptic('tick'); reads[el.dataset.scrub](i); };
-document.addEventListener('pointerdown', (e) => { const x = e.target.closest?.('[data-scrub]'); if (!x) return; el = x; last = -2; read(e); });
-document.addEventListener('pointermove', (e) => { if (el) read(e); }, { passive: true });
-for (const n of ['pointerup', 'pointercancel']) document.addEventListener(n, () => { el = null; }, { passive: true });
+/* A tap picks the slot under it. A finger drawn sideways moves from slot to slot; drawn up or down it scrolls the page and picks nothing. */
+let el = null, last = -1, x0 = 0, y0 = 0, way = 0;
+const read = (svg, x) => { const r = svg.getBoundingClientRect(), i = Math.floor(Math.min(.9999, Math.max(0, (r.right - x) / r.width)) * Number(svg.dataset.n)); if (i === last) return; last = i; D.native?.haptic('tick'); reads[svg.dataset.scrub](i); };
+document.addEventListener('click', (e) => { const x = e.target.closest?.('[data-scrub]'); if (!x) return; last = -2; read(x, e.clientX); });
+document.addEventListener('touchstart', (e) => { el = e.touches.length === 1 ? e.target.closest?.('[data-scrub]') : null; if (!el) return; x0 = e.touches[0].clientX; y0 = e.touches[0].clientY; way = 0; last = -2; }, { passive: true });
+document.addEventListener('touchmove', (e) => { if (!el || way < 0) return; const t = e.touches[0]; if (!way) way = Math.abs(t.clientX - x0) > Math.abs(t.clientY - y0) ? 1 : -1; if (way < 0) return; if (e.cancelable) e.preventDefault(); read(el, t.clientX); }, { passive: false });
+for (const n of ['touchend', 'touchcancel']) document.addEventListener(n, () => { el = null; }, { passive: true });
 })();

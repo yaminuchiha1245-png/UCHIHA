@@ -153,7 +153,8 @@ function sheet(o) {
 }
 const blurIn = (el) => { if (el.contains(document.activeElement)) document.activeElement.blur(); };
 function closeSheets() { while (sheets.length) sheets[sheets.length - 1].close(); }
-/* A drag is ours from its first move: once the browser takes it for a scroll it reports the finger only now and then. */
+/* A drag is ours from its first move, by preventDefault: once the browser takes it for a scroll it reports the finger only
+   now and then. The CSS way (touch-action: pan-y or none) is not used: after a flick it swallows the next tap. */
 function drag(h) {
   const el = h.el; let y0 = 0, dy = 0, t0 = 0, on = false, ok = false; if (h.o.side) { dragSide(h); return; }
   el.addEventListener('touchstart', (e) => { if (e.touches.length > 1) return; const sc = e.target.closest('.sc'); ok = !e.target.closest('[data-nodrag]') && (!sc || sc.scrollTop <= 0); y0 = e.touches[0].clientY; t0 = e.timeStamp; dy = 0; on = false; }, { passive: true });
@@ -165,16 +166,16 @@ function drag(h) {
 function dragSide(h) {
   const el = h.el; let x0 = 0, y0 = 0, dx = 0, t0 = 0, on = false, ok = false;
   h.wrap.addEventListener('touchstart', (e) => { x0 = e.touches[0].clientX; y0 = e.touches[0].clientY; t0 = e.timeStamp; dx = 0; on = false; ok = true; }, { passive: true });
-  h.wrap.addEventListener('touchmove', (e) => { if (!ok) return; dx = e.touches[0].clientX - x0; if (!on) { if (Math.abs(e.touches[0].clientY - y0) > 12) { ok = false; return; } if (dx < 10) return; on = true; el.style.transition = 'none'; } if (e.cancelable) e.preventDefault(); el.style.transform = 'translateX(' + Math.max(0, dx - 10) + 'px)'; }, { passive: false });
+  h.wrap.addEventListener('touchmove', (e) => { if (!ok) return; dx = e.touches[0].clientX - x0; if (!on) { const v = Math.abs(e.touches[0].clientY - y0); if (v > 12) { ok = false; return; } if (dx > v && e.cancelable) e.preventDefault(); if (dx < 10) return; on = true; el.style.transition = 'none'; } if (e.cancelable) e.preventDefault(); el.style.transform = 'translateX(' + Math.max(0, dx - 10) + 'px)'; }, { passive: false });
   const end = (e) => { if (!on) return; on = false; el.style.transition = ''; if (e.type === 'touchend' && (dx > el.offsetWidth * 0.32 || (dx > 40 && dx / Math.max(1, e.timeStamp - t0) > 0.5))) { el.style.transform = 'translateX(100%)'; h.close(); } else el.style.transform = ''; };
   h.wrap.addEventListener('touchend', end); h.wrap.addEventListener('touchcancel', end);
 }
 /* On the main pages a finger drawn in from the right edge pulls the side menu with it. Phones that use the very edge
-   for "back" take the first few millimetres for themselves, so it answers from a little further in as well. */
+   for "back" take the first 24 to 40 points for themselves, so it answers from further in as well. */
 (function pullMenu() {
   let x0 = 0, y0 = 0, t0 = 0, dx = 0, ok = false, h = null; const w = () => document.querySelector('#app').getBoundingClientRect().right;
-  document.addEventListener('touchstart', (e) => { ok = e.touches.length === 1 && !sheets.length && !stack.length && !!tab && !D.gate?.open && !!acts.drawer && e.touches[0].clientX > w() - 40; x0 = e.touches[0].clientX; y0 = e.touches[0].clientY; t0 = e.timeStamp; h = null; dx = 0; }, { passive: true });
-  document.addEventListener('touchmove', (e) => { if (!ok) return; dx = x0 - e.touches[0].clientX; if (!h) { if (Math.abs(e.touches[0].clientY - y0) > 14) { ok = false; return; } if (dx > 0 && e.cancelable) e.preventDefault(); if (dx < 12) return; h = acts.drawer(); h.el.style.animation = 'none'; h.el.style.transition = 'none'; } else if (e.cancelable) e.preventDefault(); h.el.style.transform = 'translateX(' + Math.max(0, h.el.offsetWidth - dx) + 'px)'; }, { passive: false });
+  document.addEventListener('touchstart', (e) => { ok = e.touches.length === 1 && !sheets.length && !stack.length && !!tab && !D.gate?.open && !!acts.drawer && e.touches[0].clientX > w() - 60 && !e.target.closest('[data-scrub]'); x0 = e.touches[0].clientX; y0 = e.touches[0].clientY; t0 = e.timeStamp; h = null; dx = 0; }, { passive: true });
+  document.addEventListener('touchmove', (e) => { if (!ok) return; dx = x0 - e.touches[0].clientX; if (!h) { const v = Math.abs(e.touches[0].clientY - y0); if (v > 14) { ok = false; return; } if (dx > v && e.cancelable) e.preventDefault(); if (dx < 12) return; h = acts.drawer(); h.el.style.animation = 'none'; h.el.style.transition = 'none'; } else if (e.cancelable) e.preventDefault(); h.el.style.transform = 'translateX(' + Math.max(0, h.el.offsetWidth - dx) + 'px)'; }, { passive: false });
   const end = (e) => { if (!ok) return; ok = false; if (!h) return; const q = h; h = null; q.el.style.transition = ''; if (e.type === 'touchend' && (dx > q.el.offsetWidth * 0.4 || dx / Math.max(1, e.timeStamp - t0) > 0.4)) requestAnimationFrame(() => { q.el.style.transform = ''; }); else { q.el.style.transform = 'translateX(100%)'; q.close(); } };
   document.addEventListener('touchend', end, { passive: true }); document.addEventListener('touchcancel', end, { passive: true });
 })();
@@ -212,6 +213,8 @@ document.addEventListener('submit', (e) => {
 document.addEventListener('pointerdown', (e) => { live2(); const k = e.target.closest?.('[data-key]'); if (!k || k.disabled) return; e.preventDefault(); D.native?.haptic('tick'); k.classList.add('hit'); setTimeout(() => k.classList.remove('hit'), 90); const [h, x] = keyHost(); h?.key?.(k.dataset.key, x); if (k.dataset.key === 'del') { clearTimeout(holdT); holdT = setTimeout(() => h?.key?.('clear', x), 480); } }, { passive: false });
 let holdT = null; const keyHost = () => (sheets.length ? [sheets[sheets.length - 1].o, sheets[sheets.length - 1]] : D.gate?.open ? [D.gate, null] : [top()?.v, top()]);
 for (const n of ['pointerup', 'pointercancel']) document.addEventListener(n, () => clearTimeout(holdT), { passive: true });
+/* A finger that slides on a key does not scroll the page under it. */
+document.addEventListener('touchmove', (e) => { if (e.cancelable && e.target.closest?.('[data-key]')) e.preventDefault(); }, { passive: false });
 document.addEventListener('keydown', (e) => {
   live2(); if (e.key === 'Escape') { UI.back(); return; } if (e.target.matches?.('input,textarea')) { if (e.key === 'Enter' && e.target.localName === 'input' && !e.target.form) e.target.blur(); return; }
   const map = { Backspace: 'del', '*': '×', '/': '÷', '-': '−', ',': '.' }, key = map[e.key] || e.key; if (!/^([0-9.+×÷−]|del|Enter)$/.test(key)) return;
