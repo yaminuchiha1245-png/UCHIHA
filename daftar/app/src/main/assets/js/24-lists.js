@@ -1,0 +1,94 @@
+/* Daftar 2.0 — held records, shop shortages, the exchange rate, and the payment log. */
+(function () {
+'use strict';
+const D = window.Daftar, U = D.util, S = D.state, L = D.ledger, O = D.ops, UI = D.ui, P = D.parts, esc = U.esc;
+const { ic, ico, ib, btn, amt, pair, fld, row, list, strips, sec } = UI;
+const topSheet = () => UI.sheets[UI.sheets.length - 1];
+
+/* ---- held records ---- */
+const KIND = { purchase: ['شراء', 'receipt', ''], payment: ['دفعة', 'wallet', 'g'], note: ['ملاحظة', 'pencil', 'q'] };
+UI.view('deferred', {
+  render() {
+    const a = S.data.deferred, w = D.sync.waitingPayments();
+    return P.bar('المؤجل', { end: btn('إضافة', 'deferred-new', { cls: 'ink sm', ic: 'plus' }) }) +
+      P.sc((w.length ? sec('دفعات بانتظار الاتصال') + strips(w.map((x) => row({ k: x.key, lead: ico('cloudUp', 'a'), t: esc(O.client(x.clientId)?.name || ''), s: P.when(x.startedAt), m: amt(x.currency, x.amount) })), 'w') + '<p class="hint">تُخصم من الدين تلقائيًا عند عودة الاتصال. لا تسجّلها مرة ثانية.</p>' + (a.length ? sec('محفوظ لوقت لاحق') : '') : '') +
+        (a.length ? '<p class="hint" data-k="why">محفوظة لتسجّلها لاحقًا، ولا تدخل في الحسابات قبل اعتمادها.</p>' + strips(a.map((x) => { const k = KIND[x.type] || KIND.note, c = O.client(x.clientId), who = c?.name || x.clientName, only = x.type === 'note' && !who; return row({ k: x.id, act: 'deferred-open', d: { id: x.id }, cls: 'cl' + (UI.isFresh(x.id) ? ' fresh' : ''), lead: ico(k[1], k[2]), t: esc(only ? x.note : who || 'بدون عميل'), s: k[0] + '، ' + (x.note && !only ? esc(x.note) + '، ' : '') + U.dayName(x.createdAt), end: '<span class="mn">' + (x.amount ? amt(x.currency, U.num(x.amount)) : '') + '</span>' + ic('left', 'chev') }); }), 'a') : w.length ? '' : '<div class="card">' + UI.empty('clock', 'لا يوجد شيء مؤجل', 'وقت الزحمة احفظ المبلغ هنا بسرعة، وسجّله على العميل عندما تفرغ.', btn('إضافة مؤجل', 'deferred-new', { cls: 'ink', ic: 'plus' })) + '</div>'));
+  }
+});
+P.deferredForm = () => {
+  const h = UI.sheet({
+    title: 'إضافة مؤجل', state: { type: 'purchase', cur: L.mainCurrency(), v: { amount: '', note: '' }, client: '', err: '' },
+    render: (s) => '<form class="form" data-form="deferred" id="dfform">' + UI.seg('df-type', [['purchase', 'شراء'], ['payment', 'دفعة'], ['note', 'ملاحظة']], s.type) + '<button type="button" class="fld noter" data-act="df-client">' + ic('user') + '<span class="' + (s.client ? '' : 'ph') + '">' + (s.client ? esc(O.client(s.client)?.name || '') : 'العميل، اختياري') + '</span></button>' +
+      (s.type === 'note' ? '' : '<div class="rowf">' + fld('amount', { ic: 'tag', ph: 'المبلغ', v: s.v.amount, mode: 'decimal' }) + UI.seg('df-cur', [['TRY', '₺'], ['USD', '$']], s.cur, { cls: 'cur2' }) + '</div>') + fld('note', { ic: 'pencil', ph: s.type === 'note' ? 'اكتب الملاحظة' : 'البيان، اختياري', v: s.v.note, max: 200 }) + (s.err ? '<p class="err" role="alert">' + s.err + '</p>' : '') + '</form>',
+    foot: () => btn('حفظ في المؤجل', '', { submit: true, form: 'dfform', cls: 'ink', ic: 'check' })
+  });
+  h.keep = () => { for (const x of UI.$('form', h.el).elements) if (x.name) h.s.v[x.name] = x.value; };
+  h.save = () => { h.keep(); const r = O.addDeferred({ type: h.s.type, clientId: h.s.client, amount: h.s.v.amount, currency: h.s.cur, note: h.s.v.note }); if (!r.ok) { h.s.err = r.error; h.update(); D.native.haptic('bad'); return; } h.close(); D.native.haptic('ok'); UI.glow(r.item.id); UI.toast('حُفظ في المؤجل', { good: true }); UI.refresh(); };
+};
+UI.form({ deferred: () => topSheet().save() });
+UI.on({
+  'deferred-new': () => P.deferredForm(), 'df-type': (d) => { const h = topSheet(); h.keep(); h.s.type = d.v; h.s.err = ''; h.update(); }, 'df-cur': (d) => { const h = topSheet(); h.keep(); h.s.cur = d.v; h.update(); },
+  'df-client': () => { const h = topSheet(); h.keep(); P.pick({ title: 'المؤجل على أي عميل؟', onPick: (c) => { h.s.client = c.id; h.update(); } }); },
+  'deferred-open': async (d) => {
+    const x = S.data.deferred.find((q) => q.id === d.id); if (!x) return; const c = O.client(x.clientId), k = KIND[x.type] || KIND.note;
+    const h = UI.sheet({ title: x.type === 'purchase' ? 'شراء مؤجل' : x.type === 'payment' ? 'دفعة مؤجلة' : 'ملاحظة', render: () => (x.amount ? '<div class="big">' + ico(k[1], k[2]) + amt(x.currency, x.amount) + '</div>' : '<p class="say strong">' + esc(x.note) + '</p>') + P.facts([x.amount ? ['العميل', esc(c?.name || x.clientName || 'لم يُحدد')] : null, x.amount && x.note ? ['البيان', esc(x.note)] : null, ['حُفظت', P.when(x.createdAt)], ['سجّلها', esc(x.createdBy || '')]]) + '<div class="two">' + (x.type === 'note' ? btn('إغلاق', 'sheet-close') : btn('اعتماد', 'sheet-pick', { cls: 'ink', ic: 'check', d: { v: 'go' } })) + btn('حذف', 'sheet-pick', { cls: 'badl', ic: 'trash', d: { v: 'del' } }) + '</div>' });
+    const v = await h.value; if (v === 'del') { const r = O.removeDeferred(x.id); UI.now(); if (r.ok) UI.toast('حُذف من المؤجل', { action: 'تراجع', run: () => { r.undo(); UI.now(); } }); } else if (v === 'go') P.record(x.type, { id: c?.id, amount: x.amount, cur: U.CURS.includes(x.currency) ? x.currency : undefined, note: x.type === 'payment' ? '' : x.note, deferredId: x.id });
+  }
+});
+
+/* ---- shop shortages ---- */
+const ST = { needed: ['ناقص', 'wait'], ordered: ['تم الطلب', 'blue'], bought: ['تم الشراء', 'good'] };
+UI.view('shortages', {
+  state: () => ({ name: '', qty: '' }),
+  render(_p, s) {
+    const a = S.data.shortages, by = (k) => a.filter((x) => x.status === k), open = a.filter((x) => x.status !== 'bought');
+    const one = (x) => '<div class="shr' + (x.status === 'bought' ? ' done' : '') + (UI.isFresh(x.id) ? ' fresh' : '') + '" data-k="' + x.id + '"><button type="button" class="chk" role="checkbox" aria-checked="' + (x.status === 'bought') + '" aria-label="تم شراء ' + esc(x.name) + '" data-act="sh-check" data-id="' + x.id + '">' + ic('check') + '</button><button type="button" class="tx" data-act="sh-open" data-id="' + x.id + '"><b>' + esc(x.name) + '</b><small>' + (x.qty ? esc(x.qty) + '، ' : '') + (x.createdBy ? esc(x.createdBy) + '، ' : '') + U.dayName(x.createdAt) + '</small></button><button type="button" class="tag ' + ST[x.status][1] + '" data-act="sh-open" data-id="' + x.id + '">' + ST[x.status][0] + '</button></div>';
+    const group = (t, rows, end) => (rows.length ? sec(t, end || '<small>' + U.fmt(rows.length) + '</small>') + list(rows.map(one)) : '');
+    return P.bar('نواقص المحل', { sub: open.length ? U.count(open.length, 'صنف واحد بحاجة للمتابعة', 'صنفان بحاجة للمتابعة', 'أصناف بحاجة للمتابعة', 'صنفًا بحاجة للمتابعة') : '', end: a.length ? ib('share', 'sh-share', 'مشاركة القائمة') + ib('file', 'sh-pdf', 'تصدير PDF') : '' }) +
+      '<form class="addrow" data-form="shortage" data-k="add">' + fld('name', { id: 'sh-name', ph: 'اسم البضاعة', v: s.name, max: 80 }) + fld('qty', { id: 'sh-qty', ph: 'الكمية', v: s.qty, max: 40 }) + '<button type="submit" class="btn ink" aria-label="إضافة">' + ic('plus') + '</button></form>' +
+      P.sc(a.length ? group('ناقص', by('needed')) + group('تم الطلب', by('ordered')) + group('تم الشراء', by('bought'), '<button type="button" class="lnk" data-act="sh-clear">مسحها من القائمة</button>') : '<div class="card">' + UI.empty('box', 'لا يوجد نواقص', 'اكتب اسم البضاعة في الأعلى أول ما تلاحظ أنها نقصت.') + '</div>');
+  }
+});
+UI.form({ shortage: (v, f) => { const r = O.addShortage(v.name, v.qty); if (!r.ok) { UI.toast(r.error, { bad: true }); UI.$('[name=name]', f).focus(); return; } UI.glow(r.item.id); D.native.haptic('ok'); UI.$('[name=name]', f).value = ''; UI.$('[name=qty]', f).value = ''; UI.now(); UI.$('[name=name]', f).focus(); } });
+const shareList = () => { const a = S.data.shortages.filter((x) => x.status !== 'bought'); return 'نواقص ' + S.data.shop.name + '، ' + U.dmy(new Date()) + '\n' + a.map((x, i) => i + 1 + '. ' + x.name + (x.qty ? ' (' + x.qty + ')' : '') + (x.status === 'ordered' ? '، تم الطلب' : '')).join('\n'); };
+UI.on({
+  'sh-check': (d) => { const x = S.data.shortages.find((q) => q.id === d.id), was = x.status; O.setShortage(d.id, was === 'bought' ? 'needed' : 'bought'); D.native.haptic('tick'); UI.now(); },
+  'sh-open': async (d) => { const x = S.data.shortages.find((q) => q.id === d.id); const v = await UI.choose({ title: esc(x.name), cur: x.status, list: [{ v: 'needed', t: 'ناقص', ic: 'alert', box: 'a' }, { v: 'ordered', t: 'تم الطلب', ic: 'clock' }, { v: 'bought', t: 'تم الشراء', ic: 'check', box: 'g' }, { v: 'del', t: 'حذف من القائمة', tone: 'badt', ic: 'trash' }] }); if (v === 'del') { const r = O.removeShortage(d.id); UI.now(); UI.toast('حُذف ' + x.name, { action: 'تراجع', run: () => { r.undo(); UI.now(); } }); } else if (v) { O.setShortage(d.id, v); UI.now(); } },
+  'sh-clear': () => { const r = O.clearBought(); UI.now(); UI.toast('مُسحت المشتراة', { action: 'تراجع', run: () => { r.undo(); UI.now(); } }); },
+  'sh-share': () => { if (!S.data.shortages.some((x) => x.status !== 'bought')) { UI.toast('لا توجد نواقص حالية'); return; } D.native.share('نواقص ' + S.data.shop.name, shareList()); },
+  'sh-pdf': async () => { const b = S.data.shortages.filter((x) => x.status === 'bought').length; const v = b ? await UI.choose({ title: 'تصدير النواقص PDF', list: [{ v: 'open', t: 'النواقص الحالية', s: 'الناقص وما تم طلبه', ic: 'file' }, { v: 'all', t: 'القائمة كاملة', s: 'مع ما تم شراؤه', ic: 'list' }] }) : 'open'; if (v) D.exports.shortages(v === 'all'); }
+});
+
+/* ---- exchange rate ---- */
+UI.view('rates', {
+  state: () => ({ v: '', err: '' }),
+  render(_p, s) {
+    const r = S.data.rates, pin = r.manual === true, old = !pin && D.native.rateAge() > 48;
+    return P.bar('سعر الصرف') +
+      P.sc('<section class="card hero" data-k="fx"><div class="hh">' + ico('exchange') + '<div class="tx"><b>الدولار مقابل الليرة التركية</b><small>' + (pin ? 'مثبّت يدويًا، ولا يتغير تلقائيًا' : r.updatedAt ? 'آخر تحديث ' + P.when(r.updatedAt) : 'لم يُسجّل بعد') + '</small></div></div><div class="fx"><span class="amt" data-c="USD" dir="ltr"><i>$</i>1</span><em>=</em>' + (S.hasRate() ? '<bdi class="amt" data-c="TRY" dir="ltr"><i>₺</i>' + U.qty(S.rate()) + '</bdi>' : '<span class="no">—</span>') + '</div></section>' +
+        P.facts([['المصدر', esc(r.source || 'غير محدد')], pin && r.updatedAt ? ['ثُبّت', P.when(r.updatedAt)] : null, U.num(r.usdSyp) > 0 ? ['الليرة السورية', U.qty(r.usdSyp) + ' ل.س للدولار'] : null]) +
+        (old ? UI.note('wait', 'السعر قديم. حدّثه قبل التسجيل بالدولار والتركي معًا.') : '') +
+        (pin ? btn('إلغاء التثبيت', 'rate-unlock', { ic: 'unlock' }) : btn('تحديث السعر الآن', 'rate-refresh', { ic: 'refresh' })) +
+        sec('السعر اليدوي') + '<form class="rowf" data-form="rate-page">' + fld('rate', { ic: 'pencil', ph: 'سعر الدولار بالتركي', v: s.v || (S.hasRate() ? U.qty(S.rate()) : ''), mode: 'decimal', after: '₺', bad: !!s.err }) + '<button type="submit" class="btn ink fitb"><span>حفظ وتثبيت</span></button></form>' + (s.err ? '<p class="err" role="alert">' + s.err + '</p>' : '') +
+        sec('رسالة السعر') + '<div class="card pad"><p class="msg">' + esc(O.rateMessage()) + '</p></div><div class="two">' + btn('نسخ', 'rate-copy', { ic: 'copy' }) + btn('مشاركة', 'rate-share', { ic: 'share' }) + '</div>');
+  }
+});
+UI.form({ 'rate-page': (v) => { const pg = UI.top(), r = O.setRate(v.rate); pg.s.err = r.ok ? '' : r.error; pg.s.v = r.ok ? '' : v.rate; UI.$('input', pg.el).blur(); UI.now(); if (r.ok) { D.native.haptic('ok'); UI.toast('ثُبّت السعر: ' + U.qty(S.rate()) + ' ₺ للدولار', { good: true }); } } });
+UI.on({
+  'rate-refresh': async () => { const r = await D.native.refreshRate(true); UI.now(); UI.toast(r.ok ? 'السعر الآن ' + U.qty(S.rate()) + ' ₺ للدولار' : r.error, { good: r.ok, bad: !r.ok }); },
+  'rate-unlock': () => { O.unlockRate(); UI.now(); UI.toast('أُلغي التثبيت ويمكن تحديث السعر الآن', { action: 'تحديث', run: () => UI.acts['rate-refresh']() }); },
+  'rate-copy': () => { D.native.copy(O.rateMessage()); UI.toast('نُسخت رسالة السعر', { good: true }); }, 'rate-share': () => D.native.share('سعر الصرف', O.rateMessage())
+});
+
+/* ---- payment log ---- */
+UI.view('paylog', {
+  state: () => ({ tab: 'recent', n: 60 }),
+  render(_p, s, pg) {
+    const cut = Date.now() - 30 * 864e5, all = S.data.entries.filter((e) => e.type === 'payment').sort((a, b) => L.compare(b, a)), a = all.filter((e) => (s.tab === 'recent' ? L.at(e) >= cut : L.at(e) < cut)), good = new Set(L.counted()), sum = { TRY: 0, USD: 0 }; for (const e of a) if (good.has(e) && e.originalCurrency in sum) sum[e.originalCurrency] = U.round2(sum[e.originalCurrency] + U.num(e.originalAmount));
+    pg.more = a.length > s.n ? () => { s.n += 80; UI.now(); } : null; const days = []; for (const e of a.slice(0, s.n)) { const k = U.entryDay(e); let g = days[days.length - 1]; if (!g || g.k !== k) days.push((g = { k, at: U.entryDate(e), rows: [] })); g.rows.push(e); }
+    return P.bar('سجل الدفع') +
+      P.sc(UI.seg('pl-tab', [['recent', 'آخر 30 يومًا'], ['archive', 'الأرشيف']], s.tab, { k: 'tabs' }) + (a.length ? '<div class="card sumline" data-k="sum"><span>' + U.count(a.length, 'دفعة واحدة', 'دفعتان', 'دفعات', 'دفعة') + '</span><b>' + pair(sum, { cls: 'go', sep: '&nbsp;&nbsp;&nbsp;' }) + '</b></div>' + days.map((g) => '<div class="dayh" data-k="h' + g.k + '"><b>' + U.dayName(g.at) + '</b><bdi dir="ltr">' + U.dmy(g.at) + '</bdi></div>' + P.ops(g.rows, { k: 'd' + g.k, off: (e) => !good.has(e) })).join('') : '<div class="card">' + UI.empty('wallet', s.tab === 'recent' ? 'لا دفعات في آخر 30 يومًا' : 'الأرشيف فارغ', s.tab === 'recent' ? '' : 'تنتقل الدفعة إلى هنا بعد 30 يومًا، ولا يُحذف أي سجل.') + '</div>'));
+  }
+});
+UI.on({ 'pl-tab': (d) => { const pg = UI.top(); pg.s.tab = d.v; pg.s.n = 60; UI.now(); UI.$('.sc', pg.el).scrollTop = 0; } });
+})();

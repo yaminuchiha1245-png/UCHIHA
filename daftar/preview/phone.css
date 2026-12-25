@@ -1,0 +1,9 @@
+/* Preview only: the side tab, the hint above the lock, the notification, and the pages of a made file. */
+#pv{position:fixed;z-index:35;right:0;top:36%;writing-mode:vertical-rl;padding:10px 0;width:14px;display:grid;place-items:center;border-radius:5px 0 0 5px;background:#FFC66B;color:#2B1D00;font-size:11px;font-weight:600;line-height:14px;overflow:hidden}
+#pvh{position:fixed;z-index:31;top:12px;left:0;right:0;text-align:center;font-size:14px;color:var(--gold);pointer-events:none}
+#pvh:empty{display:none}
+#pvn{position:fixed;z-index:70;top:10px;left:12px;right:12px;max-width:520px;margin:auto;padding:12px 16px;border-radius:var(--r2);background:#17334A;border:1px solid var(--line2);box-shadow:0 10px 26px -6px rgba(0,0,0,.7);display:grid;gap:2px;font-size:14px;line-height:1.7;transform:translateY(-140%);transition:transform .22s var(--out)}
+#pvn.on{transform:none}#pvn b{font-size:15px}#pvn span{color:var(--t2)}
+.pvp{display:grid;gap:12px;padding-bottom:6px}.pvp img{display:block;width:100%;background:#fff;border-radius:6px}.pvp.big{overflow-x:auto;touch-action:pan-x pan-y}.pvp.big img{width:230%;max-width:none}
+.pvt{white-space:pre-wrap;overflow-wrap:anywhere;padding:14px 16px;border-radius:var(--r3);background:var(--well);border:1px solid var(--line2);font-size:15px;line-height:1.8}
+#pvn:not(.on){box-shadow:none}

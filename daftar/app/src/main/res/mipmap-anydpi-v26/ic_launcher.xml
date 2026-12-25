@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- icon_wallet is the owner's wallet drawing placed inside the part of the icon that phones show: icon/make.py -->
+<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
+    <background android:drawable="@color/icon" />
+    <foreground android:drawable="@drawable/icon_wallet" />
+</adaptive-icon>

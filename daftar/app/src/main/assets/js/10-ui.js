@@ -1,0 +1,257 @@
+/* Daftar 2.0 — interface engine: pages that stay alive, sheets you can pull down, messages with undo.
+   Screens return HTML text; only the parts that differ are changed, so typing, scroll and focus are never lost. */
+(function () {
+'use strict';
+const D = window.Daftar, U = D.util, S = D.state, esc = U.esc;
+const UI = (D.ui = { lastTouch: 0, fresh: new Map() });
+const $ = (s, r) => (r || document).querySelector(s);
+const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+const tpl = document.createElement('template');
+
+/* ---- small building blocks ---- */
+const ic = (n, c) => '<svg class="ic' + (c ? ' ' + c : '') + '" viewBox="0 0 24 24" aria-hidden="true">' + (window.DaftarIcons[n] || '') + '</svg>';
+const data = (d) => Object.entries(d || {}).map(([k, v]) => (v === undefined || v === null || v === false ? '' : ' data-' + k + '="' + esc(v) + '"')).join('');
+/* An amount. In a column that has cents, whole amounts carry a dim ".00", so the units stand under each other. */
+const amt = (cur, v, c, dot) => { const n = U.round2(v), a = U.fmt(Math.abs(n)) + (dot && Number.isInteger(n) ? '<s>.00</s>' : ''), sg = n < 0 ? '−' : ''; return '<bdi class="amt' + (c ? ' ' + c : '') + '" data-c="' + cur + '" dir="ltr">' + sg + (cur === 'SYP' ? a + ' <i>ل.س</i>' : '<i>' + U.CUR[cur].sym + '</i>' + a) + '</bdi>'; };
+/* Both currencies; a zero one is left out unless both are zero. The second one is quieter. */
+function pair(b, o) { o = o || {}; const show = U.CURS.filter((c) => b[c]); return (show.length ? show : [o.zero || 'TRY']).map((c, i) => amt(c, b[c] || 0, (o.cls || '') + (i && !o.sep ? ' second' : ''))).join(o.sep || ''); }
+const btn = (label, act, o) => { o = o || {}; return '<button type="' + (o.submit ? 'submit' : 'button') + '" class="btn' + (o.cls ? ' ' + o.cls : '') + '"' + (act ? ' data-act="' + act + '"' : '') + data(o.d) + (o.form ? ' form="' + o.form + '"' : '') + (o.off ? ' disabled' : '') + (o.k ? ' data-k="' + o.k + '"' : '') + '>' + (o.ic ? ic(o.ic) : '') + '<span>' + label + '</span></button>'; };
+const ib = (icon, act, label, o) => { o = o || {}; return '<button type="button" class="sq' + (o.cls ? ' ' + o.cls : '') + '" data-act="' + act + '"' + data(o.d) + ' aria-label="' + esc(label) + '"' + (o.off ? ' disabled' : '') + '>' + ic(icon) + (o.dot ? '<em></em>' : '') + '</button>'; };
+/* A picture in its tile. Tones: g payment, r warning, a attention, v violet, q quiet; s is the small size. A currency sign stands as a letter. */
+const ico = (name, tone) => '<span class="ico' + (tone ? ' ' + tone : '') + (window.DaftarIcons[name] ? '' : ' sym') + '">' + (window.DaftarIcons[name] ? ic(name) : esc(name)) + '</span>';
+/* One line per field, its name inside it. "pre" keeps the name in view at the start once a value is typed, "after" is a unit at the end. */
+function fld(name, o) {
+  o = o || {}; const id = o.id || 'f-' + name;
+  return '<label class="fld' + (o.pre ? ' named' : '') + (o.cls ? ' ' + o.cls : '') + (o.bad ? ' bad' : '') + '" data-k="' + id + '">' + (o.ic ? ic(o.ic) : '') + (o.pre ? '<span class="pre">' + o.pre + '</span>' : '') +
+    (o.area ? '<textarea' : '<input type="' + (o.type || 'text') + '"') + ' name="' + name + '" id="' + id + '" placeholder="' + esc(o.ph || '') + '" aria-label="' + esc(o.label || o.pre || o.ph || '') + '"' + (o.mode ? ' inputmode="' + o.mode + '"' : '') + (o.dir ? ' dir="' + o.dir + '"' : '') +
+    (o.max ? ' maxlength="' + o.max + '"' : '') + (o.on ? ' data-in="' + o.on + '"' : '') + (o.auto ? ' autocomplete="' + o.auto + '"' : ' autocomplete="off"') + (o.caps ? ' autocapitalize="characters"' : '') + (o.off ? ' disabled' : '') + ' spellcheck="false" enterkeyhint="' + (o.enter || 'done') + '"' + (o.area ? ' rows="' + (o.rows || 3) + '">' + esc(o.v) + '</textarea>' : ' value="' + esc(o.v) + '">') +
+    (o.clear && o.v ? '<button type="button" class="sq mini" data-act="clear" data-for="' + id + '" aria-label="مسح">' + ic('x') + '</button>' : '') + (o.after ? '<span class="sfx">' + o.after + '</span>' : '') + (o.end || '') + '</label>';
+}
+const seg = (name, list, cur, o) => '<div class="seg' + (o && o.cls ? ' ' + o.cls : '') + '"' + (o && o.k ? ' data-k="' + o.k + '"' : '') + ' role="radiogroup"' + (o && o.label ? ' aria-label="' + esc(o.label) + '"' : '') + '>' + list.map(([k, t, off]) => '<button type="button" role="radio" aria-checked="' + (k === cur) + '" data-act="' + name + '" data-v="' + k + '"' + (off ? ' disabled' : '') + '>' + t + '</button>').join('') + '</div>';
+const toggle = (act, on, title, sub, d, pic) => '<button type="button" class="tgl" role="switch" aria-checked="' + !!on + '" data-act="' + act + '"' + data(d) + '>' + (pic ? ico(pic, 's') : '') + '<span><b>' + title + '</b>' + (sub ? '<small>' + sub + '</small>' : '') + '</span><i></i></button>';
+const empty = (icon, title, text, action) => '<div class="empty">' + ico(icon) + '<b>' + title + '</b>' + (text ? '<p>' + text + '</p>' : '') + (action || '') + '</div>';
+const note = (kind, text, action, k) => '<div class="note' + (kind ? ' ' + kind : '') + '"' + (k ? ' data-k="' + esc(k) + '"' : '') + '>' + ic(kind === 'good' ? 'check' : kind ? 'alert' : 'info') + '<p>' + text + '</p>' + (action || '') + '</div>';
+/* A row: a picture on the right, the words, and the money or a state at the far end. */
+function row(o) {
+  const b = o.act ? 'button' : 'div';
+  return '<' + b + (o.act ? ' type="button"' : '') + ' class="row' + (o.lead ? '' : ' bare') + (o.cls ? ' ' + o.cls : '') + '"' + (o.act ? ' data-act="' + o.act + '"' : '') + data(o.d) + (o.k ? ' data-k="' + esc(o.k) + '"' : '') + '>' + (o.lead || '') + '<span class="tx"><b>' + o.t + '</b>' + (o.s ? '<small' + (/class="tag/.test(o.s) ? ' class="marks"' : '') + '>' + o.s + '</small>' : '') + '</span>' + (o.m ? '<span class="mn">' + o.m + '</span>' : o.end || '') + '</' + b + '>';
+}
+/* Rows inside one card, or each row a card of its own. */
+const list = (rows, cls, k) => '<div class="card list' + (cls ? ' ' + cls : '') + '"' + (k ? ' data-k="' + k + '"' : '') + '>' + (Array.isArray(rows) ? rows.join('') : rows) + '</div>';
+const strips = (rows, k) => '<div class="strips"' + (k ? ' data-k="' + k + '"' : '') + '>' + rows.join('') + '</div>';
+const sec = (title, end) => '<div class="sec"><h2>' + title + '</h2>' + (end || '') + '</div>';
+const skeleton = (n) => list(Array.from({ length: n || 6 }, (_x, i) => '<div class="row sk" data-k="sk' + i + '"><span class="ico"></span><span class="tx"><b></b><small></small></span></div>'));
+Object.assign(UI, { ic, ico, data, amt, pair, btn, ib, fld, seg, toggle, empty, note, row, list, strips, sec, skeleton });
+
+/* ---- patching ---- */
+const keyOf = (n) => (n.nodeType === 1 ? n.getAttribute('data-k') : null);
+function patch(a, b) {
+  if (a.nodeType !== 1) { if (a.nodeValue !== b.nodeValue) a.nodeValue = b.nodeValue; return; }
+  const v = b.getAttribute('data-ver'); if (v && v === a.getAttribute('data-ver')) return;
+  const oldValue = a.getAttribute('value'), wasChecked = a.hasAttribute('checked');
+  for (const x of [...a.attributes]) if (!b.hasAttribute(x.name) && x.name !== 'style' && x.name !== 'data-busy' && x.name !== 'data-wait') a.removeAttribute(x.name);
+  for (const x of b.attributes) if (a.getAttribute(x.name) !== x.value) a.setAttribute(x.name, x.value);
+  if (a.localName === 'input' || a.localName === 'textarea') {
+    const nv = a.localName === 'input' ? b.getAttribute('value') || '' : b.textContent;
+    if (a !== document.activeElement && a.type !== 'checkbox' && a.value !== nv && (oldValue !== nv || a.localName === 'textarea')) a.value = nv;
+    if (a.type === 'checkbox' && wasChecked !== b.hasAttribute('checked')) a.checked = b.hasAttribute('checked');
+    if (a.localName === 'textarea') return;
+  }
+  if (a.hasAttribute('data-own')) return;
+  kids(a, b);
+}
+function kids(a, b) {
+  const keyed = new Map(), want = new Set();
+  for (let n = a.firstChild; n; n = n.nextSibling) { const k = keyOf(n); if (k) keyed.set(k, n); }
+  for (let n = b.firstChild; n; n = n.nextSibling) { const k = keyOf(n); if (k) want.add(k); }
+  let cur = a.firstChild;
+  const drop = () => { while (cur && keyOf(cur) && !want.has(keyOf(cur))) { const x = cur.nextSibling; cur.remove(); cur = x; } };
+  for (let n = b.firstChild; n;) {
+    drop(); const next = n.nextSibling, k = keyOf(n); let hit = null;
+    if (k) { const c = keyed.get(k); if (c && c.parentNode === a && c.localName === n.localName) hit = c; keyed.delete(k); }
+    else { let c = cur; while (c && keyOf(c)) c = c.nextSibling; if (c && c.nodeType === n.nodeType && c.localName === n.localName) hit = c; }
+    if (!hit) a.insertBefore(n, cur);
+    else {
+      /* The box being typed in never moves: the nodes in front of it move instead. */
+      if (hit !== cur && hit.contains(document.activeElement)) while (cur !== hit) { const x = cur.nextSibling; a.appendChild(cur); cur = x; }
+      if (hit === cur) cur = cur.nextSibling; else a.insertBefore(hit, cur);
+      patch(hit, n);
+    }
+    n = next;
+  }
+  while (cur) { const x = cur.nextSibling; cur.remove(); cur = x; }
+}
+function draw(o, html) {
+  if (o.html === html) return false; const first = o.html === undefined; o.html = html; tpl.innerHTML = html;
+  if (first) o.el.replaceChildren(tpl.content); else kids(o.el, tpl.content); return true;
+}
+
+/* ---- pages ---- */
+const views = {}, tabs = {}; let stack = [], tab = ''; UI.views = views;
+UI.view = (name, v) => { views[name] = v; };
+const top = () => stack[stack.length - 1] || tabs[tab] || null;
+function makePage(name, p, main) {
+  const v = views[name], el = document.createElement('section'); el.className = 'page' + (v.cls ? ' ' + v.cls : '') + (main ? ' tabpage' : ''); el.dataset.page = name;
+  const pg = { name, p: p || {}, s: v.state ? v.state(p || {}) : {}, el, v, scroll: 0 }; $('#pages').append(el); return pg;
+}
+function drawPage(pg) {
+  if (!pg) return; pg.rev = S.rev; draw(pg, pg.v.render(pg.p, pg.s, pg)); if (!pg.bound) { pg.bound = true; watchScroll(pg); } pg.v.after?.(pg);
+}
+/* A thin line appears under the bar once the content moves beneath it; long lists load as they are reached. */
+function watchScroll(pg) {
+  const sc = $('.sc', pg.el); if (!sc) return;
+  sc.addEventListener('scroll', () => { const y = sc.scrollTop; if (y > 6 !== pg.lifted) { pg.lifted = y > 6; pg.el.classList.toggle('lifted', pg.lifted); } const c = pg.v.foldAt || 0; if (c && y > c !== pg.folded) { pg.folded = y > c; pg.el.classList.toggle('folded', pg.folded); } if (pg.more && y + sc.clientHeight > sc.scrollHeight - 900) { const f = pg.more; pg.more = null; f(); } }, { passive: true });
+}
+function hide(pg) { if (!pg) return; const sc = $('.sc', pg.el); pg.scroll = sc ? sc.scrollTop : 0; pg.el.hidden = true; pg.v.leave?.(pg); }
+function show(pg) { pg.el.hidden = false; if (pg.rev !== S.rev || pg.html === undefined) drawPage(pg); const sc = $('.sc', pg.el); if (sc && pg.scroll) sc.scrollTop = pg.scroll; pg.v.enter?.(pg); }
+function motion(el, cls, done) { if (calm()) { done?.(); return; } el.classList.add(cls); const end = () => { el.classList.remove(cls); el.removeEventListener('animationend', end); clearTimeout(t); done?.(); }; const t = setTimeout(end, 420); el.addEventListener('animationend', end); }
+function go(name, p, o) {
+  const from = top(), pg = makePage(name, p); blur(); if (views[name].quiet) hideToast(); if (o?.replace && stack.length) { const old = stack.pop(); old.el.remove(); }
+  stack.push(pg); show(pg); UI.frame(); motion(pg.el, 'push', () => { if (from && from !== top()) hide(from); }); return pg;
+}
+function back(n) {
+  if (!stack.length) { if (tab !== 'home') { setTab('home'); return true; } return false; }
+  blur(); const old = stack.pop(); for (let i = 1; i < (n || 1) && stack.length; i++) stack.pop().el.remove();
+  const to = top(); show(to); UI.frame(); old.el.classList.add('leaving'); motion(old.el, 'pop', () => old.el.remove()); return true;
+}
+/* Goes back to an open page by name, or to the tab under the stack. */
+function backTo(name) { let i = stack.length - 1; while (i >= 0 && stack[i].name !== name) i--; const n = stack.length - 1 - i; if (n > 0) back(n); }
+function setTab(name, o) {
+  const from = top(); if (from && from === tabs[name] && !stack.length) { const sc = $('.sc', from.el); sc?.scrollTo({ top: 0, behavior: calm() ? 'auto' : 'smooth' }); return from; }
+  blur(); for (const p of stack) if (p !== from) p.el.remove(); const pushed = stack.length > 0; stack = []; tab = name; if (!tabs[name]) tabs[name] = makePage(name, {}, true);
+  const pg = tabs[name]; if (o?.s) { Object.assign(pg.s, o.s); pg.rev = -1; pg.scroll = 0; }
+  pg.el.classList.add('over'); show(pg); if (o?.s) { const sc = $('.sc', pg.el); if (sc) sc.scrollTop = 0; } UI.frame();
+  motion(pg.el, 'fade', () => { pg.el.classList.remove('over'); if (!from || from === pg) return; if (pushed) from.el.remove(); else if (from !== top()) hide(from); }); return pg;
+}
+function resetPages() { for (const p of [...stack, ...Object.values(tabs)]) p.el.remove(); stack = []; tab = ''; for (const k in tabs) delete tabs[k]; closeSheets(); }
+const blur = () => { const a = document.activeElement; if (a && a !== document.body && !a.closest?.('#sheets')) a.blur(); };
+
+/* ---- the bottom bar: shown on the main pages, its light slides to the open one ---- */
+const NAV = [['home', 'home', 'الرئيسية'], ['clients', 'users', 'العملاء'], ['products', 'barcode', 'المنتجات'], ['stats', 'chart', 'الإحصائيات'], ['sync', 'handshake', 'الشركاء']];
+UI.nav = () => {
+  const n = $('#nav'), main = !stack.length && !!tab && !D.gate?.open, at = NAV.findIndex((x) => x[0] === tab); if (!n) return;
+  if (!n.firstChild) n.innerHTML = '<div style="--tabs:' + NAV.length + '"><i></i>' + NAV.map(([k, i, t]) => '<button type="button" data-act="tab" data-v="' + k + '">' + ic(i) + '<span>' + t + '</span></button>').join('') + '</div>';
+  n.classList.toggle('away', !main); if (at >= 0) $('i', n).style.transform = 'translateX(-' + at * 100 + '%)'; const issue = D.sync.issues().length > 0;
+  for (const b of n.querySelectorAll('button')) { if (b.dataset.v === tab) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); if (b.dataset.v === 'sync') b.classList.toggle('issue', issue); }
+};
+UI.isTab = (name) => NAV.some((x) => x[0] === name);
+
+/* ---- refresh: one redraw per frame, however many changes arrive ---- */
+let queued = 0;
+UI.refresh = () => { if (queued) return; queued = requestAnimationFrame(() => { queued = 0; redraw(); }); };
+function redraw() { const g = D.gate, sh = sheets[sheets.length - 1]; if (sh) sh.update(); if (g?.open) { g.draw(); return; } if (tab) { drawPage(top()); } }
+UI.now = () => { cancelAnimationFrame(queued); queued = 0; redraw(); };
+
+/* ---- sheets ---- */
+const sheets = [];
+function sheet(o) {
+  blur(); hideToast(); const wrap = document.createElement('div'); wrap.className = 'shw' + (o.side ? ' side' : ''); wrap.innerHTML = '<div class="dim" data-act="sheet-close"></div><section class="sh ' + (o.cls || '') + '" role="dialog" aria-modal="true" aria-label="' + esc(o.label || o.title || '') + '" tabindex="-1"></section>'; $('#sheets').append(wrap);
+  const box = wrap.lastChild, h = { s: o.state || {}, el: box, wrap, o, closed: false };
+  h.update = () => { if (h.closed) return; const body = o.render(h.s, h); draw(h, '<header class="shh" data-k="h">' + (o.head ? o.head(h.s) : '<i class="grab"></i><div class="sht"><h2>' + (o.title || '') + (o.sub ? '<small>' + o.sub + '</small>' : '') + '</h2>' + (o.ask ? '' : ib('x', 'sheet-close', 'إغلاق')) + '</div>') + (o.bar ? o.bar(h.s) : '') + '</header><div class="shb sc" data-k="b">' + body + '</div>' + (o.foot ? '<footer class="shf" data-k="f">' + o.foot(h.s) + '</footer>' : '')); };
+  h.close = (value) => { if (h.closed) return; h.closed = true; sheets.splice(sheets.indexOf(h), 1); wrap.classList.add('out'); UI.frame(); const end = () => wrap.remove(); if (calm()) end(); else setTimeout(end, 260); blurIn(wrap); o.onClose?.(value); h.done?.(value); if (!sheets.length && tab) drawPage(top()); };
+  h.value = new Promise((r) => (h.done = r)); sheets.push(h); h.update(); drag(h); UI.frame(); if (o.focus) $(o.focus, box)?.focus({ preventScroll: true }); else box.focus({ preventScroll: true }); return h;
+}
+const blurIn = (el) => { if (el.contains(document.activeElement)) document.activeElement.blur(); };
+function closeSheets() { while (sheets.length) sheets[sheets.length - 1].close(); }
+/* A drag is ours from its first move: once the browser takes it for a scroll it reports the finger only now and then. */
+function drag(h) {
+  const el = h.el; let y0 = 0, dy = 0, t0 = 0, on = false, ok = false; if (h.o.side) { dragSide(h); return; }
+  el.addEventListener('touchstart', (e) => { if (e.touches.length > 1) return; const sc = e.target.closest('.sc'); ok = !e.target.closest('[data-nodrag]') && (!sc || sc.scrollTop <= 0); y0 = e.touches[0].clientY; t0 = e.timeStamp; dy = 0; on = false; }, { passive: true });
+  el.addEventListener('touchmove', (e) => { if (!ok) return; dy = e.touches[0].clientY - y0; if (!on) { if (dy < -4) { ok = false; return; } if (dy > 0 && e.cancelable) e.preventDefault(); if (dy < 9) return; on = true; el.style.transition = 'none'; blurIn(el); } if (e.cancelable) e.preventDefault(); el.style.transform = 'translateY(' + Math.max(0, dy - 9) + 'px)'; }, { passive: false });
+  const end = (e) => { if (!on) return; on = false; el.style.transition = ''; const fast = dy > 40 && dy / Math.max(1, e.timeStamp - t0) > 0.55; if (e.type === 'touchend' && (dy > el.offsetHeight * 0.34 || fast)) { el.style.transform = 'translateY(100%)'; h.close(); } else el.style.transform = ''; };
+  el.addEventListener('touchend', end); el.addEventListener('touchcancel', end);
+}
+/* The side menu follows the finger to the right and closes. */
+function dragSide(h) {
+  const el = h.el; let x0 = 0, y0 = 0, dx = 0, t0 = 0, on = false, ok = false;
+  h.wrap.addEventListener('touchstart', (e) => { x0 = e.touches[0].clientX; y0 = e.touches[0].clientY; t0 = e.timeStamp; dx = 0; on = false; ok = true; }, { passive: true });
+  h.wrap.addEventListener('touchmove', (e) => { if (!ok) return; dx = e.touches[0].clientX - x0; if (!on) { if (Math.abs(e.touches[0].clientY - y0) > 12) { ok = false; return; } if (dx < 10) return; on = true; el.style.transition = 'none'; } if (e.cancelable) e.preventDefault(); el.style.transform = 'translateX(' + Math.max(0, dx - 10) + 'px)'; }, { passive: false });
+  const end = (e) => { if (!on) return; on = false; el.style.transition = ''; if (e.type === 'touchend' && (dx > el.offsetWidth * 0.32 || (dx > 40 && dx / Math.max(1, e.timeStamp - t0) > 0.5))) { el.style.transform = 'translateX(100%)'; h.close(); } else el.style.transform = ''; };
+  h.wrap.addEventListener('touchend', end); h.wrap.addEventListener('touchcancel', end);
+}
+/* On the main pages a finger drawn in from the right edge pulls the side menu with it. Phones that use the very edge
+   for "back" take the first few millimetres for themselves, so it answers from a little further in as well. */
+(function pullMenu() {
+  let x0 = 0, y0 = 0, t0 = 0, dx = 0, ok = false, h = null; const w = () => document.querySelector('#app').getBoundingClientRect().right;
+  document.addEventListener('touchstart', (e) => { ok = e.touches.length === 1 && !sheets.length && !stack.length && !!tab && !D.gate?.open && !!acts.drawer && e.touches[0].clientX > w() - 40; x0 = e.touches[0].clientX; y0 = e.touches[0].clientY; t0 = e.timeStamp; h = null; dx = 0; }, { passive: true });
+  document.addEventListener('touchmove', (e) => { if (!ok) return; dx = x0 - e.touches[0].clientX; if (!h) { if (Math.abs(e.touches[0].clientY - y0) > 14) { ok = false; return; } if (dx > 0 && e.cancelable) e.preventDefault(); if (dx < 12) return; h = acts.drawer(); h.el.style.animation = 'none'; h.el.style.transition = 'none'; } else if (e.cancelable) e.preventDefault(); h.el.style.transform = 'translateX(' + Math.max(0, h.el.offsetWidth - dx) + 'px)'; }, { passive: false });
+  const end = (e) => { if (!ok) return; ok = false; if (!h) return; const q = h; h = null; q.el.style.transition = ''; if (e.type === 'touchend' && (dx > q.el.offsetWidth * 0.4 || dx / Math.max(1, e.timeStamp - t0) > 0.4)) requestAnimationFrame(() => { q.el.style.transform = ''; }); else { q.el.style.transform = 'translateX(100%)'; q.close(); } };
+  document.addEventListener('touchend', end, { passive: true }); document.addEventListener('touchcancel', end, { passive: true });
+})();
+/* A question with one clear answer button. Resolves true only when it is pressed. */
+const confirm = (o) => sheet({ title: o.title, ask: true, render: () => (o.text ? '<p class="say">' + o.text + '</p>' : '') + '<div class="two">' + btn(o.cancel || 'رجوع', 'sheet-close') + btn(o.ok, 'sheet-yes', { cls: o.bad ? 'bad' : o.cls || 'ink', ic: o.ic }) + '</div>' }).value.then((v) => v === true);
+/* A list of choices, one under the other, or two abreast ("duo"). When one of them is in force it carries the mark. */
+const choose = (o) => sheet({ title: o.title, sub: o.sub, render: () => (o.top || '') + '<div class="opts' + (o.duo ? ' duo' : '') + '">' + o.list.map((x) => '<button type="button" class="opt" data-act="sheet-pick" data-v="' + esc(x.v) + '"' + (x.v === o.cur ? ' aria-current="true"' : '') + '>' + (x.ic ? ico(x.ic, (o.duo ? 's ' : '') + (x.box || (x.tone === 'badt' ? 'r' : x.tone === 'go' ? 'g' : ''))) : '') + '<span><b class="' + (x.tone || '') + '">' + x.t + '</b>' + (x.s ? '<small>' + x.s + '</small>' : '') + '</span>' + (o.cur !== undefined ? '<i class="ok">' + ic('check') + '</i>' : '') + '</button>').join('') + '</div>' }).value;
+
+/* ---- toast ---- */
+let toastTimer = null, toastRun = null;
+function toast(text, o) {
+  o = o || {}; const t = $('#toast'); clearTimeout(toastTimer); toastRun = o.run || null;
+  t.innerHTML = '<div class="toast ' + (o.bad ? 'bad' : o.good ? 'good' : '') + '">' + (o.bad ? ic('alert') : o.good ? ic('check') : '') + '<p>' + esc(text) + '</p>' + (o.action ? '<button type="button" data-act="toast-run">' + esc(o.action) + '</button>' : '') + '</div>';
+  if (o.bad) D.native?.haptic('bad'); toastTimer = setTimeout(hideToast, o.ms || (o.action ? 6200 : o.long ? 6500 : 3200));
+}
+function hideToast() { clearTimeout(toastTimer); const b = $('#toast .toast'); toastRun = null; if (!b) return; b.classList.add('out'); setTimeout(() => b.remove(), 220); }
+
+/* ---- one listener for every tap, key and form ---- */
+const acts = {}, inputs = {}, forms = {};
+UI.on = (map) => Object.assign(acts, map); UI.input = (map) => Object.assign(inputs, map); UI.form = (map) => Object.assign(forms, map);
+const live2 = () => { UI.lastTouch = Date.now(); };
+document.addEventListener('click', (e) => {
+  const el = e.target.closest('[data-act]'); if (!el || el.disabled) return; if (el.localName === 'label' || el.localName === 'button') e.preventDefault();
+  if (el.dataset.busy) return; if (el.matches('#nav button,.seg button,.tgl,.act,.qk')) D.native?.haptic('tick'); const fn = acts[el.dataset.act]; if (fn) { const n = sheets.length, r = fn(el.dataset, el, e); if (r && r.then && el.localName === 'button') busy(el, r, n); }
+});
+/* While a request runs its button shows it and ignores more taps. */
+/* A button that is still working takes no second tap. It shows a ring if that lasts, unless what it waits for is an answer in a sheet. */
+function busy(el, p, n) { const t = setTimeout(() => { if (sheets.length <= n) el.dataset.wait = '1'; }, 160), done = () => { clearTimeout(t); delete el.dataset.busy; delete el.dataset.wait; }; el.dataset.busy = '1'; p.then(done, (e) => { done(); throw e; }); }
+document.addEventListener('input', (e) => { const n = e.target.dataset?.in; if (n && inputs[n]) inputs[n](e.target.value, e.target, e); });
+document.addEventListener('submit', (e) => {
+  e.preventDefault(); const f = e.target, fn = forms[f.dataset.form]; if (!fn || f.dataset.busy) return; const v = {}; for (const x of f.elements) if (x.name) v[x.name] = x.type === 'checkbox' ? x.checked : x.value;
+  const n = sheets.length, r = fn(v, f), b = f.querySelector('[type=submit]'); if (r && r.then) { f.dataset.busy = '1'; if (b) busy(b, r, n); const done = () => { delete f.dataset.busy; }; r.then(done, (x) => { done(); throw x; }); }
+});
+/* Number keys answer on touch, not on release. */
+document.addEventListener('pointerdown', (e) => { live2(); const k = e.target.closest?.('[data-key]'); if (!k || k.disabled) return; e.preventDefault(); D.native?.haptic('tick'); k.classList.add('hit'); setTimeout(() => k.classList.remove('hit'), 90); const [h, x] = keyHost(); h?.key?.(k.dataset.key, x); if (k.dataset.key === 'del') { clearTimeout(holdT); holdT = setTimeout(() => h?.key?.('clear', x), 480); } }, { passive: false });
+let holdT = null; const keyHost = () => (sheets.length ? [sheets[sheets.length - 1].o, sheets[sheets.length - 1]] : D.gate?.open ? [D.gate, null] : [top()?.v, top()]);
+for (const n of ['pointerup', 'pointercancel']) document.addEventListener(n, () => clearTimeout(holdT), { passive: true });
+document.addEventListener('keydown', (e) => {
+  live2(); if (e.key === 'Escape') { UI.back(); return; } if (e.target.matches?.('input,textarea')) { if (e.key === 'Enter' && e.target.localName === 'input' && !e.target.form) e.target.blur(); return; }
+  const map = { Backspace: 'del', '*': '×', '/': '÷', '-': '−', ',': '.' }, key = map[e.key] || e.key; if (!/^([0-9.+×÷−]|del|Enter)$/.test(key)) return;
+  const [h, x] = keyHost(); if (h?.key && (key !== 'Enter' || e.target === document.body || e.target.classList?.contains('sh'))) h.key(key, x);
+});
+UI.on({
+  back: () => UI.back(), tab: (d) => setTab(d.v), go: (d) => go(d.to, { ...d }), 'sheet-close': () => sheets[sheets.length - 1]?.close(), 'sheet-yes': () => sheets[sheets.length - 1]?.close(true), 'sheet-pick': (d) => sheets[sheets.length - 1]?.close(d.v),
+  'toast-run': () => { const f = toastRun; hideToast(); f?.(); },
+  clear: (d) => { const i = document.getElementById(d.for); if (!i) return; i.value = ''; i.focus(); i.dispatchEvent(new Event('input', { bubbles: true })); }
+});
+UI.back = () => { if (sheets.length) { sheets[sheets.length - 1].close(); return true; } if (D.gate?.open) return D.gate.back(); if (top()?.v.back?.(top())) return true; return back(); };
+window.appBack = () => { live2(); return UI.back(); };
+
+/* ---- pull down to sync ---- */
+(function pull() {
+  let y0 = 0, on = false, ok = false, dy = 0, pg = null; const host = () => $('#pages'), mark = () => $('#pull');
+  document.addEventListener('touchstart', (e) => { ok = false; if (sheets.length || D.gate?.open || !S.linked()) return; pg = top(); const sc = pg && $('.sc', pg.el); if (!pg?.v.pull || !sc || sc.scrollTop > 0 || !sc.contains(e.target) || !host().contains(e.target)) return; ok = true; on = false; dy = 0; y0 = e.touches[0].clientY; }, { passive: true });
+  document.addEventListener('touchmove', (e) => { if (!ok) return; dy = e.touches[0].clientY - y0; if (!on) { if (dy < 0) { ok = false; return; } if (dy > 0 && e.cancelable) e.preventDefault(); if (dy < 14) return; on = true; } else if (e.cancelable) e.preventDefault(); const k = Math.min(1, dy / 130); mark().style.transform = 'translate(-50%,' + (k * 74 - 52) + 'px) rotate(' + k * 270 + 'deg)'; mark().style.opacity = k; }, { passive: false });
+  const end = (e) => { if (!ok || !on) return; ok = on = false; const m = mark(); if (dy > 105 && e.type === 'touchend') { D.native?.haptic('tick'); m.classList.add('spin'); D.sync.run({}).then((r) => { m.classList.remove('spin'); m.style.opacity = 0; m.style.transform = ''; toast(r ? 'كل شيء مزامن' : D.sync.statusView().title, r ? { good: true } : {}); }); } else { m.style.opacity = 0; m.style.transform = ''; } };
+  document.addEventListener('touchend', end, { passive: true }); document.addEventListener('touchcancel', end, { passive: true });
+})();
+
+/* ---- around the pages: bottom navigation, the phone's own bars, and the room left for content ---- */
+UI.frame = () => { UI.nav(); const pull = $('#pull'); if (pull && !pull.firstChild) pull.innerHTML = ic('refresh'); };
+/* The app draws behind the status bar and the phone's navigation; the phone tells how much they cover. */
+let above = 0, below = 0;
+UI.fit = (top, bottom) => {
+  const r = document.documentElement; if (typeof top === 'number') { above = top; below = bottom; r.style.setProperty('--sat', top + 'px'); r.style.setProperty('--sab', bottom + 'px'); }
+  if (/^(input|textarea)$/.test(document.activeElement?.localName || '')) return; /* the keyboard is up; keep the layout as it is */
+  const h = window.innerHeight - above - below; r.classList.toggle('h-short', h <= 620); r.classList.toggle('h-mid', h <= 700); r.classList.toggle('h-tall', h >= 800);
+};
+/* How much the phone enlarges text (100% to 115%); columns of numbers are measured with it. */
+UI.zoom = 1; UI.measure = () => { const x = document.createElement('div'); x.style.cssText = 'position:absolute;visibility:hidden;font-size:100px;line-height:1'; x.textContent = '0'; document.body.append(x); UI.zoom = Math.max(1, x.offsetHeight / 100 || 1); x.remove(); document.documentElement.style.setProperty('--zoom', UI.zoom); };
+UI.measure();
+window.onInsets = (top, bottom) => UI.fit(Number(top) || 0, Number(bottom) || 0);
+window.addEventListener('resize', () => UI.fit());
+{ let i = null; try { i = JSON.parse(window.Android?.insets?.() || 'null'); } catch (_e) {} if (i) window.onInsets(i.top, i.bottom); else UI.fit(); }
+
+/* A row that was just written is marked for a moment, so the eye finds it. */
+UI.glow = (id) => { UI.fresh.set(id, Date.now()); if (UI.fresh.size > 40) UI.fresh.delete(UI.fresh.keys().next().value); };
+UI.isFresh = (id) => Date.now() - (UI.fresh.get(id) || 0) < 2600;
+Object.assign(UI, { $, paint: draw, motion, go, back2: back, backTo, tab: setTab, top, stack: () => stack, tabName: () => tab, sheet, sheets, confirm, choose, toast, hideToast, redrawPage: () => drawPage(top()), resetPages, closeSheets, acts, calm });
+})();

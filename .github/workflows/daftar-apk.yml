@@ -1,0 +1,167 @@
+name: Daftar APK
+
+on:
+  push:
+    branches: ['daftar/**']
+    paths: ['daftar/**', '.github/workflows/daftar-apk.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: daftar-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  TZ: Asia/Damascus
+
+jobs:
+  app:
+    name: Tests and APK
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    env:
+      ANDROID_HOME: /usr/local/lib/android/sdk
+      RELEASE_KEY: ${{ secrets.DAFTAR_KEYSTORE_B64 }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Read every script
+        run: for file in daftar/app/src/main/assets/js/*.js daftar/preview/*.js daftar/tests/*.js; do node --check "$file"; done
+
+      - name: Screens, sync and the old faults, in a real browser
+        working-directory: daftar
+        run: |
+          set -euo pipefail
+          npm install --no-save --no-audit --no-fund --prefix /tmp/tools playwright-core@1.63.0
+          export NODE_PATH=/tmp/tools/node_modules CHROME="$(command -v google-chrome)" SHOTS=/tmp/shots
+          node tests/sync.test.cjs
+          node tests/faults.test.cjs
+          node tests/screens.test.cjs
+          node preview/build.cjs
+          node tests/preview.test.cjs
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Android packages
+        run: |
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null || true
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" 'platforms;android-35' 'build-tools;35.0.0'
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+
+      - name: Java tests and the test app
+        working-directory: daftar
+        run: |
+          set -euo pipefail
+          gradle --no-daemon testDebugUnitTest assembleDebug
+          mkdir -p /tmp/apk
+          cp app/build/outputs/apk/debug/app-debug.apk /tmp/apk/Daftar-2.0.0-TEST.apk
+          "$ANDROID_HOME/build-tools/35.0.0/aapt2" dump badging /tmp/apk/Daftar-2.0.0-TEST.apk | head -n 3
+
+      - name: Keep the test app
+        uses: actions/upload-artifact@v4
+        with:
+          name: Daftar-2.0.0-TEST
+          path: /tmp/apk/Daftar-2.0.0-TEST.apk
+          if-no-files-found: error
+          retention-days: 60
+
+      - name: The app itself, signed
+        if: env.RELEASE_KEY != ''
+        working-directory: daftar
+        env:
+          DAFTAR_KEYSTORE_PASSWORD: ${{ secrets.DAFTAR_KEYSTORE_PASSWORD }}
+          DAFTAR_KEY_ALIAS: ${{ secrets.DAFTAR_KEY_ALIAS }}
+          # The certificate of the versions already on phones. Only the same one can update them.
+          INSTALLED: dd89d1b90fc8d1566f00af7dd460ae7affd98991731637fa4df6aa9716656197
+        run: |
+          set -euo pipefail
+          umask 077
+          trap 'rm -f /tmp/release.jks' EXIT
+          printf '%s' "$RELEASE_KEY" | base64 -d > /tmp/release.jks
+          DAFTAR_KEYSTORE=/tmp/release.jks gradle --no-daemon assembleRelease
+          mkdir -p /tmp/release
+          APK=/tmp/release/Daftar-2.0.0.apk
+          cp app/build/outputs/apk/release/app-release.apk "$APK"
+          TOOLS="$ANDROID_HOME/build-tools/35.0.0"
+          "$TOOLS/zipalign" -c -p 4 "$APK"
+          "$TOOLS/apksigner" verify --min-sdk-version 26 --print-certs "$APK" | tee /tmp/certificate.txt
+          "$TOOLS/aapt2" dump badging "$APK" | grep "package: name='com.uchiha.debtstore'" | grep "versionCode='2000000'"
+          if grep -q "$INSTALLED" /tmp/certificate.txt; then echo "Updates the installed app." >> "$GITHUB_STEP_SUMMARY"
+          else echo "::warning::Signed with a different key. It cannot update the installed app; the old one must be removed first, after saving a backup."; fi
+          sha256sum "$APK" > "$APK.sha256"
+
+      - name: Keep the signed app
+        if: env.RELEASE_KEY != ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: Daftar-2.0.0
+          path: /tmp/release
+          if-no-files-found: error
+          retention-days: 90
+
+      - name: Keep the pictures when something failed
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: failed-screens
+          path: /tmp/shots
+          if-no-files-found: ignore
+          retention-days: 7
+
+  phone:
+    name: On Android ${{ matrix.api == 31 && '12' || '15' }}
+    needs: app
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        api: [31, 35]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+      - name: Let the emulator use the processor directly
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: The app on a real Android system
+        uses: reactivecircus/android-emulator-runner@v2
+        env:
+          SHOTS: /tmp/phone-shots
+        with:
+          api-level: ${{ matrix.api }}
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot
+          script: bash daftar/tests/phone.sh
+      - name: Keep the pictures
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: phone-pictures-${{ matrix.api }}
+          path: /tmp/phone-shots
+          if-no-files-found: ignore
+          retention-days: 30

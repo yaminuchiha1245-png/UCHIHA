@@ -1,0 +1,132 @@
+/* Daftar 2.0 — home, customers, one customer's page. */
+(function () {
+'use strict';
+const D = window.Daftar, U = D.util, S = D.state, L = D.ledger, O = D.ops, UI = D.ui, P = D.parts, T = D.periods, esc = U.esc;
+const { ic, ico, ib, btn, amt, pair, fld, sec } = UI;
+
+/* ---- home ---- */
+/* Customers to follow up: over their limit, or late in paying. */
+const owes = (c) => { const d = L.of(c.id).due; return d.TRY > 0 || d.USD > 0; }, follow = (c) => { const f = L.flags(c); return f.over || f.late; };
+function attention() { let over = 0, late = 0, n = 0, owe = 0; for (const c of S.data.clients) { if (!owes(c)) continue; owe++; const f = L.flags(c); if (f.over) over++; if (f.late) late++; if (f.over || f.late) n++; } return { over, late, n, owe }; }
+/* The state of the shared book, as one line that opens its page. */
+const CLOUD = { ok: ['cloud', 'g'], busy: ['refresh', ''], wait: ['cloudUp', 'a'], off: ['cloudOff', 'a'], auth: ['lock', 'r'], local: ['mobile', 'q'] };
+function strip(v) {
+  const [i, tone] = CLOUD[v.state] || CLOUD.ok, ok = v.state === 'ok', live = D.sync.net.realtime;
+  return '<button type="button" class="card strip ' + v.state + '" data-k="strip" data-act="tab" data-v="sync">' + ico(i, tone + ' s') + '<span class="tx"><b>' + (ok && live ? 'المزامنة مباشرة' : v.state === 'local' ? 'العمل محلي' : v.title) + '</b><small>' + (ok ? (live ? 'آخر التغييرات محفوظة ومتصلة' : v.sub) : v.state === 'local' ? 'اربط المتجر للمزامنة بين الأجهزة' : v.sub) + '</small></span>' + P.dot() + '</button>';
+}
+/* A corner of the home page: a picture, its name, and how many things wait there. */
+const corner = (to, i, t, n) => '<button type="button" class="card qk" data-act="menu-go" data-to="' + to + '"><i>' + ic(i) + (n ? '<em>' + U.fmt(n) + '</em>' : '') + '</i><span>' + t + '</span></button>';
+const act = (kind, i, t, sub) => '<button type="button" class="act ' + (kind === 'payment' ? 'pay' : 'buy') + '" data-act="record" data-kind="' + kind + '"><span class="ai">' + ic(i) + '</span><b>' + t + '</b><small>' + sub + '</small></button>';
+UI.view('home', {
+  pull: true, state: () => ({ all: false }),
+  render(_p, s) {
+    const v = D.sync.statusView(), w = attention(), td = T.today(), rows = td.rows.slice().sort((x, y) => L.compare(y, x)), shown = s.all ? rows : rows.slice(0, 10), a = S.currentAccount(), held = S.data.deferred.length + D.sync.waitingPayments().length, short = S.data.shortages.filter((x) => x.status !== 'bought').length;
+    return P.bar(esc(S.data.shop.name), { main: true, end: '<button type="button" class="acct" data-act="account"><span>' + esc((a?.name || '').split(' ').slice(0, 2).join(' ')) + '</span>' + ic('down') + '</button>' }) +
+      P.sc('<section class="card hero" data-k="hero"><div class="hh">' + ico('wallet') + '<div class="tx"><b>الرصيد الإجمالي للديون</b><small>كل عملة محفوظة بشكل مستقل</small></div>' + (v.first || window.innerWidth / UI.zoom < 345 ? '' : '<span class="tag">' + (w.owe ? U.nClients(w.owe) : 'لا ديون') + '</span>') + '</div>' + P.balances(L.totals(), v.first ? 'soon' : '') + '</section>' +
+        strip(v) +
+        '<div class="two" data-k="acts">' + act('purchase', 'receipt', 'تسجيل شراء', 'مبلغ سريع أو فاتورة') + act('payment', 'wallet', 'تسجيل دفعة', 'تُخصم من رصيد العميل') + '</div>' +
+        '<div class="quick" data-k="quick">' + corner('deferred', 'clock', 'المؤجل', held) + corner('shortages', 'box', 'النواقص', short) + corner('paylog', 'history', 'سجل الدفع') + corner('rates', 'exchange', 'سعر الصرف') + '</div>' +
+        (w.n ? '<button type="button" class="card strip" data-k="follow" data-act="show-clients" data-f="follow">' + ico('alert', (w.over ? 'r' : 'a') + ' s') + '<span class="tx"><b>' + U.nClients(w.n) + ' للمتابعة</b><small>' + [w.over ? '<span class="badt">' + U.fmt(w.over) + ' فوق السقف</span>' : '', w.late ? '<span class="waitt">' + U.fmt(w.late) + ' تأخر سدادهم</span>' : ''].filter(Boolean).join('، ') + '</small></span>' + ic('left', 'chev') + '</button>' : '') +
+        sec('حركات اليوم', rows.length ? '<small>' + U.nOps(rows.length) + '</small>' : '') +
+        (rows.length ? P.sums([['مشتريات', td.buy, '', U.fmt(td.nb)], ['دفعات', td.pay, 'go', U.fmt(td.np)]], { k: 'sums' }) + P.ops(shown, { k: 'today' }) + (rows.length > shown.length ? btn('عرض كل حركات اليوم، ' + U.fmt(rows.length), 'today-all') : '') : v.first ? UI.skeleton(4) : '<div class="card">' + UI.empty('receipt', 'لا توجد حركات اليوم', 'أول شراء أو دفعة تسجلها اليوم تظهر هنا مباشرة.') + '</div>'));
+  }
+});
+UI.on({ 'today-all': () => { UI.top().s.all = true; UI.now(); }, 'show-clients': (d) => UI.tab('clients', { s: { f: d.f, q: '' } }) });
+
+/* ---- customers ---- */
+const SORTS = [['pinned_name', 'المثبتون أولًا', 'ثم باقي العملاء حسب الاسم', 'pin'], ['name', 'الاسم', 'ترتيب أبجدي', 'أ'], ['last', 'آخر حركة', 'الأحدث أولًا', 'clock'], ['try_desc', 'الأعلى دينًا', 'بالتركي', '₺', 'v'], ['try_asc', 'الأقل دينًا', 'بالتركي', '₺', 'v'], ['usd_desc', 'الأعلى دينًا', 'بالدولار', '$'], ['usd_asc', 'الأقل دينًا', 'بالدولار', '$'], ['newest', 'الجدد أولًا', 'حسب الإضافة', 'userPlus'], ['oldest', 'القدامى أولًا', 'حسب الإضافة', 'calendar']];
+const OLD = { debt_desc: 'usd_desc', debt_asc: 'usd_asc', purchase_desc: 'usd_desc', purchase_asc: 'usd_asc' };
+const sortKey = () => { const k = OLD[S.data.settings.clientSort] || S.data.settings.clientSort; return SORTS.some((x) => x[0] === k) ? k : 'pinned_name'; };
+function sorted(a, k) {
+  const born = (c) => Date.parse(c.createdAt || 0) || 0, m = /^(usd|try)_(asc|desc)$/.exec(k);
+  if (m) { const cur = m[1].toUpperCase(), g = m[2] === 'desc' ? -1 : 1; return a.sort((x, y) => g * (L.of(x.id).due[cur] - L.of(y.id).due[cur]) || P.byName(x, y)); }
+  if (k === 'last') return a.sort((x, y) => L.lastAt(y.id) - L.lastAt(x.id) || P.byName(x, y));
+  if (k === 'newest') return a.sort((x, y) => born(y) - born(x)); if (k === 'oldest') return a.sort((x, y) => born(x) - born(y));
+  return a.sort((x, y) => (k === 'pinned_name' ? (y.pinned ? 1 : 0) - (x.pinned ? 1 : 0) : 0) || P.byName(x, y));
+}
+const FILTERS = { due: owes, follow };
+UI.view('clients', {
+  pull: true, state: () => ({ q: '', f: '' }),
+  render(_p, s) {
+    const all = S.data.clients, w = P.words(s.q), n = { '': all.length, due: 0, follow: 0 }; for (const c of all) for (const x in FILTERS) if (FILTERS[x](c)) n[x]++;
+    if (s.f && !n[s.f]) s.f = ''; const a = sorted(all.filter((c) => (!s.f || FILTERS[s.f](c)) && (!w.length || P.match(c, w))), sortKey());
+    /* Over the limit first, then whoever has waited longest. */
+    if (s.f === 'follow') a.sort((x, y) => { const p = L.flags(x), q = L.flags(y); return (q.over ? 1 : 0) - (p.over ? 1 : 0) || q.days - p.days; });
+    const card = (html) => '<div class="card">' + html + '</div>', flt = [['', 'الكل'], ['due', 'عليهم دين'], ['follow', 'للمتابعة']].map(([f, t]) => [f, t + ' <b>' + U.fmt(n[f]) + '</b>', f && !n[f]]);
+    return P.bar('العملاء', { main: true, sub: D.sync.first() ? 'نجلب دفتر المتجر' : w.length ? U.nClients(a.length) + ' من ' + U.fmt(all.length) : '', end: S.can('clients') ? btn('عميل جديد', 'client-new', { cls: 'ink sm', ic: 'userPlus' }) : '' }) +
+      '<div class="tools" data-k="tools"><div class="tl">' + fld('q', { id: 'cl-q', ic: 'search', ph: 'ابحث بالاسم أو الهاتف', v: s.q, on: 'cl-q', clear: true, enter: 'search' }) + btn('ترتيب', 'cl-sort', { ic: 'sort', cls: 'sort' }) + '</div>' + (all.length ? UI.seg('cl-filter', flt, s.f, { label: 'أي العملاء' }) : '') + '</div>' +
+      P.sc(!all.length && D.sync.first() ? UI.skeleton(8) : !all.length ? card(UI.empty('users', 'لا يوجد عملاء بعد', 'أضف أول عميل، وبعدها سجّل عليه الشراء والدفعات.', btn('إضافة عميل', 'client-new', { cls: 'ink', ic: 'userPlus' })))
+        : !a.length ? card(UI.empty('search', 'لا يوجد عميل بهذا الاسم', '', S.can('clients') ? btn('إضافة «' + esc(s.q.trim()) + '»', 'client-new', { cls: 'ink', ic: 'userPlus', d: { name: s.q.trim() } }) : '')) : P.clients(a, { k: 'cl' }), 'tight');
+  }
+});
+UI.input({ 'cl-q': (v) => { const pg = UI.top(); pg.s.q = v; UI.now(); const sc = UI.$('.sc', pg.el); if (sc) sc.scrollTop = 0; } });
+UI.on({
+  'cl-filter': (d) => { const pg = UI.top(); pg.s.f = d.v; UI.now(); UI.$('.sc', pg.el).scrollTop = 0; },
+  'cl-sort': async () => { const v = await UI.choose({ title: 'ترتيب العملاء', sub: 'اختر الطريقة المناسبة لعرض القائمة', duo: true, cur: sortKey(), list: SORTS.map(([k, t, x, i, box]) => ({ v: k, t, s: x, ic: i, box })) }); if (!v) return; S.data.settings.clientSort = v; S.touch(); UI.now(); const sc = UI.$('.sc', UI.top().el); if (sc) sc.scrollTop = 0; },
+  'client-new': (d) => P.clientForm({ name: d.name, then: (c) => { UI.glow(c.id); UI.toast('أُضيف ' + c.name, { good: true }); UI.go('client', { id: c.id }); } })
+});
+
+/* ---- one customer ---- */
+/* Ledger lines newest first; the two halves of an invoice become one line. */
+function ledgerLines(c) {
+  const out = [], inv = new Map();
+  for (const x of L.of(c.id).lines) {
+    if (x.e.invoiceId) { let g = inv.get(x.e.invoiceId); if (!g) { g = { e: x.e, status: 'ok', invoice: O.invoice(x.e.invoiceId), parts: [] }; inv.set(x.e.invoiceId, g); out.push(g); } g.parts.push(x); continue; }
+    out.push(x);
+  }
+  return out.reverse();
+}
+P.ledgerLines = ledgerLines;
+/* The statement: date, what happened, the amount, and the balance it left. */
+const kindTag = (e, x) => '<span class="kind' + (e.type === 'payment' ? ' g' : e.type === 'opening' ? ' q' : '') + '">' + (x.parts ? 'فاتورة' : e.type === 'payment' ? 'دفعة' : e.type === 'opening' ? 'رصيد سابق' : 'شراء') + '</span>';
+function statement(rows, n) {
+  const val = (q) => (q.amt === undefined ? U.num(q.e.originalAmount) : q.amt / 100), paid = [], left = []; for (const x of rows) for (const q of x.parts || [x]) { paid.push([q.cur, val(q)]); if (q.status === 'ok') left.push([q.cur, q.after]); }
+  const A = P.col(paid), B = P.col(left, 8);
+  return P.table({
+    k: 'led', cls: 'led', words: 66, cols: [{ t: 'التاريخ', px: 44 }, { t: 'العملية' }, { t: 'المبلغ', col: A }, { t: 'الرصيد بعدها', col: B }],
+    rows: rows.slice(0, n).map((x) => {
+      const e = x.e, pay = e.type === 'payment', parts = x.parts || [x], t = L.describe(e), plain = t === 'شراء' || t === 'دفعة';
+      const state = x.status === 'review' ? '<span class="badt">غير محتسبة</span>' : x.status === 'pending' ? '<span class="waitt">بانتظار التأكيد</span>' : x.status === 'archive' ? 'أرشيف' : e.syncError ? '<span class="badt">لم تُرفع</span>' : S.linked() && !e.cloudId && e.paymentStatusV195 !== 'rejected' ? '<span class="waitt">تُرفع عند الاتصال</span>' : '';
+      const what = state || (x.parts ? (x.invoice ? U.count(x.invoice.items.length, 'منتج واحد', 'منتجان', 'منتجات', 'منتجًا') : '') : plain || e.type === 'opening' ? '' : esc(t));
+      return P.tr({ k: e.id, act: x.parts ? 'go' : 'entry', d: x.parts ? { to: 'invoice', id: e.invoiceId } : { id: e.id }, cls: (UI.isFresh(e.id) ? 'fresh' : '') + (x.status === 'ok' ? '' : ' off'), cells: [P.date(U.entryDate(e)), '<span class="tx">' + kindTag(e, x) + (what ? '<small>' + what + '</small>' : '') + '</span>', P.n(parts.map((q) => A.put(q.cur, val(q), pay ? 'go' : '')).join('')), P.n(x.status === 'ok' ? parts.map((q) => B.put(q.cur, q.after)).join('') : '<span class="no">—</span>')] });
+    })
+  });
+}
+UI.view('client', {
+  pull: true, foot: true, foldAt: 84, state: () => ({ q: '', find: false, n: 70 }),
+  render(p, s, pg) {
+    const c = O.client(p.id); if (!c) return P.bar('سجل العميل') + P.sc(UI.empty('users', 'هذا العميل لم يعد موجودًا'));
+    const l = L.of(c.id), f = L.flags(c), w = P.words(s.q); let rows = ledgerLines(c); const total = rows.length;
+    if (w.length) rows = rows.filter((x) => { const h = U.fold(L.describe(x.e) + ' ' + (x.e.type === 'payment' ? 'دفعة' : 'شراء') + ' ' + U.dmy(U.entryDate(x.e)) + ' ' + (x.e.createdBy || '') + ' ' + (x.invoice ? x.invoice.number + ' ' + x.invoice.items.map((i) => i.name + ' ' + i.barcode).join(' ') : '')) + ' ' + x.e.originalAmount; return w.every((q) => h.includes(q)); });
+    pg.more = rows.length > s.n ? () => { s.n += 80; UI.now(); } : null; const has = owes(c), wait = D.sync.waitingPayments(c.id), id = { d: { id: c.id } };
+    const place = c.area === 'outside' ? 'من خارج القرية' : 'من القرية';
+    return '<header class="bar" data-k="bar">' + ib('arrowR', 'back', 'رجوع') + '<h1 class="ttl"><span class="fa">سجل العميل</span><span class="fo">' + esc(c.name) + '<small>' + pair(l.due, { sep: '&nbsp;&nbsp;&nbsp;' }) + '</small></span></h1>' + ib('file', 'client-pdf', 'كشف PDF', { ...id, off: !total }) + ib('dots', 'client-more', 'المزيد', id) + '</header>' +
+      P.sc('<section class="card hero" data-k="hero"><div class="hh">' + P.avatar(c, f, 'lg') + '<div class="tx"><b class="nm">' + esc(c.name) + '</b><small>' + (c.phone ? '<bdi dir="ltr">' + esc(c.phone) + '</bdi>' : place) + '</small></div>' +
+        (c.phone ? '<div class="calls">' + ib('phone', 'client-call', 'اتصال', id) + ib('chat', 'client-chat', 'واتساب', id) + '</div>' : S.can('clients') ? btn('إضافة رقم', 'client-edit', { ...id, cls: 'sm', ic: 'phone' }) : '') + '</div>' + P.balances(l.due) +
+        (has && (f.over || f.late) ? '<p class="flag">' + (f.over ? '<span class="tag bad">فوق السقف</span><span>عليه ' + amt('USD', f.usd) + ' والسقف ' + amt('USD', f.limit) + '</span>' : '<span class="tag wait">متأخر ' + U.nDays(f.days) + '</span><span>أقدم دين لم يُسدد</span>') + '</p>' : '') + '</section>' +
+        P.sums([['إجمالي المشتريات', l.buy], ['إجمالي الدفعات', l.paid, 'go']], { k: 'tot' }) +
+        (wait.length || l.invalid.length ? '<div class="stackv" data-k="notes">' + wait.map((a) => UI.note('wait', 'دفعة ' + amt(a.currency, a.amount) + ' لم يؤكدها السيرفر بعد. تُحتسب تلقائيًا عند عودة الاتصال.', '<button type="button" data-act="pay-cancel" data-key2="' + esc(a.key) + '">إلغاء</button>')).join('') + (l.invalid.length ? UI.note('bad', U.count(l.invalid.length, 'دفعة واحدة غير محتسبة', 'دفعتان غير محتسبتين', 'دفعات غير محتسبة', 'دفعة غير محتسبة') + ' لأنها أكبر من الدين وقتها. راجعها في السجل.') : '') + '</div>' : '') +
+        sec('كشف الحركات', (total ? '<small>' + U.nOps(total) + '</small>' : '') + (total > 8 ? ib(s.find ? 'x' : 'search', 'led-find', s.find ? 'إغلاق البحث' : 'بحث داخل السجل') : '')) +
+        (s.find ? '<div data-k="find">' + fld('q', { id: 'led-q', ic: 'search', ph: 'مبلغ أو تاريخ أو بيان', v: s.q, on: 'led-q', enter: 'search' }) + '</div>' : '') +
+        (rows.length ? statement(rows, s.n) : '<div class="card">' + (total ? UI.empty('search', 'لا توجد حركة مطابقة') : UI.empty('receipt', 'لا توجد حركات بعد', 'سجّل أول شراء من الزر بالأسفل.')) + '</div>')) +
+      P.foot('<div class="two">' + btn('شراء', 'record', { cls: 'ink', ic: 'receipt', d: { kind: 'purchase', id: c.id } }) + btn('دفعة', 'record', { cls: 'go', ic: 'wallet', d: { kind: 'payment', id: c.id }, off: !has }) + '</div>');
+  }
+});
+UI.input({ 'led-q': (v) => { const pg = UI.top(); pg.s.q = v; pg.s.n = 70; UI.now(); } });
+UI.on({
+  'led-find': () => { const pg = UI.top(); pg.s.find = !pg.s.find; pg.s.q = ''; pg.s.n = 70; UI.now(); if (pg.s.find) UI.$('#led-q', pg.el)?.focus(); },
+  'client-edit': (d) => P.clientForm({ id: d.id }),
+  'client-pdf': (d) => D.exports.statement(d.id),
+  'client-call': (d) => D.native.dial(O.client(d.id).phone),
+  'client-chat': (d) => { const c = O.client(d.id); D.native.whatsapp(c.whatsappNumber || c.phone, O.balanceMessage(c)); },
+  'pay-cancel': async (d) => { if (!(await UI.confirm({ title: 'إلغاء هذه الدفعة؟', text: 'نتأكد أولًا من السيرفر أنها لم تُسجّل.', ok: 'إلغاء الدفعة', bad: true }))) return; const r = await D.sync.cancelPayment(d.key2); UI.toast(r.ok ? 'أُلغيت الدفعة' : r.error, { good: r.ok, bad: !r.ok }); UI.now(); },
+  'client-more': async (d) => {
+    const c = O.client(d.id), rows = L.rows(c.id).length;
+    const top = P.facts([['الهاتف', c.phone ? '<bdi dir="ltr">' + esc(c.phone) + '</bdi>' : ''], ['العنوان', esc(c.address || '') || (c.area === 'outside' ? 'من خارج القرية' : 'من القرية')], ['سقف الدين', U.num(c.debtLimit) > 0 ? amt('USD', c.debtLimit) : 'بدون سقف'], ['مهلة السداد', U.nDays(U.num(c.maxDays) || 30)]]);
+    const v = await UI.choose({ title: esc(c.name), top, list: [{ v: 'edit', t: 'تعديل البيانات', ic: 'pencil' }, { v: 'pin', t: c.pinned ? 'إلغاء التثبيت' : 'تثبيت أعلى القائمة', ic: 'pin' }, { v: 'share', t: 'إرسال الرصيد للعميل', ic: 'share' }, rows ? { v: 'csv', t: 'تصدير جدول CSV', ic: 'sheet' } : null, !rows && S.can('deleteCustomer') ? { v: 'del', t: 'حذف العميل', tone: 'badt', ic: 'trash' } : null].filter(Boolean) });
+    if (v === 'edit') P.clientForm({ id: c.id }); else if (v === 'pin') { const r = O.editClient(c.id, { ...c, pinned: !c.pinned }); UI.toast(r.ok ? (c.pinned ? 'ثُبّت ' : 'أُلغي تثبيت ') + c.name : r.error, { good: r.ok, bad: !r.ok }); UI.now(); }
+    else if (v === 'csv') D.exports.csv(c.id); else if (v === 'share') D.native.share('رصيد ' + c.name, O.balanceMessage(c));
+    else if (v === 'del' && (await UI.confirm({ title: 'حذف ' + esc(c.name) + '؟', text: 'ليس له حركات مسجلة، وسيُحذف من كل الأجهزة.', ok: 'حذف', bad: true }))) { const r = O.deleteClient(c.id); if (r.ok) { UI.back2(); UI.toast('حُذف ' + c.name); } else UI.toast(r.error, { bad: true }); }
+  }
+});
+})();

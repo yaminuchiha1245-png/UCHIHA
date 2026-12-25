@@ -1,0 +1,203 @@
+/* Daftar 2.0 — every action that changes the book. Screens call these; nothing else writes to the data.
+   Each returns {ok:true,...} or {ok:false,error}. Rows edited after upload carry syncDirty; deleted ones leave a tombstone. */
+(function () {
+'use strict';
+const D = window.Daftar, U = D.util, S = D.state, L = D.ledger;
+const no = (error, extra) => ({ ok: false, error, ...(extra || {}) });
+const who = () => S.currentAccount()?.name || '';
+const client = (id) => S.data.clients.find((c) => c.id === id) || null;
+const entry = (id) => S.data.entries.find((e) => e.id === id) || null;
+/* Time of a new row. In a linked shop it follows the server clock, so a phone with a wrong clock cannot shuffle the ledger. */
+const stampNow = () => new Date(Date.now() + (S.linked() ? U.num(S.data.cloudSync?.clockOffset) : 0)).toISOString();
+const mark = (row) => { row.syncDirty = U.uid('ED'); return row; };
+const grave = (table, row) => { const id = row.cloudId || row.remoteId; if (S.linked() && id) S.data.tombstones.push({ table, id, at: U.nowIso(), restore: JSON.parse(JSON.stringify(row)) }); };
+function done(action, detail, reason) { S.audit(action, detail); S.touch(); D.native?.snapshot(reason || 'record'); D.sync?.schedule(); }
+
+/* ---- customers ---- */
+function sameClient(name, phone, exceptId) {
+  const n = U.fold(name), p = U.phoneIntl(phone);
+  return S.data.clients.find((c) => c.id !== exceptId && (U.fold(c.name) === n || (p && U.phoneIntl(c.phone) === p))) || null;
+}
+function checkClient(d, exceptId) {
+  const name = String(d.name || '').trim().replace(/\s+/g, ' '), phone = U.latin(d.phone).trim();
+  if (!name) return no('اكتب اسم العميل.', { field: 'name' });
+  if (d.area === 'outside' && !phone) return no('رقم الهاتف مطلوب للعميل من خارج القرية.', { field: 'phone' });
+  const twin = sameClient(name, phone, exceptId);
+  if (twin) return no(U.fold(twin.name) === U.fold(name) ? 'يوجد عميل بهذا الاسم.' : 'رقم الهاتف مسجل باسم ' + twin.name + '.', { field: U.fold(twin.name) === U.fold(name) ? 'name' : 'phone', twin: twin.id });
+  return { ok: true, v: { name, phone, address: String(d.address || '').trim(), area: d.area === 'outside' ? 'outside' : 'inside', debtLimit: Math.max(0, U.num(d.debtLimit)), maxDays: Math.max(1, Math.round(U.num(d.maxDays))) || 30, pinned: !!d.pinned, whatsappOptIn: !!d.whatsappOptIn, whatsappNumber: U.latin(d.whatsappNumber).trim() } };
+}
+function addClient(d) {
+  if (!S.can('clients')) return no('حسابك لا يسمح بإضافة العملاء.');
+  const r = checkClient(d); if (!r.ok) return r;
+  const remoteId = U.uuid();
+  const c = { id: U.uid('CLI'), remoteId, syncKey: 'client:' + remoteId, ...r.v, notes: '', createdAt: stampNow(), createdBy: who() };
+  S.data.clients.push(c); done('إضافة عميل', c.name, 'client'); return { ok: true, client: c };
+}
+function editClient(id, d) {
+  const c = client(id); if (!c) return no('العميل غير موجود.');
+  if (!S.can('clients')) return no('حسابك لا يسمح بتعديل العملاء.');
+  const r = checkClient(d, id); if (!r.ok) return r;
+  Object.assign(c, r.v); mark(c); done('تعديل عميل', c.name, 'client-edit'); return { ok: true, client: c };
+}
+function deleteClient(id) {
+  const c = client(id); if (!c) return no('العميل غير موجود.');
+  if (!S.can('deleteCustomer')) return no('حذف العملاء متاح لصاحب المحل.');
+  if (L.rows(id).length) return no('لا يُحذف عميل له حركات مسجلة.');
+  S.data.clients = S.data.clients.filter((x) => x !== c); grave('customers', c); done('حذف عميل', c.name, 'client-delete'); return { ok: true, client: c };
+}
+/* The limit most customers have, offered as the default for a new one. */
+function usualLimit() { const n = new Map(); for (const c of S.data.clients) { const v = U.num(c.debtLimit); if (v > 0) n.set(v, (n.get(v) || 0) + 1); } let best = 0, k = 0; for (const [v, q] of n) if (q > k) { best = v; k = q; } return k > 2 ? best : 0; }
+
+/* ---- purchases ---- */
+function amounts(amount, currency, usdTry) {
+  const cv = S.convert(amount, currency, usdTry);
+  if (cv) return { usdAmount: cv.usd, tryAmount: cv.try, sypAmount: 0 };
+  return currency === 'USD' ? { usdAmount: U.round2(amount), tryAmount: 0, sypAmount: 0 } : null;
+}
+function addPurchase(p) {
+  if (!S.can('purchase')) return no('حسابك لا يسمح بتسجيل الشراء.');
+  const c = client(p.clientId), amount = U.round2(p.amount), cur = p.currency;
+  if (!c) return no('اختر العميل.'); if (!(amount > 0)) return no('اكتب المبلغ.'); if (!U.CURS.includes(cur)) return no('اختر العملة.');
+  if (p.opKey) { const old = S.data.entries.find((e) => e.operationKey === p.opKey); if (old) return { ok: true, entry: old, repeated: true }; }
+  const v = amounts(amount, cur); if (!v) return no('سجّل سعر الصرف أولًا.', { needRate: true });
+  const before = L.flags(c), remoteId = U.uuid();
+  const e = { id: U.uid('PUR'), remoteId, syncKey: 'entry:' + remoteId, operationKey: p.opKey || 'purchase:' + U.uuid(), clientId: c.id, type: 'purchase', date: U.today(), createdAt: p.createdAt || stampNow(), description: String(p.description || '').trim() || 'شراء', originalAmount: amount, originalCurrency: cur, ...v, rateUsdTry: S.rate(), rateUsdSyp: 0, paidUsd: 0, remainingUsd: v.usdAmount, allocations: [], createdBy: who(), authMethod: p.auth || 'none' };
+  for (const k of ['invoiceId', 'invoiceRemoteId', 'reversalOf']) if (p[k]) e[k] = p[k];
+  S.data.entries.push(e); L.changed(c.id); L.compat(c.id);
+  if (p.deferredId) S.data.deferred = S.data.deferred.filter((x) => x.id !== p.deferredId);
+  if (!p.quiet) {
+    done('تسجيل شراء', c.name + ' — ' + U.moneyText(cur, amount), 'purchase');
+    const after = L.flags(c); if (after.over && !before.over) D.native?.notify('تنبيه سقف الدين', c.name + ' تجاوز السقف: ' + U.moneyText('USD', after.usd) + ' من ' + U.moneyText('USD', after.limit));
+  }
+  return { ok: true, entry: e };
+}
+function editPurchase(id, d) {
+  const e = entry(id); if (!e || !L.isDebt(e)) return no('الحركة غير موجودة.');
+  if (!S.can('editPurchase')) return no('حسابك لا يسمح بتعديل الشراء.');
+  if (e.originalCurrency === 'SYP') return no('حركة قديمة بالليرة السورية، محفوظة في الأرشيف ولا تُعدّل.');
+  if (e.invoiceId) return no('هذه فاتورة منتجات. ألغِها وسجّل فاتورة جديدة.');
+  const amount = U.round2(d.amount), cur = d.currency; if (!(amount > 0)) return no('اكتب المبلغ.');
+  if (L.breaksPayments(e.clientId, { swap: { id, amount, currency: cur } })) return no('هذا التعديل يجعل دفعة سابقة أكبر من الدين.');
+  const v = amounts(amount, cur, U.num(e.rateUsdTry) || S.rate()); if (!v) return no('سجّل سعر الصرف أولًا.', { needRate: true });
+  const from = U.moneyText(e.originalCurrency, e.originalAmount);
+  Object.assign(e, v, { originalAmount: amount, originalCurrency: cur, description: String(d.description || '').trim() || 'شراء' });
+  L.changed(e.clientId); L.compat(e.clientId); mark(e);
+  done('تعديل شراء', (client(e.clientId)?.name || '') + ' — ' + from + ' ← ' + U.moneyText(cur, amount), 'purchase-edit'); return { ok: true, entry: e };
+}
+function canRemove(e) {
+  if (!e || !L.isDebt(e)) return no('الحركة غير موجودة.');
+  if (L.breaksPayments(e.clientId, { skip: new Set([e.id]) })) return no('على هذا الشراء دفعة مسجلة. عدّل المبلغ بدل الحذف.');
+  return { ok: true };
+}
+/* undo: taking back a purchase recorded seconds ago does not need the delete permission. */
+function removePurchase(id, opts) {
+  const e = entry(id), undo = opts?.undo;
+  if (!undo && !S.can('deletePurchase')) return no('حذف الشراء متاح لصاحب المحل.');
+  if (e?.invoiceId && !undo && !opts?.invoice) return voidInvoice(e.invoiceId);
+  const r = canRemove(e); if (!r.ok) return r;
+  S.data.entries = S.data.entries.filter((x) => x !== e); grave('transactions', e); L.changed(e.clientId); L.compat(e.clientId);
+  if (!opts?.invoice) done(undo ? 'تراجع عن شراء' : 'حذف شراء', (client(e.clientId)?.name || '') + ' — ' + U.moneyText(e.originalCurrency, e.originalAmount), 'purchase-delete');
+  return { ok: true, entry: e };
+}
+/* Payments are never edited or deleted (the server keeps them too). A wrong one is taken back with a matching purchase row. */
+function reversePayment(id) {
+  const e = entry(id); if (!e || e.type !== 'payment') return no('الدفعة غير موجودة.');
+  if (S.data.entries.some((x) => x.reversalOf === id)) return no('ألغيت هذه الدفعة من قبل.');
+  const r = addPurchase({ clientId: e.clientId, amount: e.originalAmount, currency: e.originalCurrency, description: 'إلغاء دفعة ' + U.dmy(U.entryDate(e)), opKey: 'reverse:' + (e.syncKey || e.id), reversalOf: id, quiet: true });
+  if (r.ok) done('إلغاء دفعة', (client(e.clientId)?.name || '') + ' — ' + U.moneyText(e.originalCurrency, e.originalAmount), 'payment-reverse'); return r;
+}
+
+/* ---- products and invoices ---- */
+const product = (id) => S.data.products.find((p) => p.id === id) || null;
+const byBarcode = (code) => { const c = U.latin(code).trim(); return c ? S.data.products.find((p) => p.active !== false && String(p.barcode || '').trim() === c) || null : null; };
+function checkProduct(d) {
+  const name = String(d.name || '').trim(), price = U.round2(d.price);
+  if (!name) return no('اكتب اسم المنتج.', { field: 'name' }); if (!(price > 0)) return no('اكتب السعر.', { field: 'price' });
+  return { ok: true, name, price, currency: U.CURS.includes(d.currency) ? d.currency : 'TRY' };
+}
+function addProduct(d) {
+  if (!S.storeOwner()) return no('إضافة المنتجات متاحة لصاحب المحل.');
+  const r = checkProduct(d); if (!r.ok) return r;
+  let barcode = U.latin(d.barcode).trim();
+  if (barcode && byBarcode(barcode)) return no('هذا الباركود مسجل باسم ' + byBarcode(barcode).name + '.', { field: 'barcode' });
+  while (!barcode || S.data.products.some((p) => p.active !== false && p.barcode === barcode)) barcode = 'U' + String(Math.floor(1e6 + Math.random() * 9e6));
+  /* A hidden product keeps its barcode on the server, so adding it again brings the same row back. */
+  const hidden = S.data.products.find((p) => p.active === false && String(p.barcode || '') === barcode);
+  const p = hidden || { id: U.uid('PRD'), remoteId: U.uuid(), barcode, createdAt: U.nowIso(), createdBy: who() };
+  Object.assign(p, { name: r.name, price: r.price, currency: r.currency, active: true }); if (!hidden) S.data.products.push(p);
+  mark(p); done('إضافة منتج', p.name, 'product'); return { ok: true, product: p };
+}
+function editProduct(id, d) {
+  if (!S.storeOwner()) return no('تعديل المنتجات متاح لصاحب المحل.');
+  const p = product(id); if (!p) return no('المنتج غير موجود.'); const r = checkProduct(d); if (!r.ok) return r;
+  Object.assign(p, { name: r.name, price: r.price, currency: r.currency }); mark(p); done('تعديل منتج', p.name, 'product-edit'); return { ok: true, product: p };
+}
+function showProduct(id, active) {
+  if (!S.storeOwner()) return no('إخفاء المنتجات متاح لصاحب المحل.');
+  const p = product(id); if (!p) return no('المنتج غير موجود.');
+  p.active = active; mark(p); done(active ? 'إظهار منتج' : 'إخفاء منتج', p.name, 'product-edit'); return { ok: true, product: p };
+}
+const invoice = (id) => S.data.invoices.find((i) => i.id === id) || null;
+const invoiceByRemote = (id) => (id ? S.data.invoices.find((i) => i.remoteId === id) || null : null);
+function totalsOf(items) { const t = { USD: 0, TRY: 0 }; for (const i of items || []) if (i.currency in t) t[i.currency] += U.cents(U.num(i.unitPrice) * U.num(i.qty)); return { USD: t.USD / 100, TRY: t.TRY / 100 }; }
+function invoiceNumber() { const d = new Date(), p = (n) => String(n).padStart(2, '0'); return 'INV-' + d.getFullYear() + p(d.getMonth() + 1) + p(d.getDate()) + '-' + p(d.getHours()) + p(d.getMinutes()) + p(d.getSeconds()) + '-' + Math.random().toString(36).slice(2, 5).toUpperCase(); }
+function addInvoice(draft, auth) {
+  if (!S.can('purchase')) return no('حسابك لا يسمح بتسجيل الشراء.');
+  const c = client(draft.clientId); if (!c) return no('اختر العميل.'); if (!draft.items.length) return no('أضف منتجًا واحدًا على الأقل.');
+  const old = S.data.invoices.find((i) => i.operationKey === draft.opKey); if (old) return { ok: true, invoice: old, repeated: true };
+  const totals = totalsOf(draft.items); if (totals.TRY > 0 && !S.hasRate()) return no('سجّل سعر الصرف أولًا.', { needRate: true });
+  const remoteId = U.uuid(), createdAt = stampNow();
+  const inv = { id: U.uid('INV'), remoteId, operationKey: draft.opKey, number: invoiceNumber(), clientId: c.id, status: 'active', note: String(draft.note || '').trim(), items: draft.items.map((i) => ({ id: U.uid('ITI'), remoteId: U.uuid(), productId: i.productId, barcode: i.barcode || '', name: i.name, unitPrice: U.num(i.unitPrice), currency: i.currency, qty: U.num(i.qty) })), totals, createdAt, createdBy: who() };
+  S.data.invoices.push(inv); mark(inv);
+  for (const cur of ['USD', 'TRY']) if (totals[cur] > 0) addPurchase({ clientId: c.id, amount: totals[cur], currency: cur, description: 'فاتورة ' + inv.number, opKey: draft.opKey + ':' + cur, auth, createdAt, invoiceId: inv.id, invoiceRemoteId: remoteId, quiet: true });
+  done('تسجيل فاتورة منتجات', c.name + ' — ' + inv.number, 'invoice'); return { ok: true, invoice: inv };
+}
+function voidInvoice(id) {
+  const inv = invoice(id); if (!inv) return no('الفاتورة غير موجودة.'); if (inv.status === 'void') return no('الفاتورة ملغاة من قبل.');
+  if (!S.can('deletePurchase')) return no('إلغاء الفاتورة متاح لصاحب المحل.');
+  const rows = S.data.entries.filter((e) => e.invoiceId === id);
+  if (rows.length && L.breaksPayments(inv.clientId, { skip: new Set(rows.map((e) => e.id)) })) return no('على هذه الفاتورة دفعة مسجلة ولا يمكن إلغاؤها.');
+  for (const e of rows) removePurchase(e.id, { invoice: true });
+  inv.status = 'void'; mark(inv); done('إلغاء فاتورة', inv.number, 'invoice-void'); return { ok: true, invoice: inv };
+}
+
+/* ---- held operations and shortages ---- */
+function addDeferred(d) {
+  const c = client(d.clientId), amount = U.round2(d.amount), note = String(d.note || '').trim();
+  if (d.type !== 'note' && !(amount > 0)) return no('اكتب المبلغ.'); if (d.type === 'note' && !note) return no('اكتب الملاحظة.');
+  const x = { id: U.uid('DEF'), type: d.type, clientId: c?.id || null, clientName: c?.name || '', amount, currency: d.currency, note, createdAt: U.nowIso(), createdBy: who() };
+  S.data.deferred.unshift(x); done('إضافة مؤجل', c?.name || note, 'deferred'); return { ok: true, item: x };
+}
+function dropFrom(list, id, label) { const i = S.data[list].findIndex((x) => x.id === id); if (i < 0) return no('غير موجود.'); const [item] = S.data[list].splice(i, 1); done(label, item.clientName || item.name || item.note, list + '-delete'); return { ok: true, item, undo: () => { S.data[list].splice(Math.min(i, S.data[list].length), 0, item); done('تراجع عن الحذف', '', list); } }; }
+const removeDeferred = (id) => dropFrom('deferred', id, 'حذف مؤجل');
+function addShortage(name, qty) {
+  const n = String(name || '').trim(); if (!n) return no('اكتب اسم البضاعة.');
+  const x = { id: U.uid('SH'), name: n, qty: String(qty || '').trim(), status: 'needed', createdAt: U.nowIso(), createdBy: who() };
+  S.data.shortages.unshift(x); done('إضافة نقص', n, 'shortage'); return { ok: true, item: x };
+}
+function setShortage(id, status) { const s = S.data.shortages.find((x) => x.id === id); if (!s) return no('غير موجود.'); s.status = status; s.updatedAt = U.nowIso(); S.touch(); return { ok: true, item: s }; }
+const removeShortage = (id) => dropFrom('shortages', id, 'حذف نقص');
+function clearBought() { const gone = S.data.shortages.filter((s) => s.status === 'bought'), all = S.data.shortages; S.data.shortages = all.filter((s) => s.status !== 'bought'); done('مسح المشتراة', gone.length + '', 'shortage'); return { ok: true, n: gone.length, undo: () => { S.data.shortages = all; S.touch(); } }; }
+
+/* ---- exchange rate and shop ---- */
+function setRate(v) {
+  const r = U.num(v); if (!(r > 0)) return no('اكتب سعرًا صحيحًا.');
+  Object.assign(S.data.rates, { usdTry: r, updatedAt: U.nowIso(), source: 'إدخال يدوي', manual: true }); S.data.settings.autoRates = false; done('تثبيت سعر الصرف', String(r), 'rate'); return { ok: true };
+}
+function unlockRate() { Object.assign(S.data.rates, { manual: false, source: 'آخر سعر محفوظ' }); S.data.settings.autoRates = true; done('إلغاء تثبيت سعر الصرف', '', 'rate'); return { ok: true }; }
+function rateMessage() {
+  const r = S.data.rates, t = String(S.data.settings.rateTemplate || '').split('\n').filter((l) => !/SYP/.test(l)).join('\n').trim() || S.base().settings.rateTemplate;
+  return t.replaceAll('{SHOP}', S.data.shop.name).replaceAll('{USD_TRY}', U.num(r.usdTry) ? U.fmt(r.usdTry) : '—').replaceAll('{TIME}', r.updatedAt ? U.dmy(r.updatedAt) + ' ' + U.time(r.updatedAt) : 'غير محدث');
+}
+function saveShop(d) {
+  const name = String(d.name || '').trim(); if (!name) return no('اكتب اسم المحل.', { field: 'name' });
+  Object.assign(S.data.shop, { name, phone: U.latin(d.phone).trim(), village: String(d.village || '').trim(), pdfFooter: String(d.pdfFooter || '').trim() });
+  if (S.linked() && S.storeOwner()) S.data.cloudSync.storeDirty = U.uid('ED'); done('تعديل بيانات المحل', name, 'shop'); return { ok: true };
+}
+/* What the customer reads: his balance, in plain words. */
+function balanceMessage(c) {
+  const d = L.of(c.id).due, parts = U.CURS.filter((k) => d[k] > 0).map((k) => U.moneyText(k, d[k]));
+  return parts.length ? 'مرحبًا ' + c.name + '،\nرصيدك لدى ' + S.data.shop.name + ' حتى ' + U.dmy(new Date()) + ' هو ' + parts.join(' و ') + '.\nشكرًا لتعاملك معنا.' : 'مرحبًا ' + c.name + '،\nلا يوجد عليك أي رصيد لدى ' + S.data.shop.name + '. شكرًا لتعاملك معنا.';
+}
+D.ops = { stampNow, client, entry, addClient, editClient, deleteClient, usualLimit, addPurchase, editPurchase, canRemove, removePurchase, reversePayment, product, byBarcode, addProduct, editProduct, showProduct, invoice, invoiceByRemote, totalsOf, addInvoice, voidInvoice, addDeferred, removeDeferred, addShortage, setShortage, removeShortage, clearBought, setRate, unlockRate, rateMessage, saveShop, balanceMessage, mark, done };
+})();
