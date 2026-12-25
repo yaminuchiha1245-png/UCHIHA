@@ -57,13 +57,13 @@
 .row.cl{grid-template-columns:auto minmax(0,1fr) auto auto;gap:12px}.row.cl .chev{margin-right:-4px}
 
 /* ---- one customer ---- */
-.nm{font-size:19px!important;line-height:1.6!important;padding-block:0!important;margin-block:0!important;white-space:normal!important;overflow-wrap:anywhere;display:-webkit-box!important;-webkit-box-orient:vertical;-webkit-line-clamp:2}
+.nm{font-size:19px!important;line-height:1.6!important;padding-block:.24em .2em!important;margin-block:-.24em -.2em!important;white-space:normal!important;overflow-wrap:anywhere;display:-webkit-box!important;-webkit-box-orient:vertical;-webkit-line-clamp:2}
 .calls{display:flex;gap:8px;flex:none}.calls .sq{width:44px;height:44px;border-radius:13px;background:rgba(8,20,31,.55)}.calls .sq .ic{width:20px;height:20px}
 .kind{display:inline-block;min-width:46px;text-align:center;font-size:13px;font-weight:600;line-height:24px;border-radius:8px;padding:0 8px;background:#103957;color:#8AD6FF;white-space:nowrap}
 .kind.g{background:#0E4636;color:#74E8BC}.kind.q{background:#1B3040;color:var(--t2)}
 .led .tr{min-height:48px}
 /* What happened stands beside its mark, and under it only when there is no room. */
-.led .tr .tx{display:flex;flex-wrap:wrap;align-items:center;gap:3px 9px}.led .tr .tx small{min-width:0;max-width:100%;margin-block:0;padding-block:0;line-height:1.7}
+.led .tr .tx{display:flex;flex-wrap:wrap;align-items:center;gap:3px 9px}.led .tr .tx small{min-width:0;max-width:100%;margin-block:-.2em 0;padding-block:.2em 0;line-height:1.7}
 .led .d{color:#C6D6E3}
 
 /* ---- recording ---- */

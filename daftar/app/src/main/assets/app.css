@@ -39,7 +39,7 @@ bdi{unicode-bidi:isolate}
 .amt.go i,.go .amt i,.badt .amt i,.waitt .amt i,.btn .amt i{color:inherit!important}
 
 /* Arabic letters hang low: a box that shortens a long line leaves room for the dots under the last letter. */
-.bar .ttl,.ttl small,.tx b,.tx small,.btn>span,.sht h2,.it>b,.act small,.info,.noter span,.acct span,.ch b{padding-block:.12em .2em;margin-block:-.12em -.2em}
+.bar .ttl,.ttl small,.tx b,.tx small,.btn>span,.sht h2,.it>b,.act small,.info,.noter span,.acct span,.ch b{padding-block:.3em .22em;margin-block:-.3em -.22em}
 
 /* ---- frame ---- */
 #app{position:fixed;inset:0;overflow:hidden}
@@ -132,7 +132,7 @@ button.row:active{background:rgba(116,206,255,.08)}
 .tx small{display:block;font-size:13px;line-height:1.55;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .tx b small{display:inline;font-weight:400}
 /* A long name takes a second line: two customers must never look like one. */
-.row .tx>b,.tr .tx>b{white-space:normal;overflow-wrap:anywhere;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-height:1.6;padding-block:0;margin-block:0}
+.row .tx>b,.tr .tx>b{white-space:normal;overflow-wrap:anywhere;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-height:1.6;padding-block:.24em .2em;margin-block:-.24em -.2em}
 /* Marks beside each other go under each other when a phone is too narrow for both. */
 .row .tx>small.marks{white-space:normal;overflow:visible;line-height:1.5}
 .row .tx>small .tag{margin:2px 0 2px 6px;vertical-align:middle}
