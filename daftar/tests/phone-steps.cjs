@@ -3,7 +3,7 @@
 const fill = async () => {
   const O = Daftar.ops, S = Daftar.state, one = ['أبو خالد', 'أم ياسر', 'أحمد', 'إبراهيم', 'بشار', 'جمال', 'حسن', 'خالد', 'رامي', 'زياد'], two = ['الحلبي', 'الخطيب', 'درويش', 'نجار', 'قاسم', 'شحادة'], what = ['خبز ولبن', 'سكر وشاي', 'زيت', 'منظفات', 'غاز', ''], t = performance.now(); let n = 0;
   for (const b of two) for (const a of one) {
-    const c = O.addClient({ name: a + ' ' + b, phone: '09' + (30000000 + n * 137), maxDays: 30, debtLimit: n % 7 ? 0 : 20 }).client;
+    const c = O.addClient({ name: a + ' ' + b, phone: '09' + (31000000 + n * 137), maxDays: 30, debtLimit: n % 7 ? 0 : 20 }).client;
     for (let i = 0; i < 14; i++) O.addPurchase({ clientId: c.id, amount: 25 + (n * 37 + i * 85) % 900, currency: i % 5 ? 'TRY' : 'USD', description: what[(n + i) % 6] });
     if (n % 3) await Daftar.sync.pay({ clientId: c.id, amount: 100, currency: 'TRY', opKey: 'fill:' + n }); n++;
   }
