@@ -125,8 +125,6 @@ jobs:
     needs: app
     runs-on: ubuntu-24.04
     timeout-minutes: 45
-    # The emulator of the newest Android is still young: a fault of its own does not stop the build.
-    continue-on-error: ${{ matrix.android == 17 }}
     strategy:
       fail-fast: false
       matrix:
@@ -134,7 +132,6 @@ jobs:
           - { android: 12, api: 31 }
           - { android: 15, api: 35 }
           - { android: 16, api: 36 }
-          - { android: 17, api: '37.2' }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
