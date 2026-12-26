@@ -75,16 +75,16 @@ const start = async () => { shell('am start -W -n ' + PKG + '/com.uchiha.debtsto
     const inset = await p.ev(() => JSON.parse(Android.insets())), odd = [], times = {}; console.log('  ' + tag + ':', await p.ev(() => innerWidth + 'x' + innerHeight + ' @' + devicePixelRatio + ', text ' + Daftar.ui.zoom), 'bars', inset.top + '/' + inset.bottom);
     for (const n of pages) {
       if (n === 'sort') await p.ev(() => Daftar.ui.tab('clients')); const t = await p.ev(STEPS.open, n), again = !!times[n]; (times[n] = times[n] || []).push(t.join('/')); await wait(650);
-      if (!again) { const bad = await p.look(), under = await p.ev(STEPS.under, inset); if (!Array.isArray(bad) || bad.length) odd.push([n, ...(bad || ['no answer']).slice(0, 3)]); if (under.length) odd.push([n, 'under the phone’s bars', ...under.slice(0, 3)]); await shot(i++ + '-' + n); }
+      if (!again) { const bad = await p.look(), under = await p.ev(STEPS.under, inset); if (!Array.isArray(bad) || bad.length) odd.push([n, ...(bad || ['no answer']).slice(0, 3)]); if (under.length) odd.push([n, 'under the phone’s bars', ...under.slice(0, 3)]); await shot(i++ + '-' + n); if (/^(drawer|sort|pick|form)$/.test(n) && !(await p.ev(() => !!document.querySelector('#sheets .sh')))) odd.push([n, 'closed by itself']); }
       await p.ev(() => { const u = Daftar.ui; u.closeSheets(); u.tab('home'); }); await wait(400);
     }
     console.log('  opening, code/until drawn in ms:', JSON.stringify(times)); ok('every page stands in its place, ' + tag, !odd.length, odd);
   };
   await walk(STEPS.PAGES, 'this phone');
   /* The same book on a small phone, and with the letters the phone's settings can enlarge. */
-  const again = async () => { await p.ev(() => { Daftar.state.flush(); }); await wait(600); p.close(); shell('am force-stop ' + PKG); await wait(900); p = await start(); await wait(2500); await pin('2580'); await until(() => p.ev(() => !Daftar.gate.open)); await wait(900); await p.ev(() => Daftar.ui.hideToast()); };
-  const FEW = ['home', 'clients', 'client', 'record', 'pay', 'form', 'stats', 'drawer', 'settings', 'products']; shell('settings put system font_scale 1.3'); await again(); await walk(FEW, 'large letters');
-  shell('settings put system font_scale 1.0; wm size 720x1280; wm density 320'); await wait(1500); await again(); await walk(FEW, 'a small phone'); shell('wm size reset; wm density reset'); await wait(1500); await again();
+  const again = async (change) => { await p.ev(() => { Daftar.state.flush(); }); await wait(600); p.close(); shell('am force-stop ' + PKG); await wait(900); shell(change); await wait(1500); p = await start(); await wait(2500); await pin('2580'); await until(() => p.ev(() => !Daftar.gate.open)); await wait(900); await p.ev(() => Daftar.ui.hideToast()); };
+  const FEW = ['home', 'clients', 'client', 'record', 'pay', 'form', 'stats', 'drawer', 'settings', 'products']; await again('settings put system font_scale 1.3'); await walk(FEW, 'large letters');
+  await again('settings put system font_scale 1.0; wm size 720x1280; wm density 320'); await walk(FEW, 'a small phone'); await again('wm size reset; wm density reset');
   await press('#nav [data-v=clients]'); ok('the bottom bar answers a finger', await p.ev(() => Daftar.ui.top().name) === 'clients');
   const crash = shell('logcat -d -b crash'); ok('nothing crashed', !/com\.uchiha\.debtstore/.test(crash), crash.slice(0, 1500)); p.close(); await album(); ended = true; console.log('\n' + pass + ' passed, ' + fail + ' failed'); process.exit(fail ? 1 : 0);
 })().catch(async (e) => {
