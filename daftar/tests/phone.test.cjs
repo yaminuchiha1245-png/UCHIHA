@@ -71,19 +71,24 @@ const start = async () => { shell('am start -W -n ' + PKG + '/com.uchiha.debtsto
   await p.ev(() => { Daftar.native.notify('تنبيه', 'اختبار الإشعار'); Daftar.native.haptic('ok'); Daftar.native.copy('نص'); }); await wait(900); ok('a notification is shown', /com\.uchiha\.debtstore\.debug/.test(shell('dumpsys notification --noredact | grep -i "pkg=com.uchiha" | head -3')));
   /* A shop with a year behind it: 60 customers and 900 records. Every page is opened, timed and looked over in the phone's own web engine. */
   const full = await p.ev(STEPS.fill).catch((e) => String(e.message).slice(0, 300)); console.log('  filled:', JSON.stringify(full)); ok('a full shop is made on the phone', Array.isArray(full) && full[0] > 60 && full[1] > 850, full); await wait(1500);
+  /* What a page opens must also reach the glass: the screen is compared before and after. */
+  let sharp = null; try { sharp = require('sharp'); } catch { /* only in the build */ }
+  const glass = async () => (sharp ? sharp(adb(['exec-out', 'screencap', '-p'], true)).resize({ width: 72, height: 160, fit: 'fill' }).greyscale().raw().toBuffer() : null), same = (a, b) => { if (!a || !b) return false; let d = 0; for (let k = 640; k < a.length; k++) d += Math.abs(a[k] - b[k]); return d / a.length < 1.2; };
   let i = 20; const walk = async (pages, tag) => {
-    const inset = await p.ev(() => JSON.parse(Android.insets())), odd = [], times = {}; console.log('  ' + tag + ':', await p.ev(() => innerWidth + 'x' + innerHeight + ' @' + devicePixelRatio + ', text ' + Daftar.ui.zoom), 'bars', inset.top + '/' + inset.bottom);
+    const stale = [];
+    const inset = await p.ev(() => JSON.parse(Android.insets())), odd = [], times = {}; console.log('  ' + tag + ':', await p.ev(() => innerWidth + 'x' + innerHeight + ' @' + devicePixelRatio + ', text ' + Daftar.ui.zoom + (matchMedia('(prefers-reduced-motion: reduce)').matches ? ', animations off' : ', animations on')), 'bars', inset.top + '/' + inset.bottom);
     for (const n of pages) {
-      if (n === 'sort') await p.ev(() => Daftar.ui.tab('clients')); const t = await p.ev(STEPS.open, n), again = !!times[n]; (times[n] = times[n] || []).push(t.join('/')); await wait(650);
+      if (n === 'sort') await p.ev(() => Daftar.ui.tab('clients')); const was = n === 'home' ? null : await glass(); const t = await p.ev(STEPS.open, n), again = !!times[n]; (times[n] = times[n] || []).push(t.join('/')); await wait(650);
+      if (was && same(was, await glass())) { let how = 'late'; await wait(1500); if (same(was, await glass())) { how = 'only after another change'; await p.ev(() => { document.documentElement.style.setProperty('--nudge', Math.random()); document.body.style.outline = '1px solid rgba(0,0,0,.0' + (1 + Math.floor(Math.random() * 8)) + ')'; }); await wait(700); if (same(was, await glass())) how = 'never'; } stale.push([n, how]); }
       if (!again) { const bad = await p.look(), under = await p.ev(STEPS.under, inset); if (!Array.isArray(bad) || bad.length) odd.push([n, ...(bad || ['no answer']).slice(0, 3)]); if (under.length) odd.push([n, 'under the phone’s bars', ...under.slice(0, 3)]); await shot(i++ + '-' + n); if (/^(drawer|sort|pick|form)$/.test(n) && !(await p.ev(() => !!document.querySelector('#sheets .sh')))) odd.push([n, 'closed by itself']); }
       await p.ev(() => { const u = Daftar.ui; u.closeSheets(); u.tab('home'); }); await wait(400);
     }
-    console.log('  opening, code/until drawn in ms:', JSON.stringify(times)); ok('every page stands in its place, ' + tag, !odd.length, odd);
+    console.log('  opening, code/until drawn in ms:', JSON.stringify(times)); ok('every page stands in its place, ' + tag, !odd.length, odd); ok('and what it opens is on the glass', !stale.length, stale);
   };
   await walk(STEPS.PAGES, 'this phone');
   /* The same book on a small phone, and with the letters the phone's settings can enlarge. */
   const again = async (change) => { await p.ev(() => { Daftar.state.flush(); }); await wait(600); p.close(); shell('am force-stop ' + PKG); await wait(900); shell(change); await wait(1500); p = await start(); await wait(2500); await pin('2580'); await until(() => p.ev(() => !Daftar.gate.open)); await wait(900); await p.ev(() => Daftar.ui.hideToast()); };
-  const FEW = ['home', 'clients', 'client', 'record', 'pay', 'form', 'stats', 'drawer', 'settings', 'products']; await again('settings put system font_scale 1.3'); await walk(FEW, 'large letters');
+  const FEW = ['home', 'clients', 'client', 'record', 'pay', 'form', 'stats', 'drawer', 'settings', 'products']; await again('settings put system font_scale 1.3; settings put global animator_duration_scale 1; settings put global transition_animation_scale 1; settings put global window_animation_scale 1'); await walk(FEW, 'large letters');
   await again('settings put system font_scale 1.0; wm size 720x1280; wm density 320'); await walk(FEW, 'a small phone'); await again('wm size reset; wm density reset');
   await press('#nav [data-v=clients]'); ok('the bottom bar answers a finger', await p.ev(() => Daftar.ui.top().name) === 'clients');
   const crash = shell('logcat -d -b crash'); ok('nothing crashed', !/com\.uchiha\.debtstore/.test(crash), crash.slice(0, 1500)); p.close(); await album(); ended = true; console.log('\n' + pass + ' passed, ' + fail + ' failed'); process.exit(fail ? 1 : 0);

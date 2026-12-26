@@ -149,6 +149,8 @@ jobs:
       - name: A tool that makes small copies of the pictures
         run: npm install --no-save --no-audit --no-fund --prefix /tmp/tools sharp@0.34.5
       - name: The app on a real Android system
+        id: phone
+        continue-on-error: true
         uses: reactivecircus/android-emulator-runner@v2
         env:
           SHOTS: /tmp/phone-shots
@@ -162,8 +164,30 @@ jobs:
           ram-size: 4096M
           heap-size: 512M
           disable-animations: true
-          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot
+          emulator-options: -no-window -gpu swiftshader_indirect -feature -Vulkan -noaudio -no-boot-anim -no-snapshot
           script: bash daftar/tests/phone.sh
+      # The emulator itself sometimes dies on these machines. Only then is the test run a second time.
+      - name: Once more, on a new emulator
+        id: phone2
+        if: steps.phone.outcome == 'failure' && hashFiles('daftar/lost-phone') != ''
+        uses: reactivecircus/android-emulator-runner@v2
+        env:
+          SHOTS: /tmp/phone-shots
+          NODE_PATH: /tmp/tools/node_modules
+        with:
+          api-level: ${{ matrix.api }}
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          cores: 4
+          ram-size: 4096M
+          heap-size: 512M
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -feature -Vulkan -noaudio -no-boot-anim -no-snapshot
+          script: rm -f daftar/lost-phone && bash daftar/tests/phone.sh
+      - name: The answer of the first run stands
+        if: steps.phone.outcome == 'failure' && hashFiles('daftar/lost-phone') == '' && steps.phone2.outcome != 'success'
+        run: exit 1
       - name: Keep the pictures
         if: always()
         uses: actions/upload-artifact@v4

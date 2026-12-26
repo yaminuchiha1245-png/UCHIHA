@@ -47,7 +47,7 @@ async function start(assets, simOpts) {
   const browser = await chromium.launch({ executablePath: process.env.CHROME || ['/usr/bin/google-chrome', '/usr/bin/google-chrome-stable', '/usr/bin/chromium'].find((f) => fs.existsSync(f)), args: ['--no-sandbox'] });
   const devices = [];
   async function device(cfg) {
-    const ctx = await browser.newContext({ viewport: cfg.viewport || { width: 390, height: 844 }, deviceScaleFactor: cfg.dpr || 2, isMobile: true, hasTouch: true, locale: 'ar', timezoneId: cfg.tz || 'Asia/Damascus', colorScheme: cfg.dark ? 'dark' : 'light' });
+    const ctx = await browser.newContext({ viewport: cfg.viewport || { width: 390, height: 844 }, deviceScaleFactor: cfg.dpr || 2, isMobile: true, hasTouch: true, locale: 'ar', timezoneId: cfg.tz || 'Asia/Damascus', colorScheme: cfg.dark ? 'dark' : 'light', reducedMotion: cfg.calm || process.env.CALM ? 'reduce' : 'no-preference' });
     /* A page outside the app never leaves the computer: its address is what is checked. */
     await ctx.route(/^https:\/\/(wa\.me|api\.whatsapp\.com)\//, (r) => r.fulfill({ contentType: 'text/html', body: '<title>WhatsApp</title>' }));
     const page = await ctx.newPage(); const errors = [];

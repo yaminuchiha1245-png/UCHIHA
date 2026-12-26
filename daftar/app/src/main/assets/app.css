@@ -297,4 +297,5 @@ button.tr:active{background:rgba(116,206,255,.08)}
 .toast.out{opacity:0;transform:translateY(12px);transition:.2s}
 @keyframes toast{from{opacity:0;transform:translateY(20px)}}
 @media (min-width:640px){#app,#sheets .shw,#gate{max-width:560px;margin-inline:auto}#toast{max-width:532px;margin-inline:auto}}
-@media (prefers-reduced-motion:reduce){*,::before,::after{animation-duration:.01ms!important;transition-duration:.01ms!important}}
+/* A phone with its animations turned off: everything takes its place at once and stands still, but for the ring that says "wait". */
+@media (prefers-reduced-motion:reduce){*,::before,::after{animation:none!important;transition:none!important}.btn[data-wait]::after,#pull.spin .ic{animation:turn .9s linear infinite!important}}
