@@ -18,7 +18,6 @@ env:
 
 jobs:
   app:
-    if: false
     name: Tests and APK
     runs-on: ubuntu-24.04
     timeout-minutes: 40
@@ -122,15 +121,18 @@ jobs:
           retention-days: 7
 
   phone:
-    name: On Android ${{ matrix.api == 31 && '12' || '15' }}
-    if: false
+    name: On Android ${{ matrix.android }}
     needs: app
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     strategy:
       fail-fast: false
       matrix:
-        api: [31, 35]
+        include:
+          - { android: 12, api: 31 }
+          - { android: 15, api: 35 }
+          - { android: 16, api: 36 }
+          - { android: 17, api: '37.0' }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -148,6 +150,17 @@ jobs:
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
+      # The emulator's own software graphics paint pieces of one page over another on Android 15 and 16. Mesa paints them right.
+      - name: A screen painted by Mesa
+        run: |
+          sudo apt-get update -q >/dev/null
+          sudo apt-get install -yq xvfb mesa-utils libgl1-mesa-dri libglx-mesa0 libegl-mesa0 libegl1 libgles2 mesa-vulkan-drivers >/dev/null
+          nohup Xvfb :99 -screen 0 1600x1200x24 +extension GLX > /tmp/xvfb.log 2>&1 &
+          for i in 1 2 3 4 5 6 7 8 9 10; do sleep 1; DISPLAY=:99 glxinfo -B > /tmp/glx.txt 2>&1 && break; done
+          grep "OpenGL renderer" /tmp/glx.txt
+      - name: Names of the newest systems
+        if: matrix.android == 17
+        run: /usr/local/lib/android/sdk/cmdline-tools/latest/bin/sdkmanager --list 2>/dev/null | grep -oE "system-images;android-3[6-9][^ ]*;google_apis[^ ]*x86_64[^ ]*" | sort -u
       - name: A tool that makes small copies of the pictures
         run: npm install --no-save --no-audit --no-fund --prefix /tmp/tools sharp@0.34.5
       - name: The app on a real Android system
@@ -155,6 +168,7 @@ jobs:
         continue-on-error: true
         uses: reactivecircus/android-emulator-runner@v2
         env:
+          DISPLAY: ':99'
           SHOTS: /tmp/phone-shots
           NODE_PATH: /tmp/tools/node_modules
         with:
@@ -166,7 +180,7 @@ jobs:
           ram-size: 4096M
           heap-size: 512M
           disable-animations: true
-          emulator-options: -no-window -gpu software -noaudio -no-boot-anim -no-snapshot
+          emulator-options: -no-window -gpu host -noaudio -no-boot-anim -no-snapshot
           script: bash daftar/tests/phone.sh
       # The emulator itself sometimes dies on these machines. Only then is the test run a second time.
       - name: Once more, on a new emulator
@@ -174,6 +188,7 @@ jobs:
         if: steps.phone.outcome == 'failure' && hashFiles('daftar/lost-phone') != ''
         uses: reactivecircus/android-emulator-runner@v2
         env:
+          DISPLAY: ':99'
           SHOTS: /tmp/phone-shots
           NODE_PATH: /tmp/tools/node_modules
         with:
@@ -185,7 +200,7 @@ jobs:
           ram-size: 4096M
           heap-size: 512M
           disable-animations: true
-          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot
+          emulator-options: -no-window -gpu host -noaudio -no-boot-anim -no-snapshot
           script: rm -f daftar/lost-phone && bash daftar/tests/phone.sh
       - name: The answer of the first run stands
         if: steps.phone.outcome == 'failure' && hashFiles('daftar/lost-phone') == '' && steps.phone2.outcome != 'success'
@@ -194,82 +209,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: phone-pictures-${{ matrix.api }}
+          name: phone-pictures-${{ matrix.android }}
           path: /tmp/phone-shots
           if-no-files-found: ignore
           retention-days: 30
-
-  # For one look only: is a page painted wrong because of the app, or because of the emulator's own graphics?
-  paint:
-    name: Painting on ${{ matrix.name }}
-    runs-on: ubuntu-24.04
-    timeout-minutes: 35
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - { name: 'Android 15 as before', api: 35, gpu: '-gpu software', flags: '' }
-          - { name: 'Android 15 without Vulkan', api: 35, gpu: '-gpu software -feature -Vulkan', flags: '' }
-          - { name: 'Android 15 with Mesa', api: 35, gpu: '-gpu host', flags: '' }
-          - { name: 'Android 15 whole tiles', api: 35, gpu: '-gpu software', flags: '--disable-partial-raster' }
-          - { name: 'Android 16', api: 36, gpu: '-gpu software', flags: '' }
-          - { name: 'Android 14', api: 34, gpu: '-gpu software', flags: '' }
-          - { name: 'Android 13', api: 33, gpu: '-gpu software', flags: '' }
-          - { name: 'Android 12', api: 31, gpu: '-gpu software', flags: '' }
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: '22'
-      - uses: actions/setup-java@v4
-        with:
-          distribution: temurin
-          java-version: '17'
-      - uses: gradle/actions/setup-gradle@v4
-        with:
-          gradle-version: '8.9'
-      - name: Let the emulator use the processor directly
-        run: |
-          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
-          sudo udevadm control --reload-rules
-          sudo udevadm trigger --name-match=kvm
-      - name: Pictures
-        run: npm install --no-save --no-audit --no-fund --prefix /tmp/tools sharp@0.34.5
-      - name: A screen with Mesa graphics
-        if: contains(matrix.gpu, 'host')
-        run: |
-          sudo apt-get update -q >/dev/null
-          sudo apt-get install -yq xvfb mesa-utils libgl1-mesa-dri libglx-mesa0 libegl-mesa0 libegl1 libgles2 mesa-vulkan-drivers >/dev/null
-          nohup Xvfb :99 -screen 0 1600x1200x24 +extension GLX > /tmp/xvfb.log 2>&1 &
-          sleep 3; DISPLAY=:99 glxinfo -B | head -20
-      - uses: reactivecircus/android-emulator-runner@v2
-        env:
-          DISPLAY: ':99'
-          FLAGS: ${{ matrix.flags }}
-          SHOTS: /tmp/phone-shots
-          NODE_PATH: /tmp/tools/node_modules
-        with:
-          api-level: ${{ matrix.api }}
-          target: google_apis
-          arch: x86_64
-          profile: pixel_6
-          cores: 4
-          ram-size: 4096M
-          heap-size: 512M
-          disable-animations: true
-          emulator-options: -no-window ${{ matrix.gpu }} -noaudio -no-boot-anim -no-snapshot
-          script: bash daftar/tests/paint.sh
-
-  desk:
-    name: Painting on a computer
-    runs-on: ubuntu-24.04
-    timeout-minutes: 15
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: '22'
-      - run: |
-          npm install --no-save --no-audit --no-fund --prefix /tmp/tools sharp@0.34.5 playwright-core@1.63.0
-          sudo apt-get update -q >/dev/null; sudo apt-get install -yq xvfb libgl1-mesa-dri libglx-mesa0 libegl-mesa0 libegl1 libgles2 >/dev/null
-          cd daftar && NODE_PATH=/tmp/tools/node_modules CHROME="$(command -v google-chrome)" xvfb-run -s '-screen 0 1600x1200x24 +extension GLX' node tests/paint-desk.cjs
