@@ -13,7 +13,7 @@ const fill = async () => {
 };
 /* Opens a page or a sheet; answers how long the code took, and how long until it was drawn. */
 const open = async (n) => {
-  const u = Daftar.ui, c = Daftar.state.data.clients[3].id, two = () => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+  const u = Daftar.ui, all = Daftar.state.data.clients, c = (all[3] || all[0])?.id, two = () => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
   const f = { drawer: () => u.acts.drawer(), sort: () => { u.acts['cl-sort'](); }, client: () => u.go('client', { id: c }), record: () => u.go('record', { kind: 'purchase', id: c, key: 'p' + Math.random() }), pay: () => u.go('record', { kind: 'payment', id: c, key: 'q' + Math.random() }), pick: () => { u.acts.record({ kind: 'purchase' }); }, form: () => { Daftar.parts.clientForm({}); } }[n] || (() => (u.isTab(n) ? u.tab(n) : u.go(n)));
   await two(); const a = performance.now(); f(); const b = performance.now(); await two(); return [Math.round(b - a), Math.round(performance.now() - a)];
 };
