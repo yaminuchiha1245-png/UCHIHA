@@ -89,7 +89,7 @@ const start = async () => { shell('am start -W -n ' + PKG + '/com.uchiha.debtsto
   /* The same book on a small phone, and with the letters the phone's settings can enlarge. */
   const again = async (change) => { await p.ev(() => { Daftar.state.flush(); }); await wait(600); p.close(); shell('am force-stop ' + PKG); await wait(900); shell(change); await wait(1500); p = await start(); await wait(2500); await pin('2580'); await until(() => p.ev(() => !Daftar.gate.open)); await wait(900); await p.ev(() => Daftar.ui.hideToast()); };
   const FEW = ['home', 'clients', 'client', 'record', 'pay', 'form', 'stats', 'drawer', 'settings', 'products']; await again('settings put system font_scale 1.3; settings put global animator_duration_scale 1; settings put global transition_animation_scale 1; settings put global window_animation_scale 1'); await walk(FEW, 'large letters');
-  await again('settings put system font_scale 1.0; wm size 720x1280; wm density 320'); await walk(FEW, 'a small phone'); await again('wm size reset; wm density reset');
+  await again('settings put system font_scale 1.0; settings put global animator_duration_scale 0; wm size 720x1280; wm density 320'); await walk(FEW, 'a small phone'); await again('wm size reset; wm density reset');
   await press('#nav [data-v=clients]'); ok('the bottom bar answers a finger', await p.ev(() => Daftar.ui.top().name) === 'clients');
   const crash = shell('logcat -d -b crash'); ok('nothing crashed', !/com\.uchiha\.debtstore/.test(crash), crash.slice(0, 1500)); p.close(); await album(); ended = true; console.log('\n' + pass + ' passed, ' + fail + ' failed'); process.exit(fail ? 1 : 0);
 })().catch(async (e) => {
