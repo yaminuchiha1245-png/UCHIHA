@@ -38,8 +38,8 @@ let lastWho = '';
 function enter(a, how) {
   S.account = a.id; S.data.activeAccountId = a.id; S.audit('تسجيل دخول', how); S.touch(); D.native.haptic('ok');
   /* The same person returning finds the screen as it was left; anyone else starts at home. */
-  if (lastWho !== a.id || !UI.top()) { lastWho = a.id; UI.resetPages(); UI.tab('home'); } else UI.now();
-  G.hide(); UI.lastTouch = Date.now(); if (D.sync.first()) D.sync.run({ full: true }); setTimeout(() => { D.sync.schedule(200); D.native.refreshRate(false); SV.refresh(); }, 350);
+  const same = lastWho === a.id && UI.top(); if (!same) { lastWho = a.id; UI.resetPages(); UI.tab('home'); }
+  G.hide(); if (same) UI.now(); UI.lastTouch = Date.now(); if (D.sync.first()) D.sync.run({ full: true }); setTimeout(() => { D.sync.schedule(200); D.native.refreshRate(false); SV.refresh(); }, 350);
 }
 G.enter = enter;
 G.lock = () => { if (!S.account) return; S.flush(); S.account = null; G.show('lock', { v: '' }); };

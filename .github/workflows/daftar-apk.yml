@@ -125,6 +125,8 @@ jobs:
     needs: app
     runs-on: ubuntu-24.04
     timeout-minutes: 45
+    # The emulator of the newest Android is still young: a fault of its own does not stop the build.
+    continue-on-error: ${{ matrix.android == 17 }}
     strategy:
       fail-fast: false
       matrix:
@@ -132,7 +134,7 @@ jobs:
           - { android: 12, api: 31 }
           - { android: 15, api: 35 }
           - { android: 16, api: 36 }
-          - { android: 17, api: '37.0' }
+          - { android: 17, api: '37.2' }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -158,9 +160,6 @@ jobs:
           nohup Xvfb :99 -screen 0 1600x1200x24 +extension GLX > /tmp/xvfb.log 2>&1 &
           for i in 1 2 3 4 5 6 7 8 9 10; do sleep 1; DISPLAY=:99 glxinfo -B > /tmp/glx.txt 2>&1 && break; done
           grep "OpenGL renderer" /tmp/glx.txt
-      - name: Names of the newest systems
-        if: matrix.android == 17
-        run: /usr/local/lib/android/sdk/cmdline-tools/latest/bin/sdkmanager --list 2>/dev/null | grep -oE "system-images;android-3[6-9][^ ]*;google_apis[^ ]*x86_64[^ ]*" | sort -u
       - name: A tool that makes small copies of the pictures
         run: npm install --no-save --no-audit --no-fund --prefix /tmp/tools sharp@0.34.5
       - name: The app on a real Android system

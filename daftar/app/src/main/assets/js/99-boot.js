@@ -13,6 +13,6 @@ setInterval(() => { if (expired() && !document.hidden) G.lock(); }, 15000);
 document.addEventListener('visibilitychange', () => { if (document.hidden) return; if (expired()) { G.lock(); return; } if (S.account) { D.native.refreshRate(false); UI.refresh(); } });
 /* A new day changes "today" everywhere, also when the phone was left open overnight. */
 let day = D.util.today(); setInterval(() => { const d = D.util.today(); if (d !== day) { day = d; S.rev++; UI.refresh(); } }, 30000);
-D.sync.onChange(() => { S.rev++; UI.refresh(); });
+S.onChange(UI.follow); D.sync.onChange(() => { S.rev++; UI.refresh(); });
 window.addEventListener('error', () => { S.flush(); });
 })();

@@ -141,6 +141,9 @@ let queued = 0;
 UI.refresh = () => { if (queued) return; queued = requestAnimationFrame(() => { queued = 0; redraw(); }); };
 function redraw() { const g = D.gate, sh = sheets[sheets.length - 1]; if (sh) sh.update(); if (g?.open) { g.draw(); return; } if (tab) { drawPage(top()); } }
 UI.now = () => { cancelAnimationFrame(queued); queued = 0; redraw(); };
+/* The open page follows the book: whatever changed it, a page that still shows older numbers is drawn again in the next frame. */
+let behind = 0;
+UI.follow = () => { if (behind) return; behind = requestAnimationFrame(() => { behind = 0; const pg = top(); if (pg && !D.gate?.open && pg.rev !== S.rev) drawPage(pg); }); };
 
 /* ---- sheets ---- */
 const sheets = [];
