@@ -1,0 +1,589 @@
+--- a/app/build.gradle
++++ b/app/build.gradle
+@@ -11,8 +11,8 @@
+         applicationId 'com.uchiha.debtstore'
+         minSdk 26
+         targetSdk 35
+-        versionCode 1053900
+-        versionName '1.5.39'
++        versionCode 1054000
++        versionName '1.5.40'
+     }
+ 
+     signingConfigs {
+--- a/app/src/main/assets/app-v121.js
++++ b/app/src/main/assets/app-v121.js
+@@ -2,9 +2,9 @@
+ (function(){
+ 'use strict';
+ const V121='1.2.2';
+-const CURS=['USD','TRY'];
++const CURS=['USD','TRY','SYP'];
+ 
+-function blankCur(){return {USD:0,TRY:0};}
++function blankCur(){return {USD:0,TRY:0,SYP:0};}
+ function cleanCur(x){for(const c of CURS){x[c]=Math.abs(num(x[c]))<0.000001?0:round2(num(x[c]));}return x;}
+ function debtCurFromRows(rows){return window.DebtLedgerBalanceV194.summarize(rows).due;}
+ function clientCurrencyCreditV194(){return blankCur();}
+@@ -21,14 +21,14 @@
+ function transactionCurrencyTotalsV121(rows,types){
+   const out=blankCur(),valid=new Set();
+   if(types.includes('payment'))for(const c of state.clients||[])for(const id of window.DebtLedgerBalanceV194.summarize(ledgerRows(c.id)).acceptedPaymentIds)valid.add(id);
+-  for(const e of rows||[]){if(!types.includes(e.type)||!CURS.includes(e.originalCurrency))continue;if(e.type==='payment'&&!valid.has(e.id))continue;out[e.originalCurrency]+=num(e.originalAmount);}
++  for(const e of rows||[]){if(e.syncKey?.startsWith('fx196:'))continue;if(!types.includes(e.type)||!CURS.includes(e.originalCurrency))continue;if(e.type==='payment'&&!valid.has(e.id))continue;out[e.originalCurrency]+=num(e.originalAmount);}
+   return cleanCur(out);
+ }
+-function moneyV121(cur,v){v=num(v);return cur==='USD'?'$'+fmtFlex(v):'₺'+fmtFlex(v);}
++function moneyV121(cur,v){v=num(v);return cur==='USD'?'$'+fmtFlex(v):cur==='SYP'?fmtFlex(v)+' ل.س':'₺'+fmtFlex(v);}
+ function curTripletV121(b,compact=false){
+-  return `<div class="currency-balance-grid-v121 ${compact?'compact':''}"><div><span>🇺🇸 USD</span><strong>${moneyV121('USD',b.USD)}</strong></div><div><span>🇹🇷 TRY</span><strong>${moneyV121('TRY',b.TRY)}</strong></div></div>`;
++  return `<div class="currency-balance-grid-v121 ${compact?'compact':''}"><div><span>🇺🇸 USD</span><strong>${moneyV121('USD',b.USD)}</strong></div><div><span>🇸🇾 SYP</span><strong>${moneyV121('SYP',b.SYP)}</strong></div><div><span>🇹🇷 TRY</span><strong>${moneyV121('TRY',b.TRY)}</strong></div></div>`;
+ }
+-function curInlineV121(b){return `<span class="cur-chip-v121 usd">${moneyV121('USD',b.USD)}</span><span class="cur-chip-v121 try">${moneyV121('TRY',b.TRY)}</span>`;}
++function curInlineV121(b){return `<span class="cur-chip-v121 usd">${moneyV121('USD',b.USD)}</span><span class="cur-chip-v121">${moneyV121('SYP',b.SYP)}</span>${b.TRY>0?`<span class="cur-chip-v121 try">رصيد تركي · ${moneyV121('TRY',b.TRY)}</span>`:''}`;}
+ function syncMiniV121(){
+   if(!cloudLinked())return `<button class="notice warn" onclick="nav('cloud')"><span>🌐</span><div class="grow"><b>ربط المتجر أونلاين</b><small>اعمل مع شريك من هاتف آخر على نفس الدفتر</small></div><span>‹</span></button>`;
+   ensureCloudState();
+@@ -151,10 +151,10 @@
+ 
+ const oldRenderPurchaseV121=window.renderPurchase;
+ window.renderPurchase=function(){
+-  if(purchaseDraft.currency==='SYP')purchaseDraft.currency='TRY';let html=oldRenderPurchaseV121();html=html.replace(/<option value="SYP"[^>]*>[^<]*<\/option>/g,'');
++  let html=oldRenderPurchaseV121();html=html.replace(/<option value="TRY"[^>]*>[^<]*<\/option>/g,'');
+   if(purchaseClientId){
+     const b=clientCurrencyDebtV121(purchaseClientId);
+-    html=html.replace(/<div class="small muted">الدين الحالي[^<]*<\/div>/,`<div class="small muted">الرصيد: ${moneyV121('USD',b.USD)} · ${moneyV121('TRY',b.TRY)}</div>`);
++    html=html.replace(/<div class="small muted">الدين الحالي[^<]*<\/div>/,`<div class="small muted">الرصيد: ${moneyV121('USD',b.USD)} · ${moneyV121('SYP',b.SYP)} · ${moneyV121('TRY',b.TRY)}</div>`);
+     html=html.replace('اكتب المبلغ لرؤية التحويل','المبلغ سيُسجل بنفس العملة بدون تغيير');
+   }
+   return html;
+@@ -163,8 +163,8 @@
+ 
+ const oldRenderPaymentV121=window.renderPayment;
+ window.renderPayment=function(){
+-  if(paymentDraft.currency==='SYP')paymentDraft.currency='TRY';let html=oldRenderPaymentV121();html=html.replace(/<option value="SYP"[^>]*>[^<]*<\/option>/g,'');
+-  if(paymentClientId){html=html.replace('<div id="paymentPreview"',window.DebtPaymentGuardV195.pendingNotice(paymentClientId)+'<div id="paymentPreview"');const b=clientCurrencyDebtV121(paymentClientId);html=html.replace(/<div class="small muted">الدين الحالي[^<]*<\/div>/,`<div class="small muted">الرصيد: ${moneyV121('USD',b.USD)} · ${moneyV121('TRY',b.TRY)}</div>`);}
++  let html=oldRenderPaymentV121();
++  if(paymentClientId){html=html.replace('<div id="paymentPreview"',window.DebtPaymentGuardV195.pendingNotice(paymentClientId)+'<div id="paymentPreview"');const b=clientCurrencyDebtV121(paymentClientId);html=html.replace(/<div class="small muted">الدين الحالي[^<]*<\/div>/,`<div class="small muted">الرصيد: ${moneyV121('USD',b.USD)} · ${moneyV121('SYP',b.SYP)} · ${moneyV121('TRY',b.TRY)}</div>`);}
+   return html;
+ };
+ window.updatePaymentPreview=function(){
+@@ -210,7 +210,7 @@
+   return unallocated;
+ }
+ window.DebtCurrencyPaymentV192={
+-  version:'1.5.39',
++  version:'1.5.40',
+   rebuildClient:rebuildCurrencyCompatibilityV192,
+   rebuildAll:rebuildAllCurrencyCompatibilityV192,
+   balance:clientCurrencyDebtV121
+@@ -222,9 +222,9 @@
+   const amount=num(paymentDraft.amount),cur=paymentDraft.currency;
+   if(!paymentClientId||amount<=0||!Number.isFinite(amount)||amount!==round2(amount)){toast('اكتب مبلغًا صحيحًا بخانتين عشريتين كحد أقصى');return;}
+   if(!sessionAccountId||!can('payment')){toast('افتح حسابك قبل تسجيل الدفعة.');return;}
+-  if(!hasRates()){toast('حدّث سعر الصرف أولًا');return;}
++  if(!convert(amount,cur)){toast('حدّث سعر الصرف أولًا');return;}
+   const available=num(clientCurrencyDebtV121(paymentClientId)[cur]);
+-  if(!['USD','TRY'].includes(cur)||amount>available){toast(`الدفعة أكبر من رصيد ${cur}`);return;}
++  if(!['USD','TRY','SYP'].includes(cur)||amount>available){toast(`الدفعة أكبر من رصيد ${cur}`);return;}
+   const payload={clientId:paymentClientId,amount,currency:cur,description:'دفعة',operationKey:'payment:'+uuidV110()};
+   requireSensitive(state.settings.requireBiometricPayment,'تسجيل دفعة',method=>commitPayment(payload,method));
+ };
+@@ -241,28 +241,34 @@
+ 
+ window.openPdfExportV122=function(id){
+   const c=state.clients.find(x=>x.id===id);if(!c)return;const b=clientCurrencyDebtV121(id),suggested=num(state.rates?.usdTry)>0?fmtFlex(state.rates.usdTry):'';
+-  openModal(`<h3>تصدير كشف PDF</h3>${clientCreditNoticeV194(id)}<div class="pdf-convert-v122"><div><span>الدولار</span><b>${moneyV121('USD',b.USD)}</b></div><div><span>التركي</span><b>${moneyV121('TRY',b.TRY)}</b></div></div><div class="form-group"><label class="label">قسمة إجمالي التركي على</label><input id="pdfTryDivisor" class="input amount-input" inputmode="decimal" value="${esc(suggested)}" placeholder="مثال: 40"><div class="small muted" style="margin-top:6px">مثال: ₺4000 ÷ 40 = $100. يظهر التحويل بخانة مستقلة ولا يُضاف للدولار.</div></div><div class="modal-actions"><button class="btn ghost" onclick="closeModal()">إلغاء</button><button class="btn primary" onclick="confirmPdfExportV122('${id}')">تصدير PDF</button></div>`);
++  openModal(`<h3>تصدير كشف PDF</h3>${clientCreditNoticeV194(id)}<div class="pdf-convert-v122"><div><span>الدولار</span><b>${moneyV121('USD',b.USD)}</b></div><div><span>السوري</span><b>${fmtFlex(b.SYP)} ل.س</b></div><div><span>التركي</span><b>${moneyV121('TRY',b.TRY)}</b></div></div><div class="form-group"><label class="label">قسمة إجمالي التركي على</label><input id="pdfTryDivisor" class="input amount-input" inputmode="decimal" value="${esc(suggested)}" placeholder="مثال: 40"><div class="small muted" style="margin-top:6px">مثال: ₺4000 ÷ 40 = $100. يظهر التحويل بخانة مستقلة ولا يُضاف للدولار.</div></div><div class="modal-actions"><button class="btn ghost" onclick="closeModal()">إلغاء</button><button class="btn primary" onclick="confirmPdfExportV122('${id}')">تصدير PDF</button></div>`);
+ };
+ window.confirmPdfExportV122=function(id){
+-  const d=num($('pdfTryDivisor')?.value);if(d<=0){toast('اكتب رقم القسمة');return;}const c=state.clients.find(x=>x.id===id);if(!c)return;const views=ledgerViewRowsV121(id),b=clientCurrencyDebtV121(id),review=window.DebtLedgerBalanceV194.summarize(ledgerRows(id)),rows=views.map(v=>({date:dateFmt(v.e.date||v.e.createdAt),type:v.pay?'payment':'purchase',typeLabel:v.review?'غير محتسبة':v.pending?'بانتظار التأكيد':v.pay?'دفعة':'شراء',amount:v.amount,currency:v.e.originalCurrency,balance:v.balance,description:entryDescription(v.e),by:v.e.createdBy})),safeName=c.name.replace(/[\\/:*?"<>|]/g,'-'),payload={shop:state.shop,client:c,summary:{usdTryOnly:true,reviewPaymentCount:review.invalidPayments.length,reviewAmountUsd:review.rejectedTotals.USD,reviewAmountTry:review.rejectedTotals.TRY,balanceUsd:fmtFlex(b.USD),balanceTry:fmtFlex(b.TRY),tryDivisor:fmtFlex(d),tryConvertedUsd:fmtFlex(b.TRY/d),totalDueUsd:fmtFlex(b.USD+(b.TRY/d)),operations:rows.length},rows};
++  const d=num($('pdfTryDivisor')?.value);if(d<=0){toast('اكتب رقم القسمة');return;}const c=state.clients.find(x=>x.id===id);if(!c)return;const views=ledgerViewRowsV121(id),b=clientCurrencyDebtV121(id),review=window.DebtLedgerBalanceV194.summarize(ledgerRows(id)),rows=views.map(v=>({date:dateFmt(v.e.date||v.e.createdAt),type:v.pay?'payment':'purchase',typeLabel:v.review?'غير محتسبة':v.pending?'بانتظار التأكيد':v.pay?'دفعة':'شراء',amount:v.amount,currency:v.e.originalCurrency,balance:v.balance,description:entryDescription(v.e),by:v.e.createdBy})),safeName=c.name.replace(/[\\/:*?"<>|]/g,'-'),payload={shop:state.shop,client:c,summary:{usdTryOnly:true,reviewPaymentCount:review.invalidPayments.length,reviewAmountUsd:review.rejectedTotals.USD,reviewAmountTry:review.rejectedTotals.TRY,balanceUsd:fmtFlex(b.USD),balanceSyp:fmtFlex(b.SYP),balanceTry:fmtFlex(b.TRY),tryDivisor:fmtFlex(d),tryConvertedUsd:fmtFlex(b.TRY/d),totalDueUsd:fmtFlex(b.USD+(b.TRY/d)),operations:rows.length},rows};
+   closeModal();try{if(window.Android?.exportPdf)Android.exportPdf(JSON.stringify(payload),`كشف-${safeName}-${today()}.pdf`);else toast('PDF متاح داخل APK');}catch(e){toast('تعذر إنشاء PDF');}
+ };
+ window.exportClient=function(id,type){
+   const c=state.clients.find(x=>x.id===id);if(!c)return;if(type==='pdf'){openPdfExportV122(id);return;}const views=ledgerViewRowsV121(id),rows=views.map(v=>({date:dateFmt(v.e.date||v.e.createdAt),typeLabel:v.review?'غير محتسبة':v.pending?'بانتظار التأكيد':v.pay?'دفعة':'شراء',amount:v.amount,currency:v.e.originalCurrency,balance:v.balance,description:entryDescription(v.e),by:v.e.createdBy})),safeName=c.name.replace(/[\\/:*?"<>|]/g,'-'),headers=['التاريخ','نوع العملية','مبلغ العملية','العملة','الرصيد بعد العملية','البيان','المسجل'],csv=[headers,...rows.map(r=>[r.date,r.typeLabel,r.amount,r.currency,r.balance,r.description,r.by])].map(row=>row.map(csvCell).join(',')).join('\n');try{if(window.Android?.exportCsv)Android.exportCsv(csv,`كشف-${safeName}-${today()}.csv`);else downloadText('\ufeff'+csv,`كشف-${safeName}.csv`,'text/csv');}catch(e){toast('تعذر تصدير CSV');}
+ };
+ 
+-window.renderRates=function(){const r=state.rates;const locked=r.manual===true;return shell('سعر الصرف',`<div class="card"><div class="client-item"><div class="grow"><b>USD / TRY</b><div class="small muted">${locked?'السعر مثبت يدويًا ولن يتغير تلقائيًا':'السعر التلقائي متاح عند الحاجة'}</div></div><strong>${r.usdTry?fmt(r.usdTry,3):'—'}</strong></div>${locked?'<div class="small" style="margin-top:10px;color:var(--green,#22c55e)">🔒 مثبت يدويًا</div>':''}</div>${isOwner()?`<div class="section-title">السعر اليدوي</div><div class="card"><div class="form-group"><label class="label">1 USD = كم TRY</label><input id="manualTry" class="input" inputmode="decimal" value="${r.usdTry||''}"></div><button class="btn primary full" onclick="saveManualRates()">حفظ وتثبيت السعر</button>${locked?'<button class="btn ghost full" style="margin-top:8px" onclick="unlockManualRateV141()">إلغاء التثبيت والسماح بالتحديث</button>':''}</div>`:''}`);};
+-window.saveManualRates=function(){const ut=num($('manualTry').value);if(ut<=0){toast('اكتب سعرًا صحيحًا');return;}state.rates.usdTry=ut;state.rates.updatedAt=nowIso();state.rates.source='إدخال يدوي';state.rates.manual=true;state.settings.autoRates=false;saveState();audit('تثبيت سعر الصرف','USD/TRY يدوي');render();toast('تم حفظ السعر وتثبيته');};
++window.renderRates=function(){const r=state.rates;const locked=r.manual===true;return shell('سعر الصرف',`<div class="card"><div class="client-item"><div class="grow"><b>USD / SYP · ${fmtFlex(r.usdSyp)}</b><br>USD / TRY<div class="small muted">${locked?'السعر مثبت يدويًا ولن يتغير تلقائيًا':'السعر التلقائي متاح عند الحاجة'}</div></div><strong>${r.usdTry?fmt(r.usdTry,3):'—'}</strong></div>${locked?'<div class="small" style="margin-top:10px;color:var(--green,#22c55e)">🔒 مثبت يدويًا</div>':''}</div>${isOwner()?`<div class="section-title">السعر اليدوي</div><div class="card"><div class="form-group"><label class="label">1 USD = كم ليرة سورية</label><input id="manualSyp" class="input" inputmode="decimal" value="${r.usdSyp||0}"><label class="label">1 USD = كم TRY</label><input id="manualTry" class="input" inputmode="decimal" value="${r.usdTry||''}"></div><button class="btn primary full" onclick="saveManualRates()">حفظ وتثبيت السعر</button>${locked?'<button class="btn ghost full" style="margin-top:8px" onclick="unlockManualRateV141()">إلغاء التثبيت والسماح بالتحديث</button>':''}</div>`:''}`);};
++window.saveManualRates=function(){const ut=num($('manualTry').value);const us=num($('manualSyp').value);if(us<=0||ut<0){toast('اكتب سعرًا صحيحًا');return;}state.rates.usdSyp=us;state.rates.usdTry=ut;state.rates.updatedAt=nowIso();state.rates.source='إدخال يدوي';state.rates.manual=true;state.settings.autoRates=false;saveState();audit('تثبيت سعر الصرف','USD/SYP يدوي');render();toast('تم حفظ السعر وتثبيته');};
+ window.unlockManualRateV141=function(){state.rates.manual=false;state.rates.source='آخر سعر محفوظ';state.settings.autoRates=true;saveState();audit('إلغاء تثبيت سعر الصرف');render();toast('تم إلغاء التثبيت ويمكن تحديث السعر تلقائيًا');};
+-window.rateText=function(){const r=state.rates;return `💱 سعر الصرف — ${state.shop.name}\n🇺🇸 1 USD = ${r.usdTry?fmt(r.usdTry,3):'—'} TRY\n🕐 آخر تحديث: ${r.updatedAt?dateTimeFmt(r.updatedAt):'غير محدث'}`;};
+-window.hasRates=function(){return num(state.rates?.usdTry)>0;};
+-window.convert=function(amount,currency,rates=state.rates){const a=num(amount),ut=num(rates?.usdTry);if(a<=0||ut<=0||!['USD','TRY'].includes(currency))return null;const usd=currency==='USD'?a:a/ut;return {usd:round2(usd),try:round2(usd*ut),syp:0};};
++window.rateText=function(){const r=state.rates;return `💱 سعر الصرف — ${state.shop.name}\n🇸🇾 1 USD = ${fmtFlex(r.usdSyp)} SYP\n🇺🇸 1 USD = ${r.usdTry?fmt(r.usdTry,3):'—'} TRY\n🕐 آخر تحديث: ${r.updatedAt?dateTimeFmt(r.updatedAt):'غير محدث'}`;};
++window.hasRates=function(){return num(state.rates?.usdTry)>0||num(state.rates?.usdSyp)>0;};
++window.convert=function(amount,currency,rates=state.rates){
++  const a=num(amount),ut=num(rates?.usdTry),us=num(rates?.usdSyp);
++  const divisor={USD:1,TRY:ut,SYP:us}[currency];
++  if(!(divisor>0&&a>0&&Number.isFinite(a/divisor)))return null;
++  const usd=a/divisor;
++  return {usd:round2(usd),try:round2(usd*ut),syp:currency==='SYP'?a:round2(usd*us)};
++};
+ window.rateMessage=window.rateText;
+ function cleanRateTemplateV122(t){return String(t||'').replace(/^.*USD_SYP.*(?:\n|$)/gm,'').replace(/^.*TRY_SYP.*(?:\n|$)/gm,'').replace(/^.*SYP.*(?:\n|$)/gm,'').trim();}
+ 
+ const oldSettingsV122=window.renderSettings;window.renderSettings=function(){let h=oldSettingsV122();h=h.replace(/🇺🇸 1 USD = \{USD_SYP\} SYP\n?/g,'').replace(/🇹🇷 1 TRY = \{TRY_SYP\} SYP\n?/g,'').replace(/\{SHOP\} \{USD_TRY\} \{USD_SYP\} \{TRY_SYP\} \{TIME\}/g,'{SHOP} {USD_TRY} {TIME}');return h;};
+ window.saveRateSettings=function(){state.settings.rateTemplate=cleanRateTemplateV122($('setRateTemplate')?.value)||'💱 سعر الصرف — {SHOP}\n🇺🇸 1 USD = {USD_TRY} TRY\n🕐 آخر تحديث: {TIME}';state.settings.rateAlertTry=num($('setRateAlert')?.value)||.25;saveState();audit('تعديل إعدادات سعر الصرف');toast('تم الحفظ');};
+-window.openEditPurchase=function(id){const e=state.entries.find(x=>x.id===id);if(!e||!['purchase','opening'].includes(e.type))return;if(!can('editPurchase')){toast('لا توجد صلاحية تعديل الشراء');return;}if(e.originalCurrency==='SYP'){toast('العملية القديمة محفوظة في الأرشيف ولا تُعدل من هذه النسخة');return;}openModal(`<h3>تعديل تسجيل الشراء</h3><div class="small muted">الدولار والتركي فقط.</div><div class="amount-row"><div class="form-group"><label class="label">المبلغ</label><input id="editPurAmount" class="input amount-input" inputmode="decimal" value="${esc(e.originalAmount)}"></div><div class="form-group"><label class="label">العملة</label><select id="editPurCurrency" class="select"><option value="USD" ${e.originalCurrency==='USD'?'selected':''}>USD</option><option value="TRY" ${e.originalCurrency==='TRY'?'selected':''}>TRY</option></select></div></div><div class="form-group"><label class="label">البيان</label><input id="editPurDesc" class="input" value="${esc(e.description||'')}"></div><div class="modal-actions"><button class="btn ghost" onclick="closeModal()">إلغاء</button><button class="btn primary" onclick="savePurchaseEdit('${e.id}')">حفظ التعديل</button></div>`);};
++window.openEditPurchase=function(id){const e=state.entries.find(x=>x.id===id);if(!e||!['purchase','opening'].includes(e.type))return;if(!can('editPurchase')){toast('لا توجد صلاحية تعديل الشراء');return;}if(e.syncKey?.startsWith('fx196:'))return;openModal(`<h3>تعديل تسجيل الشراء</h3><div class="small muted"></div><div class="amount-row"><div class="form-group"><label class="label">المبلغ</label><input id="editPurAmount" class="input amount-input" inputmode="decimal" value="${esc(e.originalAmount)}"></div><div class="form-group"><label class="label">العملة</label><select id="editPurCurrency" class="select"><option value="USD" ${e.originalCurrency==='USD'?'selected':''}>USD</option><option value="SYP" ${e.originalCurrency==='SYP'?'selected':''}>SYP</option><option value="TRY" ${e.originalCurrency==='TRY'?'selected':''}>TRY</option></select></div></div><div class="form-group"><label class="label">البيان</label><input id="editPurDesc" class="input" value="${esc(e.description||'')}"></div><div class="modal-actions"><button class="btn ghost" onclick="closeModal()">إلغاء</button><button class="btn primary" onclick="savePurchaseEdit('${e.id}')">حفظ التعديل</button></div>`);};
+ 
+ })();
+ 
+@@ -364,7 +370,7 @@
+   window.exportDebtSummaryPdf=function(){
+     const clients=state.clients.map(c=>{
+       const b=clientCurrencyDebtV121(c.id);
+-      return {name:c.name,debtUsd:num(b.USD),debtTry:num(b.TRY)};
++      return {name:c.name,debtUsd:num(b.USD),debtSyp:num(b.SYP),debtTry:num(b.TRY)};
+     }).sort((a,b)=>String(a.name).localeCompare(String(b.name),'ar'));
+     const payload={shop:{name:state.shop.name},generatedAt:nowIso(),currencyMode:'original',clients};
+     const fileName=`ملخص-ديون-${today()}.pdf`;
+--- a/app/src/main/assets/app-v130.js
++++ b/app/src/main/assets/app-v130.js
+@@ -2,7 +2,7 @@
+ (function(){
+ 'use strict';
+ const V130='1.3.0';
+-const CURS130=['USD','TRY'];
++const CURS130=['USD','TRY','SYP'];
+ let invoiceDraftV130={clientId:null,items:[],note:''};
+ let barcodeModeV130='cart';
+ let registerAddAfterSaveV130=false;
+@@ -36,9 +36,9 @@
+   const ts=[String(d.getHours()).padStart(2,'0'),String(d.getMinutes()).padStart(2,'0'),String(d.getSeconds()).padStart(2,'0')].join('');
+   return `INV-${ds}-${ts}-${Math.random().toString(36).slice(2,5).toUpperCase()}`;
+ }
+-function money130(cur,v){return cur==='USD'?'$'+fmtFlex(v):'₺'+fmtFlex(v);}
+-function invoiceTotalsV130(items){const t={USD:0,TRY:0};for(const it of items||[]){if(CURS130.includes(it.currency))t[it.currency]+=num(it.unitPrice)*num(it.qty);}t.USD=round2(t.USD);t.TRY=round2(t.TRY);return t;}
+-function invoiceTotalsTextV130(t){const a=[];if(num(t?.USD)>0)a.push(money130('USD',t.USD));if(num(t?.TRY)>0)a.push(money130('TRY',t.TRY));return a.join(' + ')||'$0';}
++function money130(cur,v){return cur==='USD'?'$'+fmtFlex(v):cur==='SYP'?fmtFlex(v)+' ل.س':'₺'+fmtFlex(v);}
++function invoiceTotalsV130(items){const t={USD:0,TRY:0,SYP:0};for(const it of items||[]){if(CURS130.includes(it.currency))t[it.currency]+=num(it.unitPrice)*num(it.qty);}t.USD=round2(t.USD);t.TRY=round2(t.TRY);return t;}
++function invoiceTotalsTextV130(t){const a=[];if(num(t?.USD)>0)a.push(money130('USD',t.USD));if(num(t?.SYP)>0)a.push(money130('SYP',t.SYP));if(num(t?.TRY)>0)a.push(money130('TRY',t.TRY));return a.join(' + ')||'$0';}
+ function productRemoteBodyV130(p){
+   if(!p.remoteId)p.remoteId=uuidV110();
+   return {id:p.remoteId,store_id:state.cloud.storeId,barcode:String(p.barcode||''),name:p.name||'',price:num(p.price),currency:p.currency||'TRY',active:p.active!==false,created_by:state.cloud.userId||null,created_by_name:p.createdBy||currentAccount()?.name||'',created_at:p.createdAt||nowIso(),updated_at:nowIso()};
+@@ -46,7 +46,7 @@
+ function invoiceRemoteBodyV130(inv){
+   if(!inv.remoteId)inv.remoteId=uuidV110();
+   const c=state.clients.find(x=>x.id===inv.clientId);if(c&&!c.remoteId)c.remoteId=uuidV110();
+-  return {id:inv.remoteId,store_id:state.cloud.storeId,customer_id:c?.remoteId,invoice_number:inv.number,status:inv.status||'active',note:inv.note||'',total_usd:num(inv.totals?.USD),total_try:num(inv.totals?.TRY),recorded_by:state.cloud.userId||null,recorded_by_name:inv.createdBy||currentAccount()?.name||'',created_at:inv.createdAt||nowIso(),updated_at:nowIso()};
++  return {id:inv.remoteId,store_id:state.cloud.storeId,customer_id:c?.remoteId,invoice_number:inv.number,status:inv.status||'active',note:inv.note||'',total_usd:num(inv.totals?.USD),total_try:num(inv.totals?.TRY),...(inv.totals?.SYP?{total_syp:inv.totals.SYP}:{}),recorded_by:state.cloud.userId||null,recorded_by_name:inv.createdBy||currentAccount()?.name||'',created_at:inv.createdAt||nowIso(),updated_at:nowIso()};
+ }
+ function invoiceItemRemoteBodyV130(inv,it){
+   if(!it.remoteId)it.remoteId=uuidV110();
+@@ -72,7 +72,7 @@
+   for(const r of headers||[]){
+     let inv=localInvoiceByRemoteV130(r.id);if(!inv){inv={id:uid('INV'),items:[]};state.invoices.push(inv);}
+     const c=state.clients.find(x=>x.remoteId===r.customer_id);
+-    inv.remoteId=r.id;inv.clientId=c?.id||inv.clientId;inv.number=r.invoice_number||inv.number||'فاتورة';inv.status=r.status||'active';inv.note=r.note||'';inv.totals={USD:num(r.total_usd),TRY:num(r.total_try)};inv.createdAt=r.created_at||inv.createdAt||nowIso();inv.createdBy=r.recorded_by_name||inv.createdBy||'شريك';
++    inv.remoteId=r.id;inv.clientId=c?.id||inv.clientId;inv.number=r.invoice_number||inv.number||'فاتورة';inv.status=r.status||'active';inv.note=r.note||'';inv.totals={USD:num(r.total_usd),SYP:num(r.total_syp),TRY:num(r.total_try)};inv.createdAt=r.created_at||inv.createdAt||nowIso();inv.createdBy=r.recorded_by_name||inv.createdBy||'شريك';
+     inv.items=[];
+   }
+   for(const r of items||[]){
+@@ -151,7 +151,7 @@
+   openModal(`<h3>تسجيل باركود منتج</h3>
+     <div class="form-group"><label class="label">الباركود *</label><div class="row"><input id="productBarcodeV130" class="input grow" inputmode="numeric" value="${esc(barcode)}" placeholder="امسح أو اكتب الباركود"><button class="btn" onclick="requestBarcodeScanV130('register')">📷 مسح</button></div></div>
+     <div class="form-group"><label class="label">اسم المنتج *</label><input id="productNameV130" class="input" placeholder="اسم المنتج"></div>
+-    <div class="amount-row"><div class="form-group"><label class="label">السعر *</label><input id="productPriceV130" class="input amount-input" inputmode="decimal"></div><div class="form-group"><label class="label">العملة</label><select id="productCurrencyV130" class="select"><option value="TRY">TRY</option><option value="USD">USD</option></select></div></div>
++    <div class="amount-row"><div class="form-group"><label class="label">السعر *</label><input id="productPriceV130" class="input amount-input" inputmode="decimal"></div><div class="form-group"><label class="label">العملة</label><select id="productCurrencyV130" class="select"><option value="SYP">SYP</option><option value="USD">USD</option></select></div></div>
+     <div class="modal-actions"><button class="btn ghost" onclick="closeModal()">إلغاء</button><button class="btn primary" onclick="saveNewProductV130()">حفظ المنتج</button></div>`);
+ }
+ function saveNewProductV130(){if(!isOwner()){toast('إدارة المنتجات للمالك فقط');return;}
+@@ -162,7 +162,7 @@
+   if(cloudLinked())cloudQueue('POST','/rest/v1/products?on_conflict=id',productRemoteBodyV130(p));
+   const add=registerAddAfterSaveV130;registerAddAfterSaveV130=false;closeModal();if(add){addProductToCartV130(p.id);view='invoiceCart';}render();toast('تم حفظ المنتج ✓');
+ }
+-function openProductEditV130(id){if(!isOwner()){toast('إدارة المنتجات للمالك فقط');return;}const p=state.products.find(x=>x.id===id);if(!p)return;openModal(`<h3>تعديل المنتج</h3><div class="small muted">${esc(p.barcode)}</div><div class="form-group"><label class="label">اسم المنتج</label><input id="editProductNameV130" class="input" value="${esc(p.name)}"></div><div class="amount-row"><div class="form-group"><label class="label">السعر</label><input id="editProductPriceV130" class="input" inputmode="decimal" value="${esc(p.price)}"></div><div class="form-group"><label class="label">العملة</label><select id="editProductCurrencyV130" class="select"><option value="TRY" ${p.currency==='TRY'?'selected':''}>TRY</option><option value="USD" ${p.currency==='USD'?'selected':''}>USD</option></select></div></div><div class="modal-actions"><button class="btn danger" onclick="disableProductV130('${p.id}')">إخفاء</button><button class="btn ghost" onclick="closeModal()">إلغاء</button><button class="btn primary" onclick="saveProductEditV130('${p.id}')">حفظ</button></div>`);}
++function openProductEditV130(id){if(!isOwner()){toast('إدارة المنتجات للمالك فقط');return;}const p=state.products.find(x=>x.id===id);if(!p)return;openModal(`<h3>تعديل المنتج</h3><div class="small muted">${esc(p.barcode)}</div><div class="form-group"><label class="label">اسم المنتج</label><input id="editProductNameV130" class="input" value="${esc(p.name)}"></div><div class="amount-row"><div class="form-group"><label class="label">السعر</label><input id="editProductPriceV130" class="input" inputmode="decimal" value="${esc(p.price)}"></div><div class="form-group"><label class="label">العملة</label><select id="editProductCurrencyV130" class="select"><option value="SYP" ${p.currency==='SYP'?'selected':''}>SYP</option><option value="TRY" ${p.currency==='TRY'?'selected':''}>TRY</option><option value="USD" ${p.currency==='USD'?'selected':''}>USD</option></select></div></div><div class="modal-actions"><button class="btn danger" onclick="disableProductV130('${p.id}')">إخفاء</button><button class="btn ghost" onclick="closeModal()">إلغاء</button><button class="btn primary" onclick="saveProductEditV130('${p.id}')">حفظ</button></div>`);}
+ function saveProductEditV130(id){if(!isOwner()){toast('إدارة المنتجات للمالك فقط');return;}const p=state.products.find(x=>x.id===id);if(!p)return;const name=$('editProductNameV130').value.trim(),price=num($('editProductPriceV130').value),currency=$('editProductCurrencyV130').value;if(!name||price<=0){toast('اكتب اسمًا وسعرًا صحيحًا');return;}p.name=name;p.price=price;p.currency=currency;saveState();audit('تعديل منتج',name);driveSnapshot('product-edit',id);if(cloudLinked()){p.remoteId=p.remoteId||uuidV110();cloudQueue('PATCH',`/rest/v1/products?id=eq.${encodeQ(p.remoteId)}`,productRemoteBodyV130(p));}closeModal();render();toast('تم التعديل');}
+ function disableProductV130(id){if(!isOwner()){toast('إدارة المنتجات للمالك فقط');return;}const p=state.products.find(x=>x.id===id);if(!p)return;p.active=false;saveState();audit('إخفاء منتج',p.name);driveSnapshot('product-disable',id);if(cloudLinked()&&p.remoteId)cloudQueue('PATCH',`/rest/v1/products?id=eq.${encodeQ(p.remoteId)}`,{active:false,updated_at:nowIso()});closeModal();render();toast('تم إخفاء المنتج');}
+ 
+@@ -189,14 +189,14 @@
+   const body=`<div class="invoice-client-v130"><div class="grow"><small>العميل</small><b>${c?esc(c.name):'لم يتم اختيار العميل'}</b></div><button class="btn" onclick="chooseInvoiceClientV130()">${c?'تغيير':'اختيار العميل'}</button></div>
+   <div class="scan-panel-v130"><button class="scan-main-v130" onclick="requestBarcodeScanV130('cart')">📷 <b>مسح باركود منتج</b></button><button class="btn" onclick="openRegisterProductV130('',true)">＋ منتج جديد</button></div>
+   <div class="section-title">المنتجات (${invoiceDraftV130.items.length})</div><div class="cart-list-v130">${rows||'<div class="empty"><div class="emoji">▦</div><b>الفاتورة فارغة</b>امسح أول منتج لإضافته</div>'}</div>
+-  <div class="invoice-totals-v130"><div><span>USD</span><b>${money130('USD',totals.USD)}</b></div><div><span>TRY</span><b>${money130('TRY',totals.TRY)}</b></div></div>
++  <div class="invoice-totals-v130"><div><span>USD</span><b>${money130('USD',totals.USD)}</b></div><div><span>SYP</span><b>${money130('SYP',totals.SYP)}</b></div><div><span>TRY</span><b>${money130('TRY',totals.TRY)}</b></div></div>
+   <div class="form-group"><label class="label">ملاحظة الفاتورة</label><input class="input" value="${esc(invoiceDraftV130.note)}" oninput="invoiceDraftV130.note=this.value" placeholder="اختياري"></div>
+   <button class="btn primary full invoice-save-v130" ${c&&invoiceDraftV130.items.length?'':'disabled'} onclick="submitInvoiceV130()">تسجيل الفاتورة على ${c?esc(c.name):'العميل'}</button>`;
+   return shell('فاتورة منتجات',body);
+ }
+-function invoiceCvV130(amount,currency){const a=num(amount),r=num(state.rates?.usdTry);if(currency==='USD')return {usd:round2(a),try:r>0?round2(a*r):0,syp:0};if(currency==='TRY'&&r>0)return {usd:round2(a/r),try:round2(a),syp:0};return null;}
++function invoiceCvV130(amount,currency){if(currency==='SYP')return convert(amount,currency);const a=num(amount),r=num(state.rates?.usdTry);if(currency==='USD')return {usd:round2(a),try:r>0?round2(a*r):0,syp:0};if(currency==='TRY'&&r>0)return {usd:round2(a/r),try:round2(a),syp:0};return null;}
+ function submitInvoiceV130(){if(!can('purchase')){toast('لا توجد صلاحية تسجيل شراء');return;}
+-  const c=state.clients.find(x=>x.id===invoiceDraftV130.clientId),totals=invoiceTotalsV130(invoiceDraftV130.items);if(!c||!invoiceDraftV130.items.length){toast('اختر العميل وأضف منتجات');return;}if(totals.TRY>0&&num(state.rates?.usdTry)<=0){toast('حدّث USD/TRY قبل تسجيل فاتورة فيها منتجات تركي');return;}
++  const c=state.clients.find(x=>x.id===invoiceDraftV130.clientId),totals=invoiceTotalsV130(invoiceDraftV130.items);if(!c||!invoiceDraftV130.items.length){toast('اختر العميل وأضف منتجات');return;}if(totals.SYP>0&&!convert(totals.SYP,'SYP')){toast('حدّث سعر السوري أولاً');return;}if(totals.TRY>0&&num(state.rates?.usdTry)<=0){toast('حدّث USD/TRY قبل تسجيل فاتورة فيها منتجات تركي');return;}
+   invoiceRequestKeyV178=invoiceRequestKeyV178||('invoice:'+uuidV110());requireSensitive(state.settings.requireBiometricPurchase,'تسجيل فاتورة منتجات',method=>commitInvoiceV130(method,invoiceRequestKeyV178));
+ }
+ function commitInvoiceV130(authMethod='none',operationKey=''){
+@@ -206,7 +206,7 @@
+   const inv={id:uid('INV'),remoteId:invoiceRemoteId,operationKey:invoiceOperationKey,number:invoiceNumberV130(),clientId:c.id,status:'active',note:invoiceDraftV130.note||'',items:invoiceDraftV130.items.map(it=>({...it,id:uid('ITI')})),totals,createdAt,createdBy:currentAccount()?.name||''};
+   state.invoices.push(inv);
+   const newEntries=[];
+-  for(const cur of CURS130){const amount=num(totals[cur]);if(amount<=0)continue;const cv=invoiceCvV130(amount,cur);if(!cv){state.invoices=state.invoices.filter(x=>x!==inv);toast('تعذر حساب الفاتورة');return;}const entryRemoteId=uuidV110();const e={id:uid('PUR'),remoteId:entryRemoteId,syncKey:'entry:'+entryRemoteId,operationKey:invoiceOperationKey+':'+cur,clientId:c.id,type:'purchase',date:today(),createdAt,description:`فاتورة ${inv.number}`,originalAmount:amount,originalCurrency:cur,usdAmount:cv.usd,tryAmount:cv.try,sypAmount:0,rateUsdTry:num(state.rates?.usdTry)||0,rateUsdSyp:0,paidUsd:0,remainingUsd:cv.usd,allocations:[],createdBy:currentAccount()?.name||'',authMethod,invoiceId:inv.id,invoiceRemoteId:inv.remoteId};state.entries.push(e);newEntries.push(e);}
++  for(const cur of CURS130){const amount=num(totals[cur]);if(amount<=0)continue;const cv=invoiceCvV130(amount,cur);if(!cv){state.invoices=state.invoices.filter(x=>x!==inv);toast('تعذر حساب الفاتورة');return;}const entryRemoteId=uuidV110();const e={id:uid('PUR'),remoteId:entryRemoteId,syncKey:'entry:'+entryRemoteId,operationKey:invoiceOperationKey+':'+cur,clientId:c.id,type:'purchase',date:today(),createdAt,description:`فاتورة ${inv.number}`,originalAmount:amount,originalCurrency:cur,usdAmount:cv.usd,tryAmount:cv.try,sypAmount:cv.syp,rateUsdTry:num(state.rates?.usdTry)||0,rateUsdSyp:num(state.rates.usdSyp),paidUsd:0,remainingUsd:cv.usd,allocations:[],createdBy:currentAccount()?.name||'',authMethod,invoiceId:inv.id,invoiceRemoteId:inv.remoteId};state.entries.push(e);newEntries.push(e);}
+   saveState();audit('تسجيل فاتورة منتجات',`${c.name} — ${inv.number} — ${invoiceTotalsTextV130(totals)}`);driveSnapshot('invoice',inv.id);
+   if(cloudLinked()){
+     cloudQueue('POST','/rest/v1/invoices?on_conflict=id',invoiceRemoteBodyV130(inv));
+@@ -222,7 +222,7 @@
+ function exportInvoicePdfV130(id){const inv=invoiceByIdV130(id);if(!inv)return;const c=state.clients.find(x=>x.id===inv.clientId);const payload={shop:{name:state.shop.name,phone:state.shop.phone||'',footer:state.shop.pdfFooter||''},client:{name:c?.name||'',phone:c?.phone||''},invoice:{number:inv.number,createdAt:inv.createdAt,createdBy:inv.createdBy||'',note:inv.note||'',totals:inv.totals||invoiceTotalsV130(inv.items)},items:(inv.items||[]).map(it=>({name:it.name,barcode:it.barcode,quantity:num(it.qty),unitPrice:num(it.unitPrice),currency:it.currency,lineTotal:round2(num(it.qty)*num(it.unitPrice))}))};try{if(window.Android?.exportInvoicePdf)Android.exportInvoicePdf(JSON.stringify(payload),`فاتورة-${inv.number}.pdf`);else toast('PDF متاح داخل APK');}catch(_e){toast('تعذر تصدير الفاتورة');}}
+ 
+ function logicalLedgerRowsV130(clientId){
+-  const src=ledgerRows(clientId).filter(e=>CURS130.includes(e.originalCurrency));const summary=window.DebtLedgerBalanceV194.summarize(src),invalid=new Set(summary.invalidPayments.map(x=>x.entry.id)),pending=new Set(summary.pendingPayments.map(x=>x.entry.id));const running={USD:0,TRY:0},out=[],used=new Set();
++  const src=ledgerRows(clientId).filter(e=>CURS130.includes(e.originalCurrency));const summary=window.DebtLedgerBalanceV194.summarize(src),invalid=new Set(summary.invalidPayments.map(x=>x.entry.id)),pending=new Set(summary.pendingPayments.map(x=>x.entry.id));const running={USD:0,TRY:0,SYP:0},out=[],used=new Set();
+   for(const e of src){
+     if(e.invoiceId){if(used.has(e.invoiceId))continue;used.add(e.invoiceId);const group=src.filter(x=>x.invoiceId===e.invoiceId);for(const g of group){const cur=g.originalCurrency;window.DebtLedgerBalanceV194.advance(running,g);}const inv=invoiceByIdV130(e.invoiceId);const totals=inv?.totals||invoiceTotalsV130([]);out.push({kind:'invoice',e,invoice:inv,date:e.createdAt,amount:invoiceTotalsTextV130(totals),currency:'فاتورة',balance:CURS130.map(cur=>ledgerBalanceTextV194(cur,running[cur])).join(' · '),buy:true,pay:false});continue;}
+     const cur=e.originalCurrency,pay=e.type==='payment',buy=['purchase','opening'].includes(e.type);window.DebtLedgerBalanceV194.advance(running,e);out.push({kind:'entry',e,review:invalid.has(e.id),pending:pending.has(e.id),date:e.createdAt,amount:money130(cur,e.originalAmount),currency:cur,balance:ledgerBalanceTextV194(cur,running[cur]),buy,pay});
+@@ -232,8 +232,8 @@
+   const c=state.clients.find(x=>x.id===selectedClientId);if(!c){view='clients';return renderClients();}const q=clientLedgerQuery.toLowerCase(),all=logicalLedgerRowsV130(c.id),debt=clientCurrencyDebtV121(c.id);let rows=all;
+   if(q)rows=all.filter(v=>{const invText=v.invoice?(v.invoice.items||[]).map(x=>x.name+' '+x.barcode).join(' '):'';return (entryDescription(v.e)+' '+v.currency+' '+v.amount+' '+invText+' '+dateFmt(v.date)).toLowerCase().includes(q);});
+   const {purchases,payments}=window.DebtLedgerBalanceV194.summarize(ledgerRows(c.id));
+-  const table=rows.length?`<div class="mobile-ledger-wrap"><table class="mobile-ledger"><thead><tr><th>التاريخ</th><th>نوع العملية</th><th>مبلغ العملية</th><th>العملة</th><th>الرصيد بعد العملية</th></tr></thead><tbody>${rows.map(v=>{if(v.kind==='invoice')return `<tr class="buy tap-row invoice-row-v130" onclick="openInvoiceDetailV130('${v.invoice?.id||''}')"><td>${dateFmt(v.date)}</td><td><span class="tx-badge invoice-v130">فاتورة</span></td><td class="tx-amount tx-multi-v130">${esc(v.amount)}</td><td class="tx-currency">منتجات</td><td class="tx-balance tx-multi-v130">${esc(v.balance)}</td></tr>`;const e=v.e,click=v.buy?` onclick="openLedgerRowV112('${e.id}')"`:'';return `<tr class="${v.review?'review':v.pay?'pay':'buy'} ${click?'tap-row':''}"${click}><td>${dateFmt(e.date||e.createdAt)}</td><td><span class="tx-badge ${v.review?'review':v.pending?'pending':v.pay?'payment':'purchase'}">${v.review?'غير محتسبة':v.pending?'بانتظار التأكيد':v.pay?'دفعة':'شراء'}</span></td><td class="tx-amount">${esc(v.amount)}</td><td class="tx-currency">${esc(v.currency)}</td><td class="tx-balance">${esc(v.balance)}</td></tr>`;}).join('')}</tbody></table></div>`:`<div class="empty"><div class="emoji">📒</div><b>لا توجد عمليات</b></div>`;
+-  const body=`<div class="card client-head-v112"><div class="row"><div class="avatar">${esc(initials(c.name))}</div><div class="grow"><h2>${esc(c.name)}</h2><div class="small muted">${c.phone?esc(c.phone):'بدون رقم هاتف'} · ${c.area==='outside'?'من الخارج':'ضمن القرية'}</div></div><button class="icon-btn" onclick="editClient('${c.id}')">✎</button>${can('deleteCustomer')?`<button class="icon-btn" onclick="askDeleteClient('${c.id}')">🗑</button>`:''}</div><div class="client-current-debt-v121"><span>الدين الحالي حسب العملة</span><div class="currency-balance-grid-v121 compact"><div><span>USD</span><strong>${money130('USD',debt.USD)}</strong></div><div><span>TRY</span><strong>${money130('TRY',debt.TRY)}</strong></div></div></div></div>${clientCreditNoticeV194(c.id)}<div class="client-stats-v121"><div><span>إجمالي المشتريات</span><div class="currency-balance-grid-v121 compact"><div><span>USD</span><strong>${money130('USD',purchases.USD)}</strong></div><div><span>TRY</span><strong>${money130('TRY',purchases.TRY)}</strong></div></div></div><div><span>إجمالي الدفعات</span><div class="currency-balance-grid-v121 compact"><div><span>USD</span><strong>${money130('USD',payments.USD)}</strong></div><div><span>TRY</span><strong>${money130('TRY',payments.TRY)}</strong></div></div></div><div class="ops"><span>عدد العمليات</span><strong>${all.length}</strong></div></div><div class="client-actions-v112"><button class="btn primary" onclick="startPurchase('${c.id}')">＋ شراء</button><button class="btn green" onclick="startPayment('${c.id}')">💵 دفعة</button><button class="btn" onclick="exportClient('${c.id}','pdf')">PDF</button><button class="btn" onclick="exportClient('${c.id}','csv')">CSV</button></div><div class="form-group ledger-search-v112"><input class="input" placeholder="بحث داخل السجل" value="${esc(clientLedgerQuery)}" oninput="searchLedgerV130(this.value)"></div><div id="ledgerResultsV130">${table}</div>`;return shell('سجل العميل',body);
++  const table=rows.length?`<div class="mobile-ledger-wrap"><table class="mobile-ledger"><thead><tr><th>التاريخ</th><th>نوع العملية</th><th>مبلغ العملية</th><th>العملة</th><th>الرصيد بعد العملية</th></tr></thead><tbody>${rows.map(v=>{if(v.kind==='invoice')return `<tr class="buy tap-row invoice-row-v130" onclick="openInvoiceDetailV130('${v.invoice?.id||''}')"><td>${dateFmt(v.date)}</td><td><span class="tx-badge invoice-v130">فاتورة</span></td><td class="tx-amount tx-multi-v130">${esc(v.amount)}</td><td class="tx-currency">منتجات</td><td class="tx-balance tx-multi-v130">${esc(v.balance)}</td></tr>`;const e=v.e,click=v.buy&&!e.syncKey?.startsWith('fx196:')?` onclick="openLedgerRowV112('${e.id}')"`:'';return `<tr class="${v.review?'review':v.pay?'pay':'buy'} ${click?'tap-row':''}"${click}><td>${dateFmt(e.date||e.createdAt)}</td><td><span class="tx-badge ${v.review?'review':v.pending?'pending':v.pay?'payment':'purchase'}">${e.syncKey?.startsWith('fx196:')?'تحويل':v.review?'غير محتسبة':v.pending?'بانتظار التأكيد':v.pay?'دفعة':'شراء'}</span></td><td class="tx-amount">${esc(v.amount)}</td><td class="tx-currency">${esc(v.currency)}</td><td class="tx-balance">${esc(v.balance)}</td></tr>`;}).join('')}</tbody></table></div>`:`<div class="empty"><div class="emoji">📒</div><b>لا توجد عمليات</b></div>`;
++  const body=`<div class="card client-head-v112"><div class="row"><div class="avatar">${esc(initials(c.name))}</div><div class="grow"><h2>${esc(c.name)}</h2><div class="small muted">${c.phone?esc(c.phone):'بدون رقم هاتف'} · ${c.area==='outside'?'من الخارج':'ضمن القرية'}</div></div><button class="icon-btn" onclick="editClient('${c.id}')">✎</button>${can('deleteCustomer')?`<button class="icon-btn" onclick="askDeleteClient('${c.id}')">🗑</button>`:''}</div><div class="client-current-debt-v121"><span>الدين الحالي حسب العملة</span><div class="currency-balance-grid-v121 compact"><div><span>USD</span><strong>${money130('USD',debt.USD)}</strong></div><div><span>SYP</span><strong>${money130('SYP',debt.SYP)}</strong></div><div><span>TRY</span><strong>${money130('TRY',debt.TRY)}</strong></div></div></div></div>${clientCreditNoticeV194(c.id)}${debt.TRY>0&&isOwner()?`<button class="btn primary full" onclick="DebtFX.open()">تحويل الرصيد التركي إلى دولار</button>`:''}<div class="client-stats-v121"><div><span>إجمالي المشتريات</span><div class="currency-balance-grid-v121 compact"><div><span>USD</span><strong>${money130('USD',purchases.USD)}</strong></div><div><span>SYP</span><strong>${money130('SYP',purchases.SYP)}</strong></div><div><span>TRY</span><strong>${money130('TRY',purchases.TRY)}</strong></div></div></div><div><span>إجمالي الدفعات</span><div class="currency-balance-grid-v121 compact"><div><span>USD</span><strong>${money130('USD',payments.USD)}</strong></div><div><span>SYP</span><strong>${money130('SYP',payments.SYP)}</strong></div><div><span>TRY</span><strong>${money130('TRY',payments.TRY)}</strong></div></div></div><div class="ops"><span>عدد العمليات</span><strong>${all.length}</strong></div></div><div class="client-actions-v112"><button class="btn primary" onclick="startPurchase('${c.id}')">＋ شراء</button><button class="btn green" onclick="startPayment('${c.id}')">💵 دفعة</button><button class="btn" onclick="exportClient('${c.id}','pdf')">PDF</button><button class="btn" onclick="exportClient('${c.id}','csv')">CSV</button></div><div class="form-group ledger-search-v112"><input class="input" placeholder="بحث داخل السجل" value="${esc(clientLedgerQuery)}" oninput="searchLedgerV130(this.value)"></div><div id="ledgerResultsV130">${table}</div>`;return shell('سجل العميل',body);
+ }
+ function searchLedgerV130(value){clientLedgerQuery=value;const target=$('ledgerResultsV130');if(!target)return;const tmp=document.createElement('div');tmp.innerHTML=renderClientV130();const fresh=tmp.querySelector('#ledgerResultsV130');if(fresh)target.innerHTML=fresh.innerHTML;}
+ 
+--- a/app/src/main/assets/app-v144.js
++++ b/app/src/main/assets/app-v144.js
+@@ -58,8 +58,8 @@
+ window.renderHome=function(){
+   const totals=typeof totalCurrencyDebtV121==='function'?totalCurrencyDebtV121():{USD:totalDebt(),TRY:0};
+   const s=syncStatusV144();
+-  const balances=`<div class="currency-balance-grid-v121"><div><span>USD</span><strong>$${fmtFlex(totals.USD||0)}</strong></div><div><span>TRY</span><strong>₺${fmtFlex(totals.TRY||0)}</strong></div></div>`;
+-  const todayRows= todayActivityEntriesV144();
++  const balances=`<div class="currency-balance-grid-v121"><div><span>USD</span><strong>$${fmtFlex(totals.USD||0)}</strong></div><div><span>SYP</span><strong>${fmtFlex(totals.SYP)} ل.س</strong></div><div><span>TRY</span><strong>₺${fmtFlex(totals.TRY||0)}</strong></div></div>`;
++  const todayRows= todayActivityEntriesV144().filter(e=>!e.syncKey?.startsWith('fx196:'));
+   const todayDebt=todayRows.filter(e=>e.type==='purchase').reduce((q,e)=>q+amountUsdV144(e),0),todayPay=todayRows.filter(e=>e.type==='payment').reduce((q,e)=>q+amountUsdV144(e),0);
+   const body=`<section class="hero nova-hero"><div class="nova-hero-head"><div class="nova-mark">${iconV144('wallet')}</div><div class="nova-hero-title"><b>الرصيد الإجمالي للديون</b><span>كل عملة محفوظة بشكل مستقل</span></div><div class="nova-hero-meta"><span>${state.clients.length} عميل</span><span>${state.invoices?.length||0} فاتورة</span></div></div>${balances}</section>
+   <button class="sync-mini-v120 ${s.cls}" onclick="nav('cloud')"><span class="nova-status ${s.cls}"><i class="dot"></i><span class="grow"><b>${esc(s.title)}</b><small>${esc(s.sub)}</small></span><span class="ui-icon">${iconV144('cloud')}</span></span></button>
+--- a/app/src/main/assets/app.js
++++ b/app/src/main/assets/app.js
+@@ -92,7 +92,7 @@
+ let selectedClientId = null;
+ let purchaseClientId = null;
+ let paymentClientId = null;
+-let purchaseDraft = {amount:'',currency:'TRY',description:''};
++let purchaseDraft = {amount:'',currency:'SYP',description:''};
+ let paymentDraft = {amount:'',currency:'USD',description:'دفعة'};
+ let calcExpr = '';
+ let calcCurrency = 'TRY';
+@@ -307,8 +307,8 @@
+   ${alerts.length?`<button class="notice warn" onclick="nav('clients')"><span>⚠️</span><div class="grow"><b>${alerts.length} عميل يحتاج انتباه</b><small>تجاوز حد الدين أو المدة</small></div><span>‹</span></button>`:''}`;
+   return shell(state.shop.name,body);
+ }
+-function startPurchase(clientId=null){ if(!can('purchase')){toast('لا توجد صلاحية تسجيل شراء');return;} purchaseClientId=clientId;purchaseDraft={amount:'',currency:'TRY',description:''};nav('purchase'); }
+-function startPayment(clientId=null){ if(!can('payment')){toast('لا توجد صلاحية تسجيل دفعة');return;} paymentClientId=clientId;paymentDraft={amount:'',currency:'USD',description:'دفعة'};nav('payment'); }
++function startPurchase(clientId=null){ if(!can('purchase')){toast('لا توجد صلاحية تسجيل شراء');return;} purchaseClientId=clientId;purchaseDraft={amount:'',currency:'SYP',description:''};nav('purchase'); }
++function startPayment(clientId=null){ if(!can('payment')){toast('لا توجد صلاحية تسجيل دفعة');return;} paymentClientId=clientId;paymentDraft={amount:'',currency:'SYP',description:'دفعة'};nav('payment'); }
+ 
+ function clientPurchaseTotal(id){
+   return round2(state.entries.filter(e=>e.clientId===id&&['purchase','opening'].includes(e.type)).reduce((sum,e)=>sum+num(e.usdAmount),0));
+@@ -446,7 +446,7 @@
+ function choosePurchaseClient(id){purchaseClientId=id;render();}
+ function updatePurchasePreview(){const el=$('purchasePreview');if(!el)return;const c=convert(purchaseDraft.amount,purchaseDraft.currency);el.innerHTML=c?`<div class="row"><span>🇺🇸 $${fmt(c.usd)}</span><span>🇹🇷 ${fmt(c.try)} TRY</span><span>🇸🇾 ${fmt(c.syp)} SYP</span></div><div style="margin-top:5px">سيُحفظ سعر الصرف الحالي داخل السطر ولن يتغير لاحقًا.</div>`:'اكتب المبلغ لرؤية التحويل';}
+ function submitPurchase(){
+-  const amount=num(purchaseDraft.amount);if(!purchaseClientId||amount<=0){toast('اكتب مبلغًا صحيحًا');return;}if(!hasRates()){toast('حدّث سعر الصرف أولًا');return;}
++  const amount=num(purchaseDraft.amount);if(!purchaseClientId||amount<=0){toast('اكتب مبلغًا صحيحًا');return;}if(!convert(amount,purchaseDraft.currency)){toast('حدّث سعر الصرف أولًا');return;}
+   const payload={clientId:purchaseClientId,amount,currency:purchaseDraft.currency,description:purchaseDraft.description||'شراء'};
+   const need=state.settings.requireBiometricPurchase; requireSensitive(need,'تسجيل شراء',method=>commitPurchase(payload,method));
+ }
+--- a/app/src/main/assets/fx196.js
++++ b/app/src/main/assets/fx196.js
+@@ -0,0 +1,73 @@
++(function(){
++'use strict';
++let draft, busy=false;
++function open(){
++  const c=state.clients.find(x=>x.id===selectedClientId);
++  if(!c||!isOwner()||busy)return;
++  const amount=clientCurrencyDebtV121(c.id).TRY;
++  if(!(amount>0))return;
++  draft={c,amount,account:sessionAccountId,linked:DebtPaymentGuardV195.linked()};
++  openModal(`<h3>تحويل رصيد ${esc(c.name)}</h3>
++    <p>الرصيد المتبقي <bdi>${fmtFlex(amount)} TRY</bdi></p>
++    <label class="label" for="fxRate">كم ليرة تركية لكل دولار؟</label>
++    <input class="input" id="fxRate" dir="ltr" inputmode="decimal" oninput="DebtFX.preview()">
++    <p id="fxResult" aria-live="polite"></p>
++    <div class="modal-actions"><button class="btn ghost" onclick="closeModal()">إلغاء</button>
++    <button id="fxConfirm" class="btn primary" disabled onclick="DebtFX.confirm()">تأكيد التحويل</button></div>`);
++}
++function preview(){
++  const raw=$('fxRate').value.trim().replace(/[٠-٩]/g,x=>x.charCodeAt(0)-1632).replace(/[٫,]/,'.');
++  const rate=/^\d{1,7}(\.\d{1,6})?$/.test(raw)?Number(raw):0;
++  const scale=10**(raw.split('.')[1]?.length||0);
++  const n=Math.round(draft.amount*100)*scale,d=Math.round(rate*scale);
++  const cents=Math.floor(n/d)+(n%d*2>=d?1:0);
++  const valid=rate>0&&Number.isSafeInteger(n)&&Number.isSafeInteger(cents)&&cents>0;
++  $('fxConfirm').disabled=!valid;
++  $('fxResult').textContent=valid?'سيصبح التركي صفرًا ويُضاف '+(cents/100).toFixed(2)+' دولار إلى الدين. يبقى السوري كما هو.':'أدخل سعرًا موجبًا يعطي سنتًا واحدًا على الأقل';
++  return valid?{...draft,rate,usd:cents/100}:null;
++}
++function confirm(){
++  if(busy||!draft)return;
++  const q=preview();if(!q)return;
++  closeModal();draft=null;
++  requireSensitive(state.settings.requireBiometricPayment||state.settings.requireBiometricPurchase,'تحويل الرصيد',method=>apply(q,method));
++}
++async function apply(q,method){
++  if(busy)return;
++  busy=true;
++  const {c,amount,rate,usd,account,linked}=q;
++  const valid=()=>isOwner()&&sessionAccountId===account&&selectedClientId===c.id&&state.clients.includes(c)
++    &&linked===DebtPaymentGuardV195.linked()&&clientCurrencyDebtV121(c.id).TRY===amount
++    &&!DebtPaymentGuardV195.isBusy()&&!DebtPaymentGuardV195.pendingNotice(c.id)
++    &&!DebtLedgerBalanceV194.summarize(ledgerRows(c.id)).pendingPayments.length;
++  try{
++    if(!valid())return toast('راجع الرصيد والدفعات المعلّقة أولًا');
++    const key=uuidV110(),description='تحويل '+amount+' TRY ÷ '+rate+' = '+usd+' USD';
++    if(linked){
++      if(!await DebtCloudSync.flushForPayment(c.id)||!valid())return toast('حدّث الرصيد وراجع المبلغ قبل التحويل');
++      const r=await cloudRequest('POST','/rest/v1/rpc/debt_convert_v196',{
++        p_store:state.cloudSync?.storeId||state.cloud.storeId,p_customer:c.cloudId,p_id:key,p_amount:amount,p_rate:rate,p_usd:usd
++      });
++      if(!r.ok||sessionAccountId!==account)throw Error();
++      if(!await DebtCloudSync.flushForPayment(c.id))throw Error();
++    }else{
++      const createdAt=nowIso();
++      if(ledgerRows(c.id).some(e=>new Date(e.createdAt||e.date)>new Date(createdAt)))return toast('راجع تواريخ الحركات أولًا');
++      const rows=['TRY','USD'].map((currency,i)=>({
++        id:uid(i?'FXUSD':'FXTRY'),syncKey:'fx196:'+key+':'+currency,remoteId:uuidV110(),
++        clientId:c.id,type:i?'opening':'payment',createdAt,date:today(),description,
++        originalCurrency:currency,originalAmount:i?usd:amount,usdAmount:usd,tryAmount:amount,sypAmount:0,
++        rateUsdTry:rate,rateUsdSyp:0,paidUsd:i?0:usd,remainingUsd:i?usd:0,allocations:[],
++        createdBy:currentAccount().name,authMethod:method,paymentStatusV195:'confirmed'
++      }));
++      state.entries.push(...rows);
++      DebtCurrencyPaymentV192.rebuildClient(c.id);saveState();
++    }
++    if(sessionAccountId!==account)return;
++    audit('تحويل رصيد',description);render();toast('تم تحويل الرصيد إلى '+usd+' دولار');
++    try{driveSnapshot('conversion',key);}catch(_){}
++  }catch(_){toast('تعذّر التحقق من التحويل. زامن الحساب وراجع السجل قبل إعادة المحاولة');}
++  finally{busy=false;}
++}
++window.DebtFX={open,preview,confirm};
++})();
+--- a/app/src/main/assets/index.html
++++ b/app/src/main/assets/index.html
+@@ -51,6 +51,7 @@
+   <script src="ledger-guard-v177.js"></script>
+   <script src="financial-guard-v178.js"></script>
+   <script src="partner-entry-v186.js"></script>
++  <script src="fx196.js"></script>
+   <script src="runtime-v193.js"></script>
+ </body>
+ </html>
+--- a/app/src/main/assets/ledger-balance-v194.js
++++ b/app/src/main/assets/ledger-balance-v194.js
+@@ -1,8 +1,8 @@
+-/* UCHIHA Debt Store v1.5.39 — reject excess payments; never create an advance credit. */
++/* UCHIHA Debt Store v1.5.40 — reject excess payments; never create an advance credit. */
+ (function(root){
+ 'use strict';
+-const currencies=['USD','TRY'];
+-const blank=()=>({USD:0,TRY:0});
++const currencies=['USD','TRY','SYP'];
++const blank=()=>({USD:0,TRY:0,SYP:0});
+ function compareEntries(a,b){
+   const time=e=>new Date(e.createdAt||e.date||0).getTime()||0;
+   const difference=time(a)-time(b);
+@@ -37,11 +37,11 @@
+     const cur=entry.originalCurrency;
+     if(!currencies.includes(cur))continue;
+     const amount=cents(entry.originalAmount);
+-    if(['purchase','opening'].includes(entry.type)&&amount>=0)purchases[cur]=(cents(purchases[cur])+amount)/100;
++    if(['purchase','opening'].includes(entry.type)&&amount>=0&&!entry.syncKey?.startsWith('fx196:'))purchases[cur]=(cents(purchases[cur])+amount)/100;
+     else if(entry.type==='payment'){
+       recordedPayments[cur]=(cents(recordedPayments[cur])+amount)/100;
+       const status=paymentStatus(due,entry);
+-      if(status==='accepted'){
++      if(status==='accepted'){if(!entry.syncKey?.startsWith('fx196:'))
+         payments[cur]=(cents(payments[cur])+amount)/100;acceptedPaymentIds.push(entry.id);
+       }else if(status==='pending')pendingPayments.push({entry,available:due[cur]});
+       else{
+@@ -53,5 +53,5 @@
+   }
+   return {signed:{...due},due,credit:blank(),purchases,payments,recordedPayments,rejectedTotals,invalidPayments,pendingPayments,acceptedPaymentIds,excessPayments:invalidPayments};
+ }
+-root.DebtLedgerBalanceV194={version:'1.5.39',advance,summarize,compareEntries,paymentStatus};
++root.DebtLedgerBalanceV194={version:'1.5.40',advance,summarize,compareEntries,paymentStatus};
+ })(typeof window!=='undefined'?window:globalThis);
+--- a/app/src/main/assets/payment-guard-v195.js
++++ b/app/src/main/assets/payment-guard-v195.js
+@@ -1,4 +1,4 @@
+-/* v1.5.39 — connected payments count only after an atomic server confirmation. */
++/* v1.5.40 — connected payments count only after an atomic server confirmation. */
+ (function(){'use strict';
+ let busy='';
+ function native(){try{return JSON.parse(window.Android?.cloudStatus?.()||'{}');}catch(_e){return {};}}
+@@ -27,8 +27,8 @@
+   Object.assign(e,{
+     clientId:attempt.clientId,type:'payment',date:String(row.created_at).slice(0,10),createdAt:row.created_at,
+     description:row.description||'دفعة',originalAmount:num(row.original_amount),originalCurrency:row.original_currency,
+-    usdAmount:num(row.usd_amount),tryAmount:round2(num(row.usd_amount)*num(row.rate_usd_try)),sypAmount:0,
+-    rateUsdTry:num(row.rate_usd_try),rateUsdSyp:0,paidUsd:num(row.usd_amount),remainingUsd:0,allocations:[],
++    usdAmount:num(row.usd_amount),tryAmount:round2(num(row.usd_amount)*num(row.rate_usd_try)),sypAmount:row.original_currency==='SYP'?num(row.original_amount):0,
++    rateUsdTry:num(row.rate_usd_try),rateUsdSyp:num(row.rate_usd_syp),paidUsd:num(row.usd_amount),remainingUsd:0,allocations:[],
+     cloudId:row.id,remoteId:row.id,syncKey:row.source_key,operationKey:attempt.key,createdBy:row.recorded_by_name||'',authMethod:row.auth_method||attempt.authMethod,
+     paymentStatusV195:'confirmed'
+   });
+@@ -46,7 +46,7 @@
+ function localRecord(p,authMethod){
+   if(state.entries.some(e=>e.operationKey===p.operationKey))return {status:'confirmed'};
+   const cv=convert(p.amount,p.currency);if(!cv){toast('حدّث سعر الصرف أولًا');return {status:'rejected'};}
+-  const e={id:uid('PAY'),clientId:p.clientId,type:'payment',date:today(),createdAt:nowIso(),description:'دفعة',originalAmount:p.amount,originalCurrency:p.currency,usdAmount:cv.usd,tryAmount:cv.try,sypAmount:0,rateUsdTry:num(state.rates.usdTry),rateUsdSyp:0,paidUsd:cv.usd,remainingUsd:0,allocations:[],createdBy:currentAccount()?.name||'',authMethod,operationKey:p.operationKey};
++  const e={id:uid('PAY'),clientId:p.clientId,type:'payment',date:today(),createdAt:nowIso(),description:'دفعة',originalAmount:p.amount,originalCurrency:p.currency,usdAmount:cv.usd,tryAmount:cv.try,sypAmount:cv.syp,rateUsdTry:num(state.rates.usdTry),rateUsdSyp:num(state.rates.usdSyp),paidUsd:cv.usd,remainingUsd:0,allocations:[],createdBy:currentAccount()?.name||'',authMethod,operationKey:p.operationKey};
+   state.entries.push(e);window.DebtCurrencyPaymentV192?.rebuildClient(p.clientId);persist();
+   audit('تسجيل دفعة',`${p.amount} ${p.currency}`);try{driveSnapshot('payment',e.id);}catch(_e){}
+   toast(`تم تسجيل الدفعة ${fmtFlex(p.amount)} ${p.currency} ✓`);paymentDraft={amount:'',currency:p.currency,description:'دفعة'};
+@@ -55,7 +55,7 @@
+ async function record(payload,authMethod='pin'){
+   const p={clientId:payload?.clientId,amount:num(payload?.amount),currency:payload?.currency,operationKey:payload?.operationKey||'payment:'+uuidV110()};
+   if(!sessionAccountId||!can('payment')){toast('افتح حسابك قبل تسجيل الدفعة.');return {status:'rejected'};}
+-  if(!state.clients.some(c=>c.id===p.clientId)||!Number.isFinite(p.amount)||p.amount<=0||p.amount!==round2(p.amount)||!['USD','TRY'].includes(p.currency)){toast('بيانات الدفعة غير صحيحة');return {status:'rejected'};}
++  if(!state.clients.some(c=>c.id===p.clientId)||!Number.isFinite(p.amount)||p.amount<=0||p.amount!==round2(p.amount)||!['USD','TRY','SYP'].includes(p.currency)){toast('بيانات الدفعة غير صحيحة');return {status:'rejected'};}
+   const done=attempts().find(a=>a.key===p.operationKey&&a.status==='confirmed');
+   if(done||state.entries.some(e=>e.operationKey===p.operationKey))return {status:'confirmed'};
+   let attempt=pending(p.clientId);
+@@ -76,13 +76,13 @@
+     if(sessionAccountId!==accountId||current.userId!==identity.userId){toast('تغيّر الحساب؛ أعد فتح الدفعة.');return {status:'rejected'};}
+     if(!attempt&&p.amount>num(clientCurrencyDebtV121(p.clientId)[p.currency])){toast(`الدفعة أكبر من رصيد ${p.currency}`);return {status:'rejected'};}
+     if(!attempt){
+-      const remoteId=uuidV110();attempt={key:p.operationKey,localId:uid('PAY'),remoteId,sourceKey:'entry:'+remoteId,clientId:p.clientId,customerId:c?.cloudId||c?.remoteId,storeId:state.cloudSync?.storeId||state.cloud?.storeId,amount:p.amount,currency:p.currency,rateUsdTry:num(state.rates.usdTry),authMethod,accountId,userId:identity.userId,status:'pending',startedAt:nowIso()};
+-      if(!attempt.customerId||!attempt.storeId||attempt.rateUsdTry<=0){toast('تعذّر تحديد رصيد المتجر؛ حدّث المزامنة أولًا.');return {status:'rejected'};}
++      const remoteId=uuidV110();attempt={key:p.operationKey,localId:uid('PAY'),remoteId,sourceKey:'entry:'+remoteId,clientId:p.clientId,customerId:c?.cloudId||c?.remoteId,storeId:state.cloudSync?.storeId||state.cloud?.storeId,amount:p.amount,currency:p.currency,rateUsdTry:num(state.rates.usdTry),rateUsdSyp:num(state.rates.usdSyp),authMethod,accountId,userId:identity.userId,status:'pending',startedAt:nowIso()};
++      if(!attempt.customerId||!attempt.storeId||(p.currency==='SYP'?attempt.rateUsdSyp:attempt.rateUsdTry)<=0){toast('تعذّر تحديد رصيد المتجر؛ حدّث المزامنة أولًا.');return {status:'rejected'};}
+       attempts().push(attempt);persist();
+     }
+-    const result=await cloudRequest('POST','/rest/v1/rpc/debt_record_payment_v195',{
++    const result=await cloudRequest('POST',attempt.currency==='SYP'?'/rest/v1/rpc/debt_record_payment_v196':'/rest/v1/rpc/debt_record_payment_v195',{
+       p_store:attempt.storeId,p_customer:attempt.customerId,p_operation_id:attempt.remoteId,p_source_key:attempt.sourceKey,
+-      p_currency:attempt.currency,p_amount:attempt.amount,p_rate_usd_try:attempt.rateUsdTry,p_auth_method:attempt.authMethod
++      p_currency:attempt.currency,p_amount:attempt.amount,...(attempt.currency==='SYP'?{p_rate_usd_syp:attempt.rateUsdSyp}:{p_rate_usd_try:attempt.rateUsdTry}),p_auth_method:attempt.authMethod
+     });
+     if(!result.ok){
+       const error=String(result.data?.message||result.error||'');
+@@ -99,9 +99,9 @@
+ markPending();
+ function financialRows(){
+   const valid=new Set();for(const c of state.clients||[])for(const id of window.DebtLedgerBalanceV194.summarize(ledgerRows(c.id)).acceptedPaymentIds)valid.add(id);
+-  return (state.entries||[]).filter(e=>e.type!=='payment'||valid.has(e.id));
++  return (state.entries||[]).filter(e=>!e.syncKey?.startsWith('fx196:')&&(e.type!=='payment'||valid.has(e.id)));
+ }
+-window.DebtPaymentGuardV195={version:'1.5.39',record,pendingNotice,isBusy:()=>!!busy,message,markPending,financialRows,
++window.DebtPaymentGuardV195={linked,version:'1.5.40',record,pendingNotice,isBusy:()=>!!busy,message,markPending,financialRows,
+   retry:key=>{const a=attempts().find(x=>x.key===key&&x.status==='pending');if(!a)return;return record({clientId:a.clientId,amount:a.amount,currency:a.currency,operationKey:a.key},a.authMethod);}
+ };
+ })();
+--- a/app/src/main/assets/runtime-v193.js
++++ b/app/src/main/assets/runtime-v193.js
+@@ -1,4 +1,4 @@
+-/* UCHIHA Debt Store v1.5.39 — final runtime gate and interaction marker. */
++/* UCHIHA Debt Store v1.5.40 — final runtime gate and interaction marker. */
+ (function(){
+ 'use strict';
+ const now=()=>window.performance&&performance.now?performance.now():Date.now();
+@@ -17,5 +17,5 @@
+ }
+ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',reveal,{once:true});
+ else reveal();
+-window.UCHIHA_RUNTIME_VERSION='1.5.39';
++window.UCHIHA_RUNTIME_VERSION='1.5.40';
+ })();
+--- a/app/src/main/assets/sync-v165.js
++++ b/app/src/main/assets/sync-v165.js
+@@ -1,6 +1,6 @@
+ /* UCHIHA Debt Store v1.5.15 — additive two-way ledger sync, no destructive replacement. */
+ (function(){'use strict';
+-const SYNC_VERSION='1.5.39';
++const SYNC_VERSION='1.5.40';
+ const pending=new Map();
+ let seq=0,running=false,rerun=false,timer=null,applying=false,initialised=false;
+ let lastPresenceAt=0,realtimeStartedStore='';
+--- a/app/src/main/java/com/uchiha/debtstore/MainActivity.java
++++ b/app/src/main/java/com/uchiha/debtstore/MainActivity.java
+@@ -593,7 +593,7 @@
+                             String[] labs={"الرصيد بالدولار","التركي محوّل بالدولار","عدد العمليات"};
+                             String[] vals={"$"+summary.optString("balanceUsd","0"),"$"+summary.optString("tryConvertedUsd","0"),String.valueOf(summary.optInt("operations",rows.length()))};
+                             for(int i=0;i<3;i++){float left=pageW-margin-(i+1)*cardW-i*gap;p.setStyle(Paint.Style.FILL);p.setColor(panel);c.drawRoundRect(left,cardTop,left+cardW,cardTop+cardH,7,7,p);p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(1f);p.setColor(border);c.drawRoundRect(left,cardTop,left+cardW,cardTop+cardH,7,7,p);p.setStyle(Paint.Style.FILL);p.setTextAlign(Paint.Align.CENTER);p.setTypeface(Typeface.create(Typeface.DEFAULT,Typeface.BOLD));p.setTextSize(9.2f);p.setColor(muted);c.drawText(labs[i],left+cardW/2f,cardTop+17,p);p.setColor(i==1?green:text);p.setTextSize(16.5f);c.drawText(trim(vals[i],18),left+cardW/2f,cardTop+43,p);}
+-                            float ct=cardTop+cardH+6;p.setStyle(Paint.Style.FILL);p.setColor(panel);c.drawRoundRect(margin,ct,pageW-margin,ct+38,7,7,p);p.setStyle(Paint.Style.STROKE);p.setColor(border);c.drawRoundRect(margin,ct,pageW-margin,ct+38,7,7,p);p.setStyle(Paint.Style.FILL);p.setTextAlign(Paint.Align.RIGHT);p.setColor(muted);p.setTextSize(9f);c.drawText("إجمالي المطلوب دفعه بالدولار",pageW-margin-8,ct+15,p);p.setColor(blue);p.setTextSize(16f);c.drawText("$"+summary.optString("totalDueUsd","0"),pageW-margin-8,ct+32,p);p.setTextAlign(Paint.Align.LEFT);p.setTextSize(7.5f);p.setColor(muted);c.drawText("المبلغ النهائي المطلوب من العميل",margin+8,ct+25,p);p.setTextAlign(Paint.Align.RIGHT);
++                            float ct=cardTop+cardH+6;p.setStyle(Paint.Style.FILL);p.setColor(panel);c.drawRoundRect(margin,ct,pageW-margin,ct+38,7,7,p);p.setStyle(Paint.Style.STROKE);p.setColor(border);c.drawRoundRect(margin,ct,pageW-margin,ct+38,7,7,p);p.setStyle(Paint.Style.FILL);p.setTextAlign(Paint.Align.RIGHT);p.setColor(muted);p.setTextSize(9f);c.drawText("الدولار مع مقابل التركي فقط",pageW-margin-8,ct+15,p);p.setColor(blue);p.setTextSize(16f);c.drawText("$"+summary.optString("totalDueUsd","0"),pageW-margin-8,ct+32,p);p.setTextAlign(Paint.Align.LEFT);p.setTextSize(7.5f);p.setColor(muted);c.drawText("SYP  "+summary.optString("balanceSyp","0")+"",margin+8,ct+25,p);p.setTextAlign(Paint.Align.RIGHT);
+                         }else{
+                         boolean multiCurrency=summary!=null && summary.optBoolean("multiCurrency",false);
+                         String[] labels={"إجمالي المشتريات","إجمالي الدفعات","عدد العمليات"};
+@@ -801,15 +801,15 @@
+                     if(pageNo==1){
+                         p.setStyle(Paint.Style.FILL);p.setColor(panel);c.drawRoundRect(margin,96,pageW-margin,148,9,9,p);p.setStyle(Paint.Style.STROKE);p.setColor(line);c.drawRoundRect(margin,96,pageW-margin,148,9,9,p);p.setStyle(Paint.Style.FILL);
+                         double usd=totals==null?0:totals.optDouble("USD",0), tr=totals==null?0:totals.optDouble("TRY",0);
+-                        p.setTextAlign(Paint.Align.CENTER);p.setTypeface(Typeface.create(Typeface.DEFAULT,Typeface.BOLD));p.setColor(muted);p.setTextSize(9);c.drawText("إجمالي USD",pageW*0.72f,112,p);c.drawText("إجمالي TRY",pageW*0.28f,112,p);
+-                        p.setColor(green);p.setTextSize(16);c.drawText(String.format(Locale.US,"$%,.2f",usd),pageW*0.72f,137,p);c.drawText(String.format(Locale.US,"₺%,.2f",tr),pageW*0.28f,137,p);p.setTextAlign(Paint.Align.RIGHT);
++                        p.setTextAlign(Paint.Align.CENTER);p.setTypeface(Typeface.create(Typeface.DEFAULT,Typeface.BOLD));p.setColor(muted);p.setTextSize(9);c.drawText("إجمالي USD",pageW*0.80f,112,p);c.drawText("إجمالي SYP",pageW*0.5f,112,p);c.drawText("إجمالي TRY",pageW*0.20f,112,p);
++                        p.setColor(green);p.setTextSize(12);c.drawText(String.format(Locale.US,"%,.2f",totals==null?0:totals.optDouble("SYP",0)),pageW*0.5f,137,p);c.drawText(String.format(Locale.US,"$%,.2f",usd),pageW*0.80f,137,p);c.drawText(String.format(Locale.US,"₺%,.2f",tr),pageW*0.20f,137,p);p.setTextAlign(Paint.Align.RIGHT);
+                     }
+                     float y=pageNo==1?162:100;
+                     p.setStyle(Paint.Style.FILL);p.setColor(panel);c.drawRect(margin,y,pageW-margin,y+34,p);p.setColor(text);p.setTypeface(Typeface.create(Typeface.DEFAULT,Typeface.BOLD));p.setTextSize(9);p.setTextAlign(Paint.Align.CENTER);
+                     float[] cx={pageW-82,pageW-210,88,36};String[] heads={"المنتج","سعر الوحدة","الكمية","الإجمالي"};for(int i=0;i<heads.length;i++)c.drawText(heads[i],cx[i],y+22,p);y+=34;
+                     int max=(int)((pageH-y-44)/rowH),used=0;
+                     while(index<items.length()&&used<max){JSONObject it=items.optJSONObject(index++);if(it==null)continue;if(used%2==0){p.setColor(Color.rgb(7,20,31));c.drawRect(margin,y,pageW-margin,y+rowH,p);}p.setColor(line);p.setStrokeWidth(.7f);c.drawLine(margin,y+rowH,pageW-margin,y+rowH,p);
+-                        String cur=it.optString("currency","TRY");String sym="USD".equals(cur)?"$":"₺";String name=trim(it.optString("name",""),22);double unit=it.optDouble("unitPrice",0),qty=it.optDouble("quantity",1),total=it.optDouble("lineTotal",unit*qty);
++                        String cur=it.optString("currency","TRY");String sym="USD".equals(cur)?"$":"SYP".equals(cur)?"SYP ":"₺";String name=trim(it.optString("name",""),22);double unit=it.optDouble("unitPrice",0),qty=it.optDouble("quantity",1),total=it.optDouble("lineTotal",unit*qty);
+                         p.setTypeface(Typeface.create(Typeface.DEFAULT,Typeface.BOLD));p.setTextSize(9.5f);p.setColor(text);p.setTextAlign(Paint.Align.RIGHT);c.drawText(name,pageW-margin-5,y+25,p);
+                         p.setTextAlign(Paint.Align.CENTER);p.setColor(muted);p.setTextSize(9);c.drawText(sym+String.format(Locale.US,"%.2f",unit),pageW-210,y+25,p);c.drawText(String.format(Locale.US,"%.2f",qty),88,y+25,p);p.setColor(text);c.drawText(sym+String.format(Locale.US,"%.2f",total),36,y+25,p);y+=rowH;used++;}
+                     p.setTextAlign(Paint.Align.LEFT);p.setColor(muted);p.setTextSize(8);p.setTypeface(Typeface.create(Typeface.DEFAULT,Typeface.NORMAL));c.drawText("صفحة "+pageNo,margin,pageH-16,p);p.setTextAlign(Paint.Align.RIGHT);String footer=shop==null?"":shop.optString("footer","");if(!footer.isEmpty())c.drawText(trim(footer,42),pageW-margin,pageH-16,p);
+@@ -872,7 +872,8 @@
+                     p.setTextSize(11.5f);
+                     c.drawText("USD", pageW - margin - 12, tableTop + 22, p);
+                     c.drawText("TRY", pageW - margin - usdW - 12, tableTop + 22, p);
+-                    c.drawText("اسم العميل", pageW - margin - usdW - tryW - 14, tableTop + 22, p);
++                    c.drawText("SYP", pageW - margin - usdW - tryW - 12, tableTop + 22, p);
++                    c.drawText("اسم العميل", pageW - margin - usdW - tryW - 124, tableTop + 22, p);
+ 
+                     float y = tableTop + rowH;
+                     int maxRows = (int) ((pageH - y - 55) / rowH);
+@@ -896,7 +897,8 @@
+                         p.setTextSize(11.2f);
+                         p.setTextAlign(Paint.Align.RIGHT);
+                         p.setTypeface(Typeface.create(Typeface.DEFAULT, Typeface.NORMAL));
+-                        c.drawText(name, pageW - margin - usdW - tryW - 14, y + 22, p);
++                        c.drawText(name, pageW - margin - usdW - tryW - 124, y + 22, p);
++                        c.drawText(String.format(Locale.US,"%,.2f",item.optDouble("debtSyp",0)), pageW - margin - usdW - tryW - 12, y + 22, p);
+ 
+                         p.setTypeface(Typeface.create(Typeface.DEFAULT, Typeface.BOLD));
+                         p.setColor(debtUsd > 0.005 ? Color.rgb(185, 28, 28) : Color.rgb(22, 163, 74));
+@@ -925,7 +927,7 @@
+                     p.setColor(Color.rgb(100, 116, 139));
+                     c.drawText("صفحة " + pageNo, margin, pageH - 22, p);
+                     p.setTextAlign(Paint.Align.RIGHT);
+-                    c.drawText("USD و TRY كما سُجّلا — بدون تحويل", pageW - margin, pageH - 22, p);
++                    c.drawText("USD و SYP و TRY كما سُجّلا — بدون تحويل", pageW - margin, pageH - 22, p);
+ 
+                     doc.finishPage(page);
+                     pageNo++;
+--- a/tests/ledger-balance.test.cjs
++++ b/tests/ledger-balance.test.cjs
+@@ -36,9 +36,9 @@
+  context.DebtCloudSync.flushForPayment=async()=>true;
+ }
+ function receipt(p){return{id:p.p_operation_id,store_id:p.p_store,customer_id:p.p_customer,source_key:p.p_source_key,kind:'payment',original_currency:p.p_currency,original_amount:p.p_amount,usd_amount:p.p_amount/40,rate_usd_try:40,created_at:'2026-10-24T15:00:00.000Z',recorded_by_name:'مستخدم الاختبار',auth_method:p.p_auth_method};}
+-test('all production scripts load in actual order',()=>assert.equal(context.UCHIHA_RUNTIME_VERSION,'1.5.39'));
++test('all production scripts load in actual order',()=>assert.equal(context.UCHIHA_RUNTIME_VERSION,'1.5.40'));
+ test('the screenshot excess payment is rejected, never a customer credit',()=>{
+- reset(screen);const s=summary();assert.deepEqual(s.purchases,{USD:40,TRY:7069});assert.deepEqual(s.recordedPayments,{USD:40,TRY:12769});assert.deepEqual(s.payments,{USD:40,TRY:6669});assert.deepEqual(s.due,{USD:0,TRY:400});assert.deepEqual(s.credit,{USD:0,TRY:0});assert.equal(s.invalidPayments.length,1);assert.equal(s.invalidPayments[0].entry.originalAmount,6100);assert.equal(s.invalidPayments[0].available,0);
++ reset(screen);const s=summary();assert.deepEqual(s.purchases,{USD:40,TRY:7069,SYP:0});assert.deepEqual(s.recordedPayments,{USD:40,TRY:12769,SYP:0});assert.deepEqual(s.payments,{USD:40,TRY:6669,SYP:0});assert.deepEqual(s.due,{USD:0,TRY:400,SYP:0});assert.deepEqual(s.credit,{USD:0,TRY:0,SYP:0});assert.equal(s.invalidPayments.length,1);assert.equal(s.invalidPayments[0].entry.originalAmount,6100);assert.equal(s.invalidPayments[0].available,0);
+ });
+ test('active screen and statement show 400 and a review row',()=>{
+  run('render()');const html=nodes.get('app').innerHTML;assert.match(html,/دفعات غير محتسبة وتحتاج مراجعة/);assert.match(html,/غير محتسبة/);assert.doesNotMatch(html,/class="card ledger-credit/);assert.equal(run('ledgerViewRowsV112("client").at(-1).balance'),'₺400');assert.equal(run('ledgerViewRowsV112("client").filter(v=>v.review).length'),1);
+@@ -50,7 +50,7 @@
+  reset([entry('purchase',100),entry('payment',150),entry('purchase',50)]);assert.equal(summary().due.TRY,150);assert.equal(summary().payments.TRY,0);assert.equal(summary().invalidPayments.length,1);
+ });
+ test('payments cannot use another currency debt',()=>{
+- reset([entry('purchase',40,'USD'),entry('payment',600,'TRY')]);assert.deepEqual(summary().due,{USD:40,TRY:0});assert.equal(summary().invalidPayments.length,1);assert.equal(summary().credit.TRY,0);
++ reset([entry('purchase',40,'USD'),entry('payment',600,'TRY')]);assert.deepEqual(summary().due,{USD:40,TRY:0,SYP:0});assert.equal(summary().invalidPayments.length,1);assert.equal(summary().credit.TRY,0);
+ });
+ test('pending legacy payment is not subtracted before server confirmation',()=>{
+  reset([entry('purchase',100),{...entry('payment',60),paymentStatusV195:'pending'}]);assert.equal(summary().due.TRY,100);assert.equal(summary().pendingPayments.length,1);assert.equal(summary().payments.TRY,0);
