@@ -294,7 +294,7 @@
  }
 --- a/app/src/main/assets/fx196.js
 +++ b/app/src/main/assets/fx196.js
-@@ -0,0 +1,73 @@
+@@ -0,0 +1,80 @@
 +(function(){
 +'use strict';
 +let draft, busy=false;
@@ -358,7 +358,14 @@
 +        createdBy:currentAccount().name,authMethod:method,paymentStatusV195:'confirmed'
 +      }));
 +      state.entries.push(...rows);
-+      DebtCurrencyPaymentV192.rebuildClient(c.id);saveState();
++      try{
++        DebtCurrencyPaymentV192.rebuildClient(c.id);
++        if(saveState()===false)throw Error();
++      }catch(_){
++        state.entries=state.entries.filter(e=>!rows.includes(e));
++        DebtCurrencyPaymentV192.rebuildClient(c.id);
++        return toast('تعذر حفظ التحويل ولم يتغيّر الرصيد');
++      }
 +    }
 +    if(sessionAccountId!==account)return;
 +    audit('تحويل رصيد',description);render();toast('تم تحويل الرصيد إلى '+usd+' دولار');

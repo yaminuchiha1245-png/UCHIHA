@@ -60,17 +60,17 @@ begin
       if new.original_amount<=0 or new.original_currency not in ('USD','TRY','SYP') then
         raise exception using errcode='23514',message='PAYMENT_INVALID_AMOUNT';
       end if;
+      select * into previous_state from app_private.debt_replay_v195(new.store_id,new.customer_id,new.original_currency);
+      if new.original_amount>previous_state.balance then
+        raise exception using errcode='23514',message='PAYMENT_EXCEEDS_DEBT',
+          detail=jsonb_build_object('available',previous_state.balance,'currency',new.original_currency)::text;
+      end if;
       select max(t.created_at) into latest_at from public.transactions t
       where t.store_id=new.store_id and t.customer_id=new.customer_id
         and t.original_currency=new.original_currency and not t.is_deleted;
       if new.created_at>clock_timestamp()+interval '5 minutes'
         or (latest_at is not null and new.created_at<latest_at) then
         raise exception using errcode='23514',message='PAYMENT_STALE_SNAPSHOT';
-      end if;
-      select * into previous_state from app_private.debt_replay_v195(new.store_id,new.customer_id,new.original_currency);
-      if new.original_amount>previous_state.balance then
-        raise exception using errcode='23514',message='PAYMENT_EXCEEDS_DEBT',
-          detail=jsonb_build_object('available',previous_state.balance,'currency',new.original_currency)::text;
       end if;
     end if;
     return new;
