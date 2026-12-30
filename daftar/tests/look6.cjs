@@ -2,9 +2,9 @@
 const { start, wait } = require('./harness.cjs'); const Demo = require('./demo.js'), AUDIT = require('./audit.cjs');
 const OUT = (process.env.SHOTS || '/tmp/daftar-shots') + '/'; require('fs').mkdirSync(OUT, { recursive: true });
 (async () => {
-  for (const [name, vp, wide] of [['turned', { width: 390, height: 844 }, false], ['lying', { width: 844, height: 390 }, true]]) {
+  for (const [name, vp, wide] of [['turned', { width: 390, height: 844 }, false], ['lying', { width: 800, height: 360 }, true]]) {
     const w = await start(), demo = Demo.seed(w.sim), st = Demo.phone(demo, { pinHash: 'v2$' + Buffer.from('1234').toString('base64') }); w.sim.sessions.look = w.sim.licenses.find((l) => l.kind === 'owner').id; st.settings = { ...st.settings, desk: true };
-    const d = await w.device({ name: 'look', dpr: 2, session: { userId: demo.owner.id, email: 'x' }, state: st, blocks: Demo.journal(demo), extraBridge: true, wide, biometric: false, viewport: vp, insets: wide ? { top: 24, bottom: 0 } : undefined, service: { license_id: 'L', active: true, role: 'owner', label: 'أوتشيها' } }), p = d.page; p.setDefaultTimeout(5000);
+    const d = await w.device({ name: 'look', dpr: 2, session: { userId: demo.owner.id, email: 'x' }, state: st, blocks: Demo.journal(demo), extraBridge: true, wide, biometric: false, viewport: vp, service: { license_id: 'L', active: true, role: 'owner', label: 'أوتشيها' } }), p = d.page; p.setDefaultTimeout(5000);
     const ev = (f, a) => p.evaluate(f, a), shot = async (n) => { await wait(350); const out = await ev(AUDIT); if (out.length) console.log(name, n, JSON.stringify(out)); await p.screenshot({ path: OUT + 'p-' + name + '-' + n + '.png' }); }, tap = async (s) => { await p.locator(s).last().tap(); await wait(260); };
     try {
       await wait(300); await shot('0lock'); console.log(name, await ev(() => [Daftar.ui.desk, Daftar.ui.w, Daftar.ui.h, document.documentElement.className]));

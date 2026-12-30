@@ -28,6 +28,7 @@ import android.util.Base64;
 import android.view.HapticFeedbackConstants;
 import android.view.View;
 import android.view.WindowInsets;
+import android.view.WindowInsetsController;
 import android.view.WindowManager;
 import android.webkit.JavascriptInterface;
 import android.webkit.RenderProcessGoneDetail;
@@ -62,6 +63,8 @@ public class MainActivity extends Activity {
     private static final String CHANNEL = "debt_alerts";
     private static final int PICK_BACKUP = 4107, PICK_COPY = 4112, PHOTO = 4312;
     private static final int NIGHT = Color.rgb(11, 11, 13);
+    /** The pages lie behind the phone's bars. */
+    @SuppressWarnings("deprecation") private static final int BEHIND = View.SYSTEM_UI_FLAG_LAYOUT_STABLE | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION;
 
     private final Keys keys = new Keys();
     /** Shop requests may overlap, so a slow one does not hold up the others. The service and files are handled one at a time, in order. */
@@ -77,7 +80,8 @@ public class MainActivity extends Activity {
     private Barcode barcode;
     private ConnectivityManager.NetworkCallback watcher;
     private volatile boolean unreadable;
-    private volatile int above, below;
+    private boolean full;
+    private volatile int above, below, beside;
 
     /* ---- the window ---- */
     @Override protected void onCreate(Bundle saved) {
@@ -117,7 +121,7 @@ public class MainActivity extends Activity {
         getWindow().setNavigationBarColor(Color.TRANSPARENT);
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) getWindow().setNavigationBarContrastEnforced(false);
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) getWindow().setDecorFitsSystemWindows(false);
-        else getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_LAYOUT_STABLE | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION);
+        else getWindow().getDecorView().setSystemUiVisibility(BEHIND);
         FrameLayout root = new FrameLayout(this);
         root.setBackgroundColor(NIGHT);
         web = pages();
@@ -134,7 +138,7 @@ public class MainActivity extends Activity {
                 keyboard = insets.getInsets(WindowInsets.Type.ime()).bottom;
             } else {
                 /* Before Android 11 an open keyboard is counted as part of the bottom bar; the stable size is the bar alone. */
-                left = insets.getSystemWindowInsetLeft(); right = insets.getSystemWindowInsetRight(); up = insets.getSystemWindowInsetTop(); down = insets.getStableInsetBottom();
+                left = insets.getSystemWindowInsetLeft(); right = insets.getSystemWindowInsetRight(); up = insets.getSystemWindowInsetTop(); down = full ? 0 : insets.getStableInsetBottom();
                 keyboard = insets.getSystemWindowInsetBottom();
             }
             boolean typing = keyboard > down;
@@ -142,6 +146,7 @@ public class MainActivity extends Activity {
             view.setPadding(left, 0, right, typing ? keyboard : 0);
             float dp = getResources().getDisplayMetrics().density;
             int top = Math.round(up / dp), bottom = typing ? 0 : Math.round(down / dp);
+            beside = Math.round(left / dp);
             if (top != above || bottom != below) {
                 above = top;
                 below = bottom;
@@ -157,6 +162,18 @@ public class MainActivity extends Activity {
     private void turn(boolean wide) {
         boolean tablet = getResources().getConfiguration().smallestScreenWidthDp >= 600;
         setRequestedOrientation(tablet ? ActivityInfo.SCREEN_ORIENTATION_FULL_USER : wide ? ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE : ActivityInfo.SCREEN_ORIENTATION_PORTRAIT);
+        if (full != (wide && !tablet)) { full = !full; bars(); }
+    }
+
+    /** A phone on its side is low: the laptop view has the whole of it, and the phone's bars come with a swipe from the edge. */
+    @SuppressWarnings("deprecation") // the older call serves Android 8 to 10
+    private void bars() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            WindowInsetsController bars = getWindow().getInsetsController();
+            if (bars == null) return;
+            bars.setSystemBarsBehavior(WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);
+            if (full) bars.hide(WindowInsets.Type.systemBars()); else bars.show(WindowInsets.Type.systemBars());
+        } else getWindow().getDecorView().setSystemUiVisibility(full ? BEHIND | View.SYSTEM_UI_FLAG_FULLSCREEN | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION | View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY : BEHIND);
     }
 
     /** The camera belongs to whoever is in front. */
@@ -482,7 +499,7 @@ public class MainActivity extends Activity {
         @JavascriptInterface public void driveBackup(String text) { later(net, () -> call("onNativeDriveBackupResult", files.writeCopy(text))); }
 
         /* the phone */
-        @JavascriptInterface public String insets() { return "{\"top\":" + above + ",\"bottom\":" + below + "}"; }
+        @JavascriptInterface public String insets() { return "{\"top\":" + above + ",\"bottom\":" + below + ",\"left\":" + beside + "}"; }
         @JavascriptInterface public void refreshRates() { later(net, () -> call("onNativeRates", rates())); }
         @JavascriptInterface public void notifyUser(String title, String body) { notice(title, body); }
         @JavascriptInterface public void copyText(String text) {

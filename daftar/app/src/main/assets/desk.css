@@ -8,13 +8,15 @@
 .desk #nav,.desk #pull,.desk .burger,.desk .grab{display:none}
 .desk #pages{right:var(--sw);border-radius:0 20px 20px 0;overflow:hidden;background:var(--page)}
 .desk .page:not(.wide){--vw:760px}
-.desk .sc,.desk .chips,.snav{scrollbar-width:thin;scrollbar-color:#45454C transparent}
+.desk .sc{scrollbar-width:auto}
+/* Named here only where the drawn bar below is not understood; elsewhere these two would bring back the system's own bar with its arrows. */
+@supports not selector(::-webkit-scrollbar){.desk .sc{scrollbar-width:thin;scrollbar-color:#45454C transparent}}
 .desk .sc::-webkit-scrollbar,.snav::-webkit-scrollbar{display:block;width:11px;height:11px}.desk .sc::-webkit-scrollbar-thumb,.snav::-webkit-scrollbar-thumb{background:#3B3B42;border-radius:9px;border:3px solid transparent;background-clip:padding-box}.desk .sc::-webkit-scrollbar-thumb:hover{background:#5A5A63;border:3px solid transparent;background-clip:padding-box}.desk .sc::-webkit-scrollbar-corner{background:transparent}
 
 /* ---- the cover ---- */
 .desk #side{position:absolute;inset:0 0 0 auto;width:var(--sw);z-index:6;display:flex;flex-direction:column}
 .brand{display:flex;align-items:center;gap:11px;padding:16px 18px 14px}.brand img{border-radius:11px;flex:none;box-shadow:0 0 0 1px var(--edge)}.brand b{font-size:16px;font-weight:700}.brand small{display:block;text-align:right;font-size:12px;font-weight:600;letter-spacing:.05em}.brand i{font-style:normal;color:#E5484D}
-.sellb{margin:0 14px;width:auto;min-height:50px;font-size:17px;font-weight:700;background:linear-gradient(180deg,#E8505A,var(--f2))!important;transition:margin .3s var(--spring),border-radius .3s var(--spring),filter var(--fast)}.sellb .ic{width:25px;height:25px}.sellb em{min-width:24px;height:24px;border-radius:8px;background:#FFFBF4;color:#A32636;font-style:normal;font-size:13px;line-height:24px;padding:0 6px;animation:land .3s var(--spring)}
+.sellb{margin:0 14px;width:auto;min-height:50px;font-size:19px;font-weight:700;background:linear-gradient(180deg,#DB414C,var(--f2))!important;transition:margin .3s var(--spring),border-radius .3s var(--spring),filter var(--fast)}.sellb span{white-space:nowrap}.sellb .ic{width:25px;height:25px}.sellb em{min-width:24px;height:24px;border-radius:8px;background:#FFFBF4;color:#A32636;font-style:normal;font-size:13px;line-height:24px;padding:0 6px;animation:land .3s var(--spring)}
 /* While something is being sold the key itself is the tab that joins the page. */
 .sellb[aria-current=page]{margin-left:0;border-radius:var(--r3) 0 0 var(--r3);border-radius:0 var(--r3) var(--r3) 0}
 .find{display:flex;align-items:center;gap:9px;margin:10px 14px 6px;min-height:38px;padding:0 12px;border-radius:var(--r2);background:var(--well);box-shadow:var(--sunk);color:var(--t2);font-size:13.5px;transition:background-color var(--mid)}.find span{flex:1}.find .ic{width:18px;height:18px}
@@ -62,7 +64,7 @@
 }
 /* What is chosen: a wash of the ink and its tab at the edge. */
 .sel{background:rgba(var(--x),.2)!important}.sel::after{content:"";position:absolute;right:0;top:6px;bottom:6px;width:4px;border-radius:4px 0 0 4px;background:var(--c)}
-.cl.sel .av{width:56px}.cl.sel::after{display:none}
+.cl.sel .av{width:56px;background:linear-gradient(180deg,var(--h1),var(--h2));color:#FFFBF2}.cl.sel::after{display:none}
 
 /* ---- wide tables ---- */
 .wt,.dayst{--px:18px;--gx:12px}.wt{display:flex;flex-direction:column;min-height:0;overflow:hidden}
@@ -77,7 +79,7 @@
 .wr .soft{color:var(--t2);font-weight:500}.wr i.no{font-style:normal;font-size:13px}.code1{font-size:13px;color:var(--t2);font-variant-numeric:tabular-nums}
 .cdot:empty::before{margin-left:10px}.cdot::before{content:"";display:inline-block;width:9px;height:9px;border-radius:3px;background:var(--c);margin-left:8px}.cdot{color:var(--t2);font-size:13.5px}
 .wr.gone b{color:var(--t3);text-decoration:line-through}.wr.off{color:var(--t3)}
-.wf{display:flex;justify-content:space-between;align-items:center;gap:16px;min-height:50px;padding:0 18px;background:var(--up);font-size:13.5px;color:var(--t2);flex:none}.wf b{font-size:17px;color:var(--t1);margin-right:8px;border-bottom:3px double var(--t3);padding-bottom:1px;white-space:nowrap}
+.wf{display:flex;justify-content:space-between;align-items:center;gap:16px;min-height:50px;padding:0 18px;background:var(--up);font-size:13.5px;color:var(--t2);flex:none}.d-s .ledger1 .wf{padding-block:8px 9px}.wf b{font-size:17px;color:var(--t1);margin-right:8px;border-bottom:3px double var(--t3);padding-bottom:1px;white-space:nowrap}
 /* The statement of an account keeps the red margin line of the ledger. */
 .wt.ledger1 .wh,.wt.ledger1 .wr{background-image:linear-gradient(rgba(229,72,77,.5),rgba(229,72,77,.5));background-size:1px 100%;background-repeat:no-repeat;background-position:right calc(var(--px) + var(--m1) + var(--gx)/2) top 0}
 .nil{display:grid;justify-items:center;gap:8px;padding:20px 16px 26px;color:var(--t2);font-size:14px;text-align:center}.nil .art{width:132px;height:99px}
@@ -123,7 +125,7 @@
 .tgs{display:grid}
 .tg{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:4px 12px;padding:8px 18px 12px;position:relative;text-align:right;width:100%;transition:background-color var(--fast)}
 .tg .tx b{font-size:14.5px}.tg .tx{display:flex;align-items:baseline;gap:9px}.tg .tx small{flex:none}.tg .mn{font-size:14.5px}
-.tg>i{grid-column:1/-1;height:6px;border-radius:3px;background:var(--well);box-shadow:inset 0 1px 2px rgba(0,0,0,.4);position:relative;overflow:hidden;direction:rtl}.tg>i::before{content:"";position:absolute;inset:0 0 0 auto;width:var(--w);border-radius:3px;background:linear-gradient(180deg,var(--c),var(--f1));transition:width .5s var(--out)}
+.tg>i{grid-column:1/-1;height:6px;border-radius:3px;background:var(--well);box-shadow:inset 0 1px 2px rgba(0,0,0,.4);position:relative;overflow:hidden;direction:rtl}.tg>i::before{content:"";position:absolute;inset:0;transform:translateX(calc(100% - var(--w)));border-radius:3px;background:linear-gradient(180deg,var(--c),var(--f1));transition:transform .35s var(--out)}
 .chart .hot{fill:transparent;cursor:pointer}.chart g:hover .cb,.chart g:hover .cp{filter:brightness(1.16)}
 /* What a column or a button says, beside the pointer. */
 .tip,.hint1{position:absolute;z-index:70;pointer-events:none;background:#3A3A41;box-shadow:var(--lift3);border-radius:var(--r2);font-size:13px;animation:fade .14s ease-out}
@@ -144,7 +146,7 @@
 .pos{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1fr) 412px}
 .shelf{min-width:0;min-height:0;display:flex;flex-direction:column;gap:14px;padding:18px 24px 0}
 .ptop{display:flex;gap:10px}.ptop .fld{flex:1}.ptop .btn{width:auto;flex:none}
-.fld.large{min-height:54px;box-shadow:inset 0 0 0 2px rgba(var(--x),.62),inset 0 2px 4px rgba(0,0,0,.32)}.fld.large:focus-within{box-shadow:inset 0 0 0 2px var(--c),0 0 0 4px rgba(var(--x),.22)}.fld.large input{min-height:50px;font-size:17px}.fld.large>.ic{width:26px;height:26px;color:var(--c)}.ptop .btn{min-height:54px}
+.fld.large{min-height:54px;box-shadow:inset 0 0 0 2px rgba(var(--x),.62),inset 0 2px 4px rgba(0,0,0,.32)}.fld.large:focus-within{box-shadow:inset 0 0 0 2px var(--c),0 0 0 4px rgba(var(--x),.22)}.fld.large input{min-height:50px;font-size:17px}.fld kbd{color:var(--t2)}.fld.large>.ic{width:26px;height:26px;color:var(--c)}.ptop .btn{min-height:54px}
 .shelf .chips{flex-wrap:wrap;overflow:visible;margin:0;padding:0;flex:none}.shelf .chip{min-height:38px;font-size:14px}
 .shelf .sc{margin:0 -4px;padding:0 4px 18px}
 .desk .tiles{grid-template-columns:repeat(auto-fill,minmax(144px,1fr));gap:11px}.desk .tile{min-height:110px;padding:17px 13px 11px}.desk .tile b{font-size:15px}.desk .tile .pr{font-size:17.5px}
@@ -179,7 +181,7 @@
 .desk .shw.menu .dim{background:transparent}
 .desk .shw.menu .sh{position:absolute;width:290px;max-height:calc(100% - 24px);border-radius:var(--r4);background:#2B2B30;animation:menu .18s var(--out)}
 .desk .shw.menu .shh{padding:12px 16px 6px}.desk .shw.menu .sht{min-height:0}.desk .shw.menu .sht h2{font-size:13.5px;font-weight:600;color:var(--t2)}.desk .shw.menu .sht h2 small{font-size:12.5px}.desk .shw.menu .sht .sq{display:none}
-.desk .shw.menu .shb{padding:0 6px 6px!important;gap:8px}.desk .shw.menu .opts{background:none;box-shadow:none}.desk .shw.menu .opt{min-height:44px;padding:6px 10px;border-radius:10px}.desk .shw.menu .opt+.opt::before{display:none}.desk .shw.menu .opt b{font-size:14.5px;font-weight:500}.desk .shw.menu .opt .ico{width:28px;height:28px}.desk .shw.menu .facts{background:var(--card);box-shadow:none;border-radius:11px;padding:0 12px;margin:0 4px}.desk .shw.menu .facts div{padding:7px 0;font-size:13.5px}
+.desk .shw.menu .shb{padding:0 6px 6px!important;gap:8px}.desk .shw.menu .opts{background:none;box-shadow:none;overflow:visible}.desk .shw.menu .opt[aria-current=true]{background:rgba(var(--x),.2);box-shadow:none}.desk .shw.menu .opt{min-height:44px;padding:6px 10px;border-radius:10px}.desk .shw.menu .opt+.opt::before{display:none}.desk .shw.menu .opt b{font-size:14.5px;font-weight:500}.desk .shw.menu .opt .ico{width:28px;height:28px}.desk .shw.menu .facts{background:var(--card);box-shadow:none;border-radius:11px;padding:0 12px;margin:0 4px}.desk .shw.menu .facts div{padding:7px 0;font-size:13.5px}
 .desk .shw.menu.out .sh{transform:none;opacity:0;transition:opacity .12s}
 @keyframes menu{from{transform:translateY(-6px) scale(.98);opacity:0}}
 /* Writing an amount is a window too. */
@@ -206,12 +208,29 @@
 .d-low .shelf .chips,.d-xs .shelf .chips{flex-wrap:nowrap;overflow:auto hidden;scrollbar-width:none}.d-low .shelf .chips::-webkit-scrollbar,.d-xs .shelf .chips::-webkit-scrollbar{display:none}
 .d-low .bar{min-height:60px;padding-block:7px}.d-low .shelf{padding-top:12px;gap:11px}.d-low .till .ph{min-height:60px;padding-block:8px}.d-low .tf{padding:10px 16px 12px}.d-low .till .pay2 .btn{min-height:52px}.d-low .kpi{padding-block:13px 12px;gap:6px}.d-low .ready .art{width:168px;height:126px}
 /* On a low screen the code pad stands beside the name instead of under it. */
-.d-low #gate .lock:not(.np){display:grid;grid-template-columns:340px 320px;grid-auto-rows:auto;justify-content:center;align-content:center;column-gap:56px;max-width:none}.d-low #gate .lock:not(.np)>*{grid-column:1}.d-low #gate .lock:not(.np)>.keys{grid-column:2;grid-row:1/span 5;align-self:center;height:300px}.d-low #gate .ltop{padding-bottom:12px}.d-low #gate .np .keys{height:230px}.d-low #gate .np .ltop{padding:0 0 6px;min-height:0}
+.d-low #gate .lock:not(.np){display:grid;grid-template-columns:340px 320px;grid-auto-rows:auto;justify-content:center;align-content:center;column-gap:56px;max-width:none}.d-low #gate .lock:not(.np)>*{grid-column:1}.d-low #gate .lock:not(.np)>.keys{grid-column:2;grid-row:1/span 5;align-self:center;height:300px}.d-low #gate .ltop{padding-bottom:12px}.d-low .gbox{gap:9px;padding-block:6px 14px}.d-low .gbox>.art{width:160px;height:120px}.d-low .gbox>.art.wide{width:200px;height:150px}.d-low .gbox .say{margin-bottom:4px}.d-low #gate .np .keys{height:230px}.d-low #gate .np .ltop{padding:0 0 6px;min-height:0}
+
+/* ---- a phone lying on its side: every section in sight, the search beside the sale, the connection under the name; and an open account scrolls as one page ---- */
+.d-flat{--sih:clamp(28px,calc((var(--wh,531px) - 166px)/11),38px)}
+.d-flat:not(.d-r) #side{display:grid;grid-template:auto auto minmax(0,1fr) auto/66px minmax(0,1fr)}.d-flat:not(.d-r) #side>*{grid-column:1/-1}
+.d-flat:not(.d-r) .brand{padding:8px 14px 7px 58px;gap:10px}.d-flat:not(.d-r) .brand img{width:32px;height:32px;border-radius:9px}.d-flat:not(.d-r) .brand small{display:none}
+.d-flat:not(.d-r) #side>.sellb{grid-area:2/2;margin-right:0}.d-flat:not(.d-r) #side>.find{grid-area:2/1;margin:0 14px 0 0;width:44px;min-height:44px;padding:0;justify-content:center}.d-flat:not(.d-r) .find span,.d-flat:not(.d-r) .find kbd,.d-flat .sync i{display:none}
+.d-flat:not(.d-r) .sfoot{padding:7px 14px 8px}.d-flat:not(.d-r) .sync{position:absolute;z-index:1;right:61px;left:54px;bottom:6px;min-height:22px;padding:0}.d-flat:not(.d-r) .sacc .tx small{visibility:hidden}.d-flat .sacc [data-act=desk-off]{position:absolute;top:7px;left:14px;width:36px;height:34px}
+.d-flat .shelf .cam{height:118px}.d-flat .ready{padding:10px 20px}.d-flat .ready .art{width:128px;height:96px;margin-bottom:4px}.d-flat .split{padding-bottom:14px}.d-flat .bar{min-height:56px;padding-block:6px}
+.d-flat .main1{overflow:hidden auto;gap:10px;scrollbar-width:none}.d-flat .main1::-webkit-scrollbar{display:none}.d-flat .main1>.wt{flex:none;overflow:visible;max-height:none}.d-flat .main1>.wt>.wb{overflow:visible}
+.d-flat .main1 .wh,.d-flat .main1 .wf{position:sticky;top:0;z-index:2;background:var(--page)}.d-flat .main1 .wf{top:auto;bottom:0}.d-flat .main1 .wh::before,.d-flat .main1 .wf::before{content:"";position:absolute;inset:0;z-index:-1;background:var(--up);border-radius:var(--r3) var(--r3) 0 0}.d-flat .main1 .wf::before{border-radius:0 0 var(--r3) var(--r3)}.d-flat .ledger1 .wh::before{background:linear-gradient(rgba(229,72,77,.5),rgba(229,72,77,.5)) right calc(var(--px) + var(--m1) + var(--gx)/2) top 0/1px 100% no-repeat,var(--up)}
+
+/* With a finger the number pad is needed; on a low screen it stands beside what is being written. */
+@media (hover:none),(pointer:coarse){
+.d-low .page.rec>*{width:800px}.d-low .page.rec>.recb{position:relative;padding-left:334px;min-height:330px;gap:10px}.d-low .page.rec>.recb>.btn[data-k=save]{margin-top:auto}
+.d-low .page.rec>.recb>.keys{position:absolute;left:20px;top:6px;bottom:20px;width:294px;height:auto;max-height:none;min-height:0}
+.d-low .shw:not(.side) .sh.pads{width:720px}.d-low .sh.pads>.shb{position:relative;padding-left:306px;min-height:286px}.d-low .sh.pads>.shb>.keys{position:absolute;left:18px;top:3px;bottom:18px;width:270px;max-height:none;min-height:0}
+}
 
 /* ---- under 1180: the sections are a strip of pictures with their names ---- */
 .d-r{--sw:86px;--sih:clamp(42px,calc((var(--wh,768px) - 282px)/11),60px)}
 .d-r .brand{justify-content:center;padding:10px 0}.d-r .brand img{width:36px;height:36px}.d-r .brand .tx,.d-r .find span,.d-r .find kbd,.d-r .si .full,.d-r .si em,.d-r .sync span,.d-r .sacc .tx,.d-r .sellb kbd{display:none}
-.d-r .sellb{margin:0 10px;min-height:56px;padding:0;flex-direction:column;gap:2px;font-size:13.5px}.d-r .sellb em{position:absolute;top:-6px;left:-5px}.d-r .sellb[aria-current=page]{margin-left:0}
+.d-r .sellb{background:linear-gradient(180deg,var(--f1),var(--f2))!important;margin:0 10px;min-height:56px;padding:0;flex-direction:column;gap:2px;font-size:13.5px}.d-r .sellb em{position:absolute;top:-6px;left:-5px}.d-r .sellb[aria-current=page]{margin-left:0}
 .d-r .find{margin:10px 10px 4px;justify-content:center;padding:0}.d-r .snav{padding:4px 0 8px}.d-r .snav>div{padding:4px 0}.d-r .snav>div+div{background-size:calc(100% - 28px) 1px;background-position:50% 0}
 .d-r .si{flex-direction:column;justify-content:center;gap:1px;margin:0 6px 0 8px;padding:1px 0 2px;font-size:11.5px;line-height:1.3}.d-r .si .short{display:block;flex:none;padding:0;overflow:visible}.d-r .si .pic{width:calc(var(--sih)*.5);height:calc(var(--sih)*.5)}.d-r .stab{right:6px}
 .d-r .sfoot{padding:6px 0 10px;gap:5px;justify-items:center}.d-r .sacc{gap:5px}.d-r .sacc .mw{flex:none}.d-r .sacc .av,.d-r .sacc .sq{width:34px;height:34px;border-radius:10px}.d-r .sync{min-height:14px}

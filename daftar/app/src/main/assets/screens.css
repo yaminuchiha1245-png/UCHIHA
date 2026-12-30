@@ -12,7 +12,7 @@
 .hasp .hh{min-height:56px;padding-left:84px}
 .hero>.hp{position:absolute;left:14px;top:8px;pointer-events:none}.hp .pic{width:74px;height:74px}
 .hh .tag{flex:none}
-.hero small,.hero .say,.hero .flag{color:rgba(255,251,242,.84)}
+.hero small,.hero .say,.hero .flag{color:rgba(255,251,242,.88)}
 .hero .say{font-size:14px;line-height:1.75}
 .hero .av{color:#FFFBF2;background:rgba(255,255,255,.17)}
 .hero .btn,.hero .sq{background:rgba(255,255,255,.15);box-shadow:inset 0 1px 0 rgba(255,255,255,.16);color:#FFFBF2}.hero .btn.ink{background:linear-gradient(180deg,#FFFEFB,#EEE7D9);box-shadow:0 1px 2px rgba(0,0,0,.35);color:var(--h2)}
@@ -45,7 +45,7 @@
 .hf{display:grid;grid-template-columns:auto minmax(0,1fr);gap:7px 9px;align-items:center;text-align:right;min-height:88px;align-content:start}
 .hf:active .pic{transform:scale(.9)}.hf .pic{transition:transform var(--mid) var(--spring)}
 .hf small{font-size:14px;color:var(--t1);font-weight:500}
-.hf b{grid-column:1/-1;display:grid;justify-items:start;font-size:22px;line-height:1.4;direction:ltr;justify-content:end}.hf .amt{font-weight:700;letter-spacing:-.01em}.hf .second{font-size:15.5px;font-weight:600;color:var(--t2)}
+.hf b{grid-column:1/-1;display:grid;justify-items:end;font-size:22px;line-height:1.4;direction:ltr;justify-content:end}.hf .amt{font-weight:700;letter-spacing:-.01em}.hf .second{font-size:15.5px;font-weight:600;color:var(--t2)}
 .half .btn{min-height:46px;font-size:15px;padding:0 6px}
 .quick{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));padding:8px 6px}
 .qk{display:grid;justify-items:center;align-content:start;gap:7px;padding:9px 2px 8px;border-radius:var(--r3);font-size:13px;font-weight:600;line-height:1.4;text-align:center;transition:background-color var(--fast)}
@@ -53,7 +53,7 @@
 .qk>i{position:relative;font-style:normal;transition:transform var(--mid) var(--spring)}.qk:active>i{transform:scale(.88)}
 .qk .pic{width:44px;height:44px}
 .qk>span{white-space:nowrap}
-.qk em{position:absolute;top:-4px;left:-9px;min-width:20px;height:20px;border-radius:10px;padding:0 5px;font-style:normal;font-size:12px;font-weight:700;line-height:20px;text-align:center;background:#E5484D;color:#FFFBF4;box-shadow:0 0 0 2.5px var(--card)}
+.qk em{position:absolute;top:-4px;left:-9px;min-width:20px;height:20px;border-radius:10px;padding:0 5px;font-style:normal;font-size:12px;font-weight:700;line-height:20px;text-align:center;background:#D1353F;color:#FFFBF4;box-shadow:0 0 0 2.5px var(--card)}
 .sum{padding:12px 14px 13px;min-width:0}
 .sum small{display:flex;justify-content:space-between;align-items:center;gap:8px;line-height:1.5}
 .sum em{font-style:normal;font-size:12.5px;font-weight:600;color:var(--t2);background:var(--high);border-radius:7px;padding:0 8px;line-height:20px}
@@ -100,7 +100,7 @@ button.cust:active{background:var(--up)}
 /* The number shrinks as it grows longer so no digit is ever cut (--n is its length). */
 .val{--top:46px;font-size:min(var(--top),calc((var(--vw) - var(--sg,200px))/(var(--n,5)*.62*var(--zoom,1))));height:58px;display:flex;align-items:center;font-weight:700;letter-spacing:-.012em;font-variant-numeric:tabular-nums;white-space:nowrap}
 .amtbox.tri{--sg:252px}
-.val.none{color:#5D5A54}
+.val.none{color:var(--t3)}
 .val bdi{display:inline-flex;align-items:center}
 .val u{display:inline-block;width:2.5px;height:.76em;border-radius:2px;background:var(--c);margin-left:5px;animation:caret 1.1s steps(1) infinite}
 .over .val{color:var(--rose)}
@@ -214,7 +214,7 @@ button.cust:active{background:var(--up)}
 .chk{width:28px;height:28px;border-radius:9px;background:var(--well);box-shadow:inset 0 0 0 2px #6E6B64;display:grid;place-items:center;color:transparent;position:relative;transition:transform var(--mid) var(--spring),background-color var(--mid)}
 .chk::after{content:"";position:absolute;inset:-14px}.chk:active{transform:scale(.84)}
 .chk .ic{width:18px;height:18px;stroke-width:2.8}.chk[aria-checked=true]{background:#15845C;box-shadow:none;color:#FFFBF4}.chk[aria-checked=true] .ic{stroke-dasharray:24;animation:write .3s ease-out}
-.fx{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 0}.fx+.fx{box-shadow:inset 0 1px 0 rgba(255,255,255,.18);margin-top:-14px;padding-bottom:0}.fx small{font-size:14px}.fx>span{display:flex;align-items:baseline;gap:9px;white-space:nowrap}.fx .amt{font-size:21px;font-weight:700;line-height:1.5}.fx .amt:first-child{font-size:17px;opacity:.82}.fx em{font-style:normal;opacity:.6;font-size:17px}.fx.syp .amt:last-child{font-size:28px}
+.fx{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 0}.fx+.fx{box-shadow:inset 0 1px 0 rgba(255,255,255,.18);margin-top:-14px;padding-bottom:0}.fx small{font-size:14px}.fx>span{display:flex;align-items:baseline;gap:9px;white-space:nowrap}.fx .amt{font-size:21px;font-weight:700;line-height:1.5}.fx .amt:first-child{font-size:17px;opacity:.94}.fx em{font-style:normal;opacity:.85;font-size:17px}.fx.syp .amt:last-child{font-size:28px}
 .msg{white-space:pre-line;line-height:1.85;font-size:14.5px;color:var(--t2);user-select:text;-webkit-user-select:text}
 .sumline{display:flex;justify-content:space-between;align-items:center;gap:12px;min-height:54px;padding:8px 16px;font-size:14.5px;color:var(--t2)}.sumline b{font-size:18px;font-weight:700}
 .dayh{display:flex;justify-content:space-between;align-items:baseline;padding:8px 4px 0;margin-bottom:-4px;font-size:13px;color:var(--t2)}.dayh b{font-size:15px;color:var(--t1)}
@@ -230,7 +230,7 @@ button.cust:active{background:var(--up)}
 .chart .grid{stroke:var(--rule);stroke-width:1;fill:none}.chart .axis{stroke:var(--edge);stroke-width:1;fill:none}
 .chart g{transition:opacity var(--mid)}.chart .off{opacity:.34}.chart .pick{fill:rgba(255,250,240,.08)}
 .chart.new .cb,.chart.new .cp{transform-box:fill-box;transform-origin:50% 100%;animation:mgrow .34s var(--out) calc(var(--i,0)*9ms) backwards}
-.chart text{fill:var(--t2);font-size:12px;text-anchor:middle;font-weight:500}.chart text.late{fill:#6E6B64}.chart text.here{fill:var(--t1);font-weight:600}.chart text.nodata{font-size:14px}.chart text.tick{fill:var(--t3);font-size:11px;font-weight:500;text-anchor:start;direction:ltr}.chart text.on{fill:var(--t1);font-weight:700}
+.chart text{fill:var(--t2);font-size:12px;text-anchor:middle;font-weight:500}.chart text.late{fill:var(--t3)}.chart text.here{fill:var(--t1);font-weight:600}.chart text.nodata{font-size:14px}.chart text.tick{fill:var(--t3);font-size:11px;font-weight:500;text-anchor:start;direction:ltr}.chart text.on{fill:var(--t1);font-weight:700}
 .chart text.lone{paint-order:stroke;stroke:var(--card);stroke-width:6px}
 
 /* ---- partners, company ---- */
@@ -238,14 +238,14 @@ button.cust:active{background:var(--up)}
 
 /* ---- a slip: what was sold, on paper, with its torn foot ---- */
 .slip{position:relative;padding:18px 0 26px;background:linear-gradient(180deg,#FFFEFB,#F1EBDD);border-radius:14px 14px 0 0;-webkit-mask:linear-gradient(#000,#000) 0 0/100% calc(100% - 8px) no-repeat,linear-gradient(135deg,#000 50%,transparent 50.5%) 0 100%/14px 8.5px repeat-x,linear-gradient(-135deg,#000 50%,transparent 50.5%) 0 100%/14px 8.5px repeat-x}
-.slip .hh{padding:0 18px 14px;align-items:flex-start}.slip .hh .tx b{font-size:18px}
+.slip .hh{padding:0 18px 14px;align-items:flex-start}.slip .hh .tx b{font-size:18px}.slip .hh .tag{color:#565042}
 .slip .list{background:none;box-shadow:none;border-radius:0}.slip .row{padding-inline:18px;min-height:56px}.slip .row+.row::before{right:18px;left:18px;height:0;background:none;border-top:1px dashed var(--edge)}
 .slip .ico.num{width:34px;height:34px;border-radius:9px;color:var(--t1);background:var(--up)}
 .slip .tl2{display:flex;justify-content:space-between;align-items:baseline;gap:14px;margin:4px 18px 0;padding:14px 0 6px;border-top:1.5px solid var(--t1);font-size:15px;font-weight:600}
 .slip .tl2 b{font-size:27px;font-weight:700;letter-spacing:-.012em;line-height:1.25;border-bottom:3px double var(--t1);padding-bottom:4px}
 /* The printer's mouth. A long invoice slides back up into it. */
 .mouth .slot{position:sticky;top:0;z-index:2;display:block;height:13px;margin-bottom:-7px;border-radius:7px;background:linear-gradient(180deg,#050506,#1C1C20 80%);box-shadow:inset 0 2px 3px #000,0 1px 0 rgba(255,250,240,.17),0 4px 6px -2px rgba(0,0,0,.5)}
-.mouth .slip{margin:0 8px;border-radius:0}
+.mouth{clip-path:inset(0 -16px -16px)}.mouth .slip{margin:0 8px;border-radius:0}.slip.torn{position:absolute;z-index:6;margin:0;border-radius:0;pointer-events:none}
 .slip.open{padding:12px 0 14px}.slip.open .it{padding-inline:16px}.slip.open .it+.it::before{right:16px;left:16px;height:0;background:none;border-top:1px dashed var(--edge)}
 .slip .fresh{--x:58,190,138}
 .slip .flag{margin:2px 18px 0;padding:8px 0 0;box-shadow:none;color:var(--t2)}

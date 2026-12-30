@@ -15,7 +15,7 @@ P.shelf = (s) => { const q = String(s.q || '').trim(); if (q) return G.search(q)
 P.shelfChips = (s, act) => { const cats = G.cats(); return '<div class="chips" data-k="cats">' + [['', 'الأكثر بيعًا'], ['*', 'الكل'], ...cats.map((c) => [c, c])].map(([k, t]) => '<button type="button" class="chip' + (k && k !== '*' ? ' dotted k-' + G.tone(k) : '') + '" aria-pressed="' + ((s.cat || '') === k) + '" data-act="' + act + '" data-v="' + esc(k) + '">' + esc(t) + '</button>').join('') + '</div>'; };
 P.tiles = (a, n) => { const m = new Map(); for (const i of B.now().items) if (i.id) m.set(i.id, (m.get(i.id) || 0) + i.qty); return '<div class="tiles" data-k="tiles">' + a.slice(0, n).map((p) => P.goodTile(p, m.get(p.id))).join('') + '</div>'; };
 /* A line of the basket. */
-P.basketLine = (i) => '<div class="it' + (UI.isFresh(i.k) ? ' fresh' : '') + '" data-k="' + i.k + '"><button type="button" class="nm1" data-act="line" data-k2="' + i.k + '"><b>' + esc(i.name) + '</b><small>' + (i.id || i.qty !== 1 ? amt(i.cur, i.price) + ' للقطعة' : 'مبلغ بدون صنف') + '</small></button><div class="qt"><button type="button" data-act="line-less" data-k2="' + i.k + '" aria-label="إنقاص">' + ic(i.qty > 1 ? 'minus' : 'trash') + '</button><button type="button" class="n" data-act="line" data-k2="' + i.k + '" aria-label="تغيير الكمية">' + U.qty(i.qty) + '</button><button type="button" data-act="line-more" data-k2="' + i.k + '" aria-label="زيادة">' + ic('plus') + '</button></div><span class="sum1">' + amt(i.cur, i.price * i.qty) + '</span></div>';
+P.basketLine = (i) => '<div class="it' + (UI.isNewest(i.k) ? ' fresh' : '') + '" data-k="' + i.k + '"><button type="button" class="nm1" data-act="line" data-k2="' + i.k + '"><b>' + esc(i.name) + '</b><small>' + (i.id || i.qty !== 1 ? amt(i.cur, i.price) + ' للقطعة' : 'مبلغ بدون صنف') + '</small></button><div class="qt"><button type="button" data-act="line-less" data-k2="' + i.k + '" aria-label="إنقاص">' + ic(i.qty > 1 ? 'minus' : 'trash') + '</button><button type="button" class="n" data-act="line" data-k2="' + i.k + '" aria-label="تغيير الكمية">' + U.qty(i.qty) + '</button><button type="button" data-act="line-more" data-k2="' + i.k + '" aria-label="زيادة">' + ic('plus') + '</button></div><span class="sum1">' + amt(i.cur, i.price * i.qty) + '</span></div>';
 /* The invoice being written comes out of the printer on paper, like the slip it will become. */
 P.basket = (a) => '<section class="mouth" data-k="open"><i class="slot"></i><div class="slip paper open k-red">' + list(a.map(P.basketLine), 'basket', 'items') + '</div></section>';
 /* The note. A customer whose name is being typed is offered beside it. */
@@ -43,7 +43,7 @@ UI.view('sell', {
       '<div class="tools" data-k="tools">' + (cam ? '<div class="cam" data-k="cam" id="cam" data-own="1"></div>' : '') +
         '<div class="tl sell">' + fld('q', { id: 'sell-q', ic: 'search', ph: 'اسم الصنف أو الباركود', v: s.q, on: 'sell-q', clear: true, enter: 'done' }) + (D.native.canScan() ? ib('barcode', 'sell-cam', cam ? 'إيقاف الكاميرا' : 'مسح بالكاميرا', { mk: true, cls: cam ? 'lit' : '' }) : '') + ib('pad', 'sell-free', 'بيع بمبلغ', { mk: true }) + '</div>' +
         (q ? '' : UI.seg('sell-pane', [['shelf', 'البضاعة'], ['cart', 'الفاتورة' + (n ? ' <b>' + U.fmt(n) + '</b>' : '')]], s.pane, { label: 'ما يظهر' })) + '</div>' +
-      P.sc(s.pane === 'cart' && !q ? (n ? P.basket(c.items) : UI.empty('sell', 'الفاتورة فارغة', 'امسح باركود الصنف، أو اختره من البضاعة.', D.native.canScan() ? btn(cam ? 'الكاميرا شغالة' : 'مسح بالكاميرا', 'sell-cam', { cls: 'ink', ic: 'barcode', off: cam }) : ''))
+      P.sc(s.pane === 'cart' && !q ? (n ? P.basket(c.items) : UI.empty('sell', 'الفاتورة فارغة', 'امسح باركود الصنف، أو اختره من البضاعة.', D.native.canScan() ? btn(cam ? 'إيقاف الكاميرا' : 'مسح بالكاميرا', 'sell-cam', { cls: cam ? '' : 'ink', ic: cam ? 'x' : 'barcode' }) : ''))
         : !any && !q ? none() : (q ? '' : P.shelfChips(s, 'sell-cat')) + (a.length ? P.tiles(a, s.n) : none()), 'tight') +
       P.foot(P.saleNote() + P.saleTotal() + P.payButtons());
   },
@@ -55,7 +55,16 @@ UI.input({
   'sell-note': (v) => { B.note(v); redraw(); }
 });
 /* Goods come in from everywhere: a tap, the camera, a hand scanner, or a code typed in the search box. */
-const put = (p, n) => { const i = B.add(p, n); UI.glow(i.k); return i; };
+const put = (p, n) => { const had = B.now().items.length, i = B.add(p, n); if (B.now().items.length > had) fed = true; UI.glow(i.k); return i; };
+/* The paper moves with what happens: one line further out of the printer for every line added, and off it when the sale is closed. Nothing waits for it. */
+let fed = false; const paper = () => UI.$('.mouth .slip', UI.top()?.el), EASE = 'cubic-bezier(.2,.8,.2,1)';
+const feed = () => { const s = paper(), r = s && UI.$('.it', s); fed = false; if (r && s.animate && !UI.calm()) s.animate([{ transform: 'translateY(-' + r.offsetHeight + 'px)' }, { transform: 'none' }], { duration: 230, easing: EASE }); };
+UI.views.sell.after = () => { if (fed) feed(); };
+const torn = () => {
+  const s = paper(), root = UI.$('#pages'); if (!s || !s.animate || UI.calm()) return () => {}; let x = 0, y = 0; for (let e = s; e && e !== root; e = e.offsetParent) { x += e.offsetLeft; y += e.offsetTop; } for (let e = s.parentElement; e && e !== root; e = e.parentElement) y -= e.scrollTop;
+  const c = s.cloneNode(true); c.setAttribute('aria-hidden', 'true'); c.classList.add('torn'); c.style.cssText = 'left:' + x + 'px;top:' + y + 'px;width:' + s.offsetWidth + 'px'; for (const b of c.querySelectorAll('button')) b.tabIndex = -1;
+  return () => { root.append(c); const a = c.animate([{ transform: 'none', opacity: 1 }, { transform: 'translateY(16px) rotate(-.8deg)', opacity: 1, offset: .3 }, { transform: 'translateY(110px) rotate(-3deg)', opacity: 0 }], { duration: 340, easing: 'ease-in' }); a.onfinish = a.oncancel = () => c.remove(); setTimeout(() => c.remove(), 700); };
+};
 B.scanned = (code) => {
   const p = G.byCode(code); if (!p) return false; put(p); const st = G.state(p); if (st === 'out') UI.toast(p.name + ': الكمية المسجلة خلصت', { bad: true }); return true;
 };
@@ -125,7 +134,7 @@ UI.on({
 });
 
 /* ---- done ---- */
-const next = () => { const pg = page(); if (pg?.name === 'sell') { pg.s.q = ''; pg.s.pane = D.scan.on ? 'cart' : 'shelf'; pg.s.n = 45; } redraw(); UI.focusScan?.(); };
+const next = () => { const pg = page(), drop = torn(); if (pg?.name === 'sell') { pg.s.q = ''; pg.s.pane = D.scan.on ? 'cart' : 'shelf'; pg.s.n = 45; } redraw(); drop(); UI.focusScan?.(); };
 async function rateFirst(r) { if (!r.needRate) { UI.toast(r.error, { bad: true }); return false; } return !!(await P.rateForm({ cur: r.needRate, text: 'سعر الدولار لازم لحساب المجموع.' })); }
 const undoable = (r, text, bad) => UI.toast(text, { good: !bad, bad, action: 'تراجع', run: () => { const x = B.undo(r); if (!x.ok) { UI.toast(x.error, { bad: true }); return; } const pg = page(); if (pg.name === 'sell') pg.s.pane = 'cart'; redraw(); UI.toast('رجعت الفاتورة كما كانت'); } });
 async function finishCash() {

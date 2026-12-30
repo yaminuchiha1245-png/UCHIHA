@@ -102,9 +102,11 @@ function makePage(name, p, main) {
   const v = views[name], el = document.createElement('section'); el.className = 'page k-' + (v.tone || 'violet') + (v.cls ? ' ' + v.cls : '') + (main ? ' tabpage' : ''); el.dataset.page = name;
   const pg = { name, p: p || {}, s: v.state ? v.state(p || {}) : {}, el, v, scroll: 0 }; $('#pages').append(el); return pg;
 }
+/* A sum that has changed moves a little, so that the eye finds it. */
+const said = new WeakMap(), ticks = (root) => { const still = calm(); for (const x of root.querySelectorAll('.sumb,.curs .amt,.boxes .amt,.hf b,.kv,.back1 b')) { const t = x.textContent, was = said.get(x); said.set(x, t); if (was !== undefined && was !== t && !still) x.animate?.([{ transform: 'translateY(6px)', opacity: .3 }, { transform: 'none', opacity: 1 }], { duration: 200, easing: 'cubic-bezier(.2,.8,.2,1)' }); } };
 function drawPage(pg) {
   if (!pg) return; pg.rev = S.rev; const wide = UI.desk && !!pg.v.wide; if (pg.wide !== wide) { pg.wide = wide; pg.html = undefined; pg.bound = false; pg.el.classList.toggle('wide', wide); }
-  UI.col = UI.desk && !wide ? (pg.v.dialog ? 460 : Math.min(760, UI.w - (UI.rail ? 122 : 300))) : 0; let html = (wide ? pg.v.wide : pg.v.render)(pg.p, pg.s, pg); if (UI.desk && UI.hub) html = UI.hub(pg, html); draw(pg, html); UI.col = 0; if (!pg.bound) { pg.bound = true; watchScroll(pg); } pg.v.after?.(pg); D.chart?.grow(pg.el);
+  UI.col = UI.desk && !wide ? (pg.v.dialog ? 460 : Math.min(760, UI.w - (UI.rail ? 122 : 300))) : 0; let html = (wide ? pg.v.wide : pg.v.render)(pg.p, pg.s, pg); if (UI.desk && UI.hub) html = UI.hub(pg, html); draw(pg, html); UI.col = 0; if (!pg.bound) { pg.bound = true; watchScroll(pg); } pg.v.after?.(pg); D.chart?.grow(pg.el); ticks(pg.el);
 }
 /* Panels of the laptop view that scroll by themselves ask for more the same way: data-more names what to call on the page. */
 document.addEventListener('scroll', (e) => { const el = e.target, k = el.dataset?.more, pg = k && top(); if (!pg || !pg.mores?.[k] || el.scrollTop + el.clientHeight < el.scrollHeight - 700) return; const f = pg.mores[k]; pg.mores[k] = null; f(); }, { capture: true, passive: true });
@@ -175,7 +177,7 @@ function sheet(o) {
   const at = o.menu && UI.desk && !small && pressed && Date.now() - pressed.t < 1200 && (!pressed.el || pressed.el.isConnected) ? pressed : null, from = document.activeElement?.matches?.('button:focus-visible') ? document.activeElement : null;
   blur(); hideToast(); unhint(); const wrap = document.createElement('div'); wrap.className = 'shw k-' + (o.tone || toneNow()) + (o.side ? ' side' : '') + (at ? ' menu' : ''); wrap.innerHTML = '<div class="dim" data-act="sheet-close"></div><section class="sh ' + (o.cls || '') + '" role="dialog" aria-modal="true" aria-label="' + esc(o.label || o.title || '') + '" tabindex="-1"></section>'; $('#sheets').append(wrap);
   const box = wrap.lastChild, h = { s: o.state || {}, el: box, wrap, o, closed: false };
-  h.update = () => { if (h.closed) return; const body = o.render(h.s, h); draw(h, '<header class="shh" data-k="h">' + (o.head ? o.head(h.s) : '<i class="grab"></i><div class="sht"><h2>' + (o.title || '') + (o.sub ? '<small>' + o.sub + '</small>' : '') + '</h2>' + (o.ask ? '' : ib('x', 'sheet-close', 'إغلاق')) + '</div>') + (o.bar ? o.bar(h.s) : '') + '</header><div class="shb sc" data-k="b">' + body + '</div>' + (o.foot ? '<footer class="shf" data-k="f">' + o.foot(h.s) + '</footer>' : '')); };
+  h.update = () => { if (h.closed) return; const body = o.render(h.s, h); draw(h, '<header class="shh" data-k="h">' + (o.head ? o.head(h.s) : '<i class="grab"></i><div class="sht"><h2>' + (o.title || '') + (o.sub ? '<small>' + o.sub + '</small>' : '') + '</h2>' + (o.ask ? '' : ib('x', 'sheet-close', 'إغلاق')) + '</div>') + (o.bar ? o.bar(h.s) : '') + '</header><div class="shb sc" data-k="b">' + body + '</div>' + (o.foot ? '<footer class="shf" data-k="f">' + o.foot(h.s) + '</footer>' : '')); box.classList.toggle('pads', !!$('.shb>.keys', box)); };
   h.close = (value) => { if (h.closed) return; h.closed = true; sheets.splice(sheets.indexOf(h), 1); wrap.classList.add('out'); UI.frame(); if (UI.desk && !sheets.length && !D.gate?.open) $('#app').inert = false; if (from?.isConnected && !sheets.length) from.focus({ preventScroll: true }); const end = () => wrap.remove(); if (calm()) end(); else setTimeout(end, 260); blurIn(wrap); o.onClose?.(value); h.done?.(value); if (!sheets.length && tab) drawPage(top()); };
   h.value = new Promise((r) => (h.done = r)); sheets.push(h); h.update(); if (at) beside(box, at); drag(h); UI.frame(); if (UI.desk) $('#app').inert = true; if (o.focus) $(o.focus, box)?.focus({ preventScroll: true }); else box.focus({ preventScroll: true }); return h;
 }
@@ -211,7 +213,7 @@ function dragSide(h) {
 /* A question with one clear answer button. Resolves true only when it is pressed. */
 const confirm = (o) => sheet({ title: o.title, ask: true, render: () => (o.text ? '<p class="say">' + o.text + '</p>' : '') + '<div class="two">' + btn(o.cancel || 'رجوع', 'sheet-close') + btn(o.ok, 'sheet-yes', { cls: o.bad ? 'bad' : o.cls || 'ink', ic: o.ic }) + '</div>' }).value.then((v) => v === true);
 /* A list of choices, one under the other, or two abreast ("duo"). When one of them is in force it carries the mark. */
-const choose = (o) => sheet({ title: o.title, sub: o.sub, menu: !o.duo, render: () => (o.top || '') + '<div class="opts' + (o.duo ? ' duo' : '') + '">' + o.list.map((x) => '<button type="button" class="opt" data-act="sheet-pick" data-v="' + esc(x.v) + '"' + (x.v === o.cur ? ' aria-current="true"' : '') + '>' + (x.ic ? '<span class="ico t ' + (x.box || (x.tone === 'badt' ? 'r' : x.tone === 'go' ? 'g' : '')) + (window.DaftarIcons[x.ic] ? '">' + ic(x.ic) : ' sym">' + esc(x.ic)) + '</span>' : '') + '<span><b class="' + (x.tone || '') + '">' + x.t + '</b>' + (x.s ? '<small>' + x.s + '</small>' : '') + '</span>' + (o.cur !== undefined ? '<i class="ok">' + ic('check') + '</i>' : '') + '</button>').join('') + '</div>' }).value;
+const choose = (o) => sheet({ title: o.title, sub: o.sub, menu: true, render: () => (o.top || '') + '<div class="opts' + (o.duo && !UI.desk ? ' duo' : '') + '">' + o.list.map((x) => '<button type="button" class="opt" data-act="sheet-pick" data-v="' + esc(x.v) + '"' + (x.v === o.cur ? ' aria-current="true"' : '') + '>' + (x.ic ? '<span class="ico t ' + (x.box || (x.tone === 'badt' ? 'r' : x.tone === 'go' ? 'g' : '')) + (window.DaftarIcons[x.ic] ? '">' + ic(x.ic) : ' sym">' + esc(x.ic)) + '</span>' : '') + '<span><b class="' + (x.tone || '') + '">' + x.t + '</b>' + (x.s ? '<small>' + x.s + '</small>' : '') + '</span>' + (o.cur !== undefined ? '<i class="ok">' + ic('check') + '</i>' : '') + '</button>').join('') + '</div>' }).value;
 
 /* ---- the name of a button that has only a picture: beside it, for a mouse that rests there and for the keyboard ---- */
 let hintT = null, hintEl = null; const unhint = () => { clearTimeout(hintT); if (hintEl) { hintEl.remove(); hintEl = null; } };
@@ -283,18 +285,18 @@ window.appBack = () => { live2(); return UI.back(); };
 /* ---- around the pages: bottom navigation, the phone's own bars, and the room left for content ---- */
 UI.frame = () => { UI.nav(); D.scan?.place(); const pull = $('#pull'); if (pull && !pull.firstChild) pull.innerHTML = ic('refresh'); };
 /* ---- the stage: the phone view, or the laptop view ----
-   A wide window opens in the laptop view by itself; under ROOM the sections stand in a narrow strip, and on a tablet held upright an open record slides over its list. Either view can be asked for anywhere. On a phone the long side of the screen
-   becomes the width and everything is drawn a little smaller; an app that can turn its own screen turns it, a web page turns the picture. */
-const WIDE = 1000, TABLET = 720, ROOM = 1180; UI.desk = false; UI.pc = S.native()?.kind?.() === 'windows'; UI.w = window.innerWidth; UI.h = window.innerHeight; UI.col = 0;
+   A wide window opens in the laptop view by itself; under ROOM the sections stand in a narrow strip, and on a tablet held upright an open record slides over its list. Either view can be asked for anywhere. On a phone, however it is held, the long side
+   of the screen becomes a laptop's width and everything is drawn a little smaller; an app that can turn its own screen turns it, a web page turns the picture. */
+const WIDE = 1000, TABLET = 720, ROOM = 1180, phone = () => Math.min(window.screen?.width || TABLET, window.screen?.height || TABLET) < 560; UI.desk = false; UI.flat = false; UI.pc = S.native()?.kind?.() === 'windows'; UI.w = window.innerWidth; UI.h = window.innerHeight; UI.col = 0;
 let above = 0, below = 0, small = false, base = 0;
 /* On a phone the keyboard covers half of the laptop view. The view keeps its size then, and moves up until the box being written in is seen. */
 const lift = () => { const st = $('#stage'), was = parseFloat(st.style.top) || 0, b = document.activeElement.getBoundingClientRect().bottom - was; st.style.top = Math.min(base, Math.round(window.innerHeight - 14 - b)) + 'px'; };
 UI.stage = () => {
-  const r = document.documentElement, W = window.innerWidth, H = window.innerHeight, want = UI.pc ? null : S.data.settings?.desk, on = want === undefined || want === null ? W >= WIDE || (W >= TABLET && (H >= 560 || UI.desk)) : !!want, st = $('#stage'); if (!st) return;
+  const r = document.documentElement, W = window.innerWidth, H = window.innerHeight, want = UI.pc ? null : S.data.settings?.desk, on = want === undefined || want === null ? !phone() && (W >= WIDE || (W >= TABLET && (H >= 560 || UI.desk))) : !!want, st = $('#stage'); if (!st) return;
   /* The laptop view stands between the phone's bars, not under them. */
   let w = W, h = on ? H - above - below : H, t = '';
-  if (on && W < TABLET) { const turn = H > W && !S.native()?.wide, long = turn ? H : W, k = Math.min(1, long / ROOM); w = Math.round(long / k); h = Math.round((turn ? W : h) / k); t = turn ? 'translate(' + W + 'px,0) rotate(90deg) scale(' + k + ')' : k < 1 ? 'scale(' + k + ')' : ''; }
-  base = on && !/rotate/.test(t) ? above : 0; st.style.cssText = t || (on && above + below) ? 'inset:auto;left:0;top:' + base + 'px;width:' + w + 'px;height:' + h + 'px;' + (t ? 'transform-origin:0 0;transform:' + t : '') : ''; UI.w = w; UI.h = h; small = !!t; UI.rail = on && w < ROOM; UI.xs = on && w < WIDE; r.classList.toggle('d-r', UI.rail); r.classList.toggle('d-xs', UI.xs); r.classList.toggle('d-s', on && w < 1320); r.classList.toggle('d-l', on && w >= 1700); r.classList.toggle('d-low', on && h < 720);
+  if (on && (W < TABLET || phone())) { const turn = H > W && !S.native()?.wide, long = turn ? H : W, k = Math.min(1, long / ROOM); w = Math.round(long / k); h = Math.round((turn ? W : h) / k); t = turn ? 'translate(' + W + 'px,0) rotate(90deg) scale(' + k + ')' : k < 1 ? 'scale(' + k + ')' : ''; }
+  base = on && !/rotate/.test(t) ? above : 0; st.style.cssText = t || (on && above + below) ? 'inset:auto;left:0;top:' + base + 'px;width:' + w + 'px;height:' + h + 'px;' + (t ? 'transform-origin:0 0;transform:' + t : '') : ''; UI.w = w; UI.h = h; small = !!t; UI.rail = on && w < ROOM; UI.xs = on && w < WIDE; r.classList.toggle('d-r', UI.rail); r.classList.toggle('d-xs', UI.xs); r.classList.toggle('d-s', on && w < 1320); r.classList.toggle('d-l', on && w >= 1700); r.classList.toggle('d-low', on && h < 720); UI.flat = on && h < 600; r.classList.toggle('d-flat', UI.flat);
   if (on !== UI.desk) { UI.desk = on; r.classList.toggle('desk', on); closeSheets(); UI.moved?.(on); }
   r.style.setProperty('--sat', (on ? 0 : above) + 'px'); r.style.setProperty('--sab', (on ? 0 : below) + 'px'); r.style.setProperty('--wh', h + 'px');
 };
@@ -316,7 +318,9 @@ window.addEventListener('resize', () => UI.fit());
 UI.start = () => { if (S.data.settings?.desk) try { S.native()?.wide?.(true); } catch (_e) {} let i = null; try { i = JSON.parse(window.Android?.insets?.() || 'null'); } catch (_e) {} if (i) window.onInsets(i.top, i.bottom); else UI.fit(); };
 
 /* A row that was just written is marked for a moment, so the eye finds it. */
-UI.glow = (id) => { UI.fresh.set(id, Date.now()); if (UI.fresh.size > 40) UI.fresh.delete(UI.fresh.keys().next().value); };
+UI.glow = (id) => { UI.fresh.set(id, Date.now()); UI.newest = id; if (UI.fresh.size > 40) UI.fresh.delete(UI.fresh.keys().next().value); };
 UI.isFresh = (id) => Date.now() - (UI.fresh.get(id) || 0) < 2600;
+/* On an invoice only the line written last is marked, or the whole paper would be green after three quick scans. */
+UI.isNewest = (id) => UI.newest === id && UI.isFresh(id);
 Object.assign(UI, { $, paint: draw, motion, go, back2: back, backTo, tab: setTab, top, stack: () => stack, tabName: () => tab, sheet, sheets, confirm, choose, toast, hideToast, redrawPage: () => drawPage(top()), resetPages, closeSheets, acts, calm });
 })();
