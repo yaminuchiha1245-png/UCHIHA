@@ -2,7 +2,7 @@
 (function () {
 'use strict';
 const D = window.Daftar, U = D.util, S = D.state, L = D.ledger, O = D.ops, UI = D.ui, P = D.parts, T = D.periods, esc = U.esc;
-const { ic, mk, ico, ib, btn, amt, pair, fld, list, sec } = UI;
+const { ic, pic, ico, ib, btn, amt, pair, fld, list, sec } = UI;
 
 /* ---- home ---- */
 /* Customers to follow up: over their limit, or late in paying. */
@@ -10,11 +10,13 @@ const owes = (c) => L.owes(L.of(c.id).due), follow = (c) => { const f = L.flags(
 function attention() { let over = 0, late = 0, n = 0, owe = 0; for (const c of S.data.clients) { if (!owes(c)) continue; owe++; const f = L.flags(c); if (f.over) over++; if (f.late) late++; if (f.over || f.late) n++; } return { over, late, n, owe }; }
 /* The state of the shared book, as one line that opens its page. Shown only while there is something to know. */
 const CLOUD = { busy: ['refresh', ''], wait: ['cloudUp', 'a'], off: ['cloudOff', 'a'], auth: ['lock', 'r'] };
-function strip(v) { const [i, tone] = CLOUD[v.state] || ['cloud', 'g']; return '<button type="button" class="card strip ' + v.state + '" data-k="strip" data-act="menu-go" data-to="sync">' + ico(i, tone + ' s') + '<span class="tx"><b>' + v.title + '</b><small>' + v.sub + '</small></span>' + ic('left', 'chev') + '</button>'; }
-/* A corner of the home page: a picture in its section's colour, its name, and how many things wait there. */
-const corner = (to, i, t, tone, n) => '<button type="button" class="card qk k-' + tone + '" data-act="menu-go" data-to="' + to + '"><i>' + mk(i) + (n ? '<em>' + U.fmt(n) + '</em>' : '') + '</i><span>' + t + '</span></button>';
+function strip(v) { const [i, tone] = CLOUD[v.state] || ['cloud', 'g']; return '<button type="button" class="card strip ' + v.state + '" data-k="strip" data-act="menu-go" data-to="sync">' + ico(i, tone) + '<span class="tx"><b>' + v.title + '</b><small>' + v.sub + '</small></span>' + ic('left', 'chev') + '</button>'; }
+/* A way from the home page: the picture of the section, its name, and how many things wait there. */
+const corner = (to, i, t, tone, n) => '<button type="button" class="qk k-' + tone + '" data-act="menu-go" data-to="' + to + '"><i>' + pic(i) + (n ? '<em>' + U.fmt(n) + '</em>' : '') + '</i><span>' + t + '</span></button>';
+/* A line that asks for a look, in the one card such lines share. */
+const ask = (k, act, d, i, tone, t, x) => '<button type="button" class="row" data-k="' + k + '" data-act="' + act + '"' + UI.data(d) + '>' + ico(i, tone) + '<span class="tx"><b>' + t + '</b><small>' + x + '</small></span>' + ic('left', 'chev') + '</button>';
 /* Today, in two halves: what was written on people and what came into the hand, each with the button that adds to it. */
-const half = (tone, i, t, b, kind, label, to) => '<section class="card half k-' + tone + '" data-k="' + kind + '"><button type="button" class="hf" data-act="menu-go" data-to="' + to + '">' + ico(i, 's') + '<small>' + t + '</small><b>' + pair(b) + '</b></button>' + btn(label, 'record', { cls: 'ink', ic: 'plus', d: { kind } }) + '</section>';
+const half = (tone, i, t, b, kind, label, to) => '<section class="half k-' + tone + '" data-k="' + kind + '"><button type="button" class="hf" data-act="menu-go" data-to="' + to + '">' + pic(i, '', 's') + '<small>' + t + '</small><b>' + pair(b) + '</b></button>' + btn(label, 'record', { cls: 'ink', ic: 'plus', d: { kind } }) + '</section>';
 /* The day as it happened: sales, amounts written on people, and payments. */
 P.feed = (k) => { const a = D.box.sold(k); for (const e of T.byDay().get(k) || []) if (e.type === 'payment') a.push({ at: e.createdAt, k: 'pay', e }); return a.sort((x, y) => (x.at < y.at ? 1 : -1)); };
 P.attention = attention;
@@ -22,13 +24,14 @@ UI.view('home', {
   tone: 'violet', pull: true, state: () => ({ all: false }),
   render(_p, s) {
     const v = D.sync.statusView(), w = attention(), k = U.today(), day = D.box.day(k), feed = P.feed(k), shown = s.all ? feed : feed.slice(0, 10), held = S.data.deferred.length + D.sync.waitingPayments().length, need = S.data.shortages.filter((x) => x.status !== 'bought').length, tot = L.totals(), low = D.goods.short(), ok = v.state === 'ok' || v.state === 'local';
-    return P.bar(esc(S.data.shop.name), { main: true, sub: v.state === 'ok' ? P.dot() + 'متصل' : '', end: UI.pc ? '' : ib('laptop', 'desk-on', 'وضع اللابتوب', { mk: true, cls: 'tint k-cyan' }) }) +
-      P.sc('<section class="card hero k-red" data-k="hero"><div class="hh">' + ico('users') + '<div class="tx"><b>ديون العملاء</b><small>' + (v.first ? 'نجلب الدفتر' : w.owe ? U.nClients(w.owe) + ' عليهم دين' : 'لا يوجد دين على أحد') + '</small></div>' + (w.owe ? btn('عرضهم', 'show-clients', { cls: 'sm', d: { f: 'due' } }) : '') + '</div>' + P.balances(tot, { cls: v.first ? 'soon' : '', name: 'رصيد تركي على ' + U.nClients(S.data.clients.filter((c) => L.of(c.id).due.TRY > 0).length), end: btn('عرضهم', 'show-clients', { cls: 'sm', d: { f: 'due', by: 'try_desc' } }) }) + '</section>' +
+    return P.bar(esc(S.data.shop.name), { main: true, sub: v.state === 'ok' ? P.dot() + 'متصل' : '', end: UI.pc ? '' : ib('laptop', 'desk-on', 'وضع اللابتوب', { mk: true }) }) +
+      P.sc(P.hero({ tone: 'blue', pic: 'ledger', t: 'ديون العملاء', s: v.first ? 'نجلب الدفتر' : w.owe ? U.nClients(w.owe) + ' عليهم دين' : 'لا يوجد دين على أحد', act: w.owe ? 'show-clients' : '', d: { f: 'due' }, body: P.balances(tot, { cls: v.first ? 'soon' : '', name: 'رصيد تركي على ' + U.nClients(S.data.clients.filter((c) => L.of(c.id).due.TRY > 0).length), end: btn('عرضهم', 'show-clients', { cls: 'sm', d: { f: 'due', by: 'try_desc' } }) }) }) +
         (ok ? '' : strip(v)) +
-        '<div class="two" data-k="day">' + half('blue', 'users', 'دين اليوم', day.debt, 'purchase', 'تسجيل دين', 'sales') + half('green', 'cash', 'مقبوض اليوم', D.box.taken(day), 'payment', 'تسجيل دفعة', 'cash') + '</div>' +
-        '<div class="quick" data-k="quick">' + corner('sales', 'receipt', 'المبيعات', 'red') + corner('deferred', 'clock', 'المؤجل', 'violet', held) + corner('shortages', 'clip', 'النواقص', 'amber', need) + corner('stats', 'chart', 'التقارير', 'cyan') + '</div>' +
-        (w.n ? '<button type="button" class="card strip" data-k="follow" data-act="show-clients" data-f="follow">' + ico('alert', (w.over ? 'r' : 'a') + ' s') + '<span class="tx"><b>' + U.nClients(w.n) + ' للمتابعة</b><small>' + [w.over ? '<span class="badt">' + U.fmt(w.over) + ' فوق السقف</span>' : '', w.late ? '<span class="waitt">' + U.fmt(w.late) + ' تأخر سدادهم</span>' : ''].filter(Boolean).join('، ') + '</small></span>' + ic('left', 'chev') + '</button>' : '') +
-        (low.length ? '<button type="button" class="card strip" data-k="low" data-act="goods-low">' + ico('goods', 'a s') + '<span class="tx"><b>' + U.count(low.length, 'صنف واحد قارب يخلص', 'صنفان قاربا يخلصان', 'أصناف قاربت تخلص', 'صنفًا قارب يخلص') + '</b><small>' + low.slice(0, 3).map((p) => esc(p.name)).join('، ') + '</small></span>' + ic('left', 'chev') + '</button>' : '') +
+        '<div class="card day" data-k="day">' + half('blue', 'debt', 'دين اليوم', day.debt, 'purchase', 'تسجيل دين', 'sales') + half('green', 'cash', 'مقبوض اليوم', D.box.taken(day), 'payment', 'تسجيل دفعة', 'cash') + '</div>' +
+        '<div class="card quick" data-k="quick">' + corner('sales', 'receipt', 'المبيعات', 'red') + corner('deferred', 'clock', 'المؤجل', 'violet', held) + corner('shortages', 'clip', 'النواقص', 'amber', need) + corner('stats', 'chart', 'التقارير', 'cyan') + '</div>' +
+        (w.n || low.length ? '<div class="card list" data-k="asks">' +
+          (w.n ? ask('follow', 'show-clients', { f: 'follow' }, 'alert', w.over ? 'r' : 'a', U.nClients(w.n) + ' للمتابعة', [w.over ? '<span class="badt">' + U.fmt(w.over) + ' فوق السقف</span>' : '', w.late ? '<span class="waitt">' + U.fmt(w.late) + ' تأخر سدادهم</span>' : ''].filter(Boolean).join('، ')) : '') +
+          (low.length ? ask('low', 'goods-low', null, 'goods', '', U.count(low.length, 'صنف واحد قارب يخلص', 'صنفان قاربا يخلصان', 'أصناف قاربت تخلص', 'صنفًا قارب يخلص'), low.slice(0, 3).map((p) => esc(p.name)).join('، ')) : '') + '</div>' : '') +
         sec('حركات اليوم', feed.length ? '<small>' + U.nOps(feed.length) + '</small>' : '') +
         (feed.length ? list(shown.map((x) => P.saleLine(x)), '', 'today') + (feed.length > shown.length ? btn('عرض كل حركات اليوم، ' + U.fmt(feed.length), 'today-all') : '') : v.first ? UI.skeleton(4) : '<div class="card">' + UI.empty('receipt', 'لا توجد حركات اليوم', 'أول بيع أو دين أو دفعة تسجلها اليوم تظهر هنا مباشرة.') + '</div>'));
   }
@@ -36,7 +39,7 @@ UI.view('home', {
 UI.on({ 'today-all': () => { UI.top().s.all = true; UI.now(); }, 'show-clients': (d) => UI.tab('clients', { s: { f: d.f, q: '', by: d.by || '' } }) });
 
 /* ---- customers ---- */
-const SORTS = [['pinned_name', 'المثبتون أولًا', 'ثم باقي العملاء حسب الاسم', 'pin'], ['name', 'الاسم', 'ترتيب أبجدي', 'أ'], ['last', 'آخر حركة', 'الأحدث أولًا', 'clock'], ['syp_desc', 'الأعلى دينًا', 'بالسوري', 'ل.س', 'v'], ['syp_asc', 'الأقل دينًا', 'بالسوري', 'ل.س', 'v'], ['usd_desc', 'الأعلى دينًا', 'بالدولار', '$'], ['usd_asc', 'الأقل دينًا', 'بالدولار', '$'], ['try_desc', 'الأعلى دينًا', 'بالتركي', '₺', 'q'], ['try_asc', 'الأقل دينًا', 'بالتركي', '₺', 'q'], ['newest', 'الجدد أولًا', 'حسب الإضافة', 'userPlus'], ['oldest', 'القدامى أولًا', 'حسب الإضافة', 'calendar']];
+const SORTS = [['pinned_name', 'المثبتون أولًا', 'ثم باقي العملاء حسب الاسم', 'pin'], ['name', 'الاسم', 'ترتيب أبجدي', 'أ'], ['last', 'آخر حركة', 'الأحدث أولًا', 'clock'], ['syp_desc', 'الأعلى دينًا', 'بالسوري', 'ل.س', 'sy'], ['syp_asc', 'الأقل دينًا', 'بالسوري', 'ل.س', 'sy'], ['usd_desc', 'الأعلى دينًا', 'بالدولار', '$'], ['usd_asc', 'الأقل دينًا', 'بالدولار', '$'], ['try_desc', 'الأعلى دينًا', 'بالتركي', '₺'], ['try_asc', 'الأقل دينًا', 'بالتركي', '₺'], ['newest', 'الجدد أولًا', 'حسب الإضافة', 'userPlus'], ['oldest', 'القدامى أولًا', 'حسب الإضافة', 'calendar']];
 /* The Turkish pair is offered while someone still owes in it. */
 const sorts = () => { const t = L.totals().TRY > 0; return SORTS.filter((x) => t || !/^try/.test(x[0])); };
 const OLD = { debt_desc: 'usd_desc', debt_asc: 'usd_asc', purchase_desc: 'usd_desc', purchase_asc: 'usd_asc' };
@@ -112,15 +115,15 @@ UI.view('client', {
     pg.more = rows.length > s.n ? () => { s.n += 80; UI.now(); } : null; const has = owes(c), wait = D.sync.waitingPayments(c.id), id = { d: { id: c.id } };
     const place = c.area === 'outside' ? 'من خارج القرية' : 'من القرية';
     return '<header class="bar" data-k="bar">' + ib('arrowR', 'back', 'رجوع') + '<h1 class="ttl"><span class="fa">سجل العميل</span><span class="fo">' + esc(c.name) + '<small>' + pair(l.due, { sep: '&nbsp;&nbsp;&nbsp;' }) + '</small></span></h1>' + ib('file', 'client-pdf', 'كشف PDF', { ...id, off: !total }) + ib('dots', 'client-more', 'المزيد', id) + '</header>' +
-      P.sc('<section class="card hero" data-k="hero"><div class="hh">' + P.avatar(c, f, 'lg') + '<div class="tx"><b class="nm">' + esc(c.name) + '</b><small>' + (c.phone ? '<bdi dir="ltr">' + esc(c.phone) + '</bdi>' : place) + '</small></div>' +
-        (c.phone ? '<div class="calls">' + ib('phone', 'client-call', 'اتصال', id) + ib('chat', 'client-chat', 'واتساب', id) + '</div>' : S.can('clients') ? btn('إضافة رقم', 'client-edit', { ...id, cls: 'sm', ic: 'phone' }) : '') + '</div>' + P.balances(l.due, { name: 'رصيد تركي', end: S.storeOwner() ? btn('تحويل إلى دولار', 'client-fx', { ...id, cls: 'sm', ic: 'exchange' }) : '' }) +
-        (has && (f.over || f.late) ? '<p class="flag">' + (f.over ? '<span class="tag bad">فوق السقف</span><span>عليه ' + amt('USD', f.usd) + ' والسقف ' + amt('USD', f.limit) + '</span>' : '<span class="tag wait">متأخر ' + U.nDays(f.days) + '</span><span>أقدم دين لم يُسدد</span>') + '</p>' : '') + '</section>' +
+      P.sc(P.hero({ lead: P.avatar(c, f, 'lg'), nm: true, t: esc(c.name), s: c.phone ? '<bdi dir="ltr">' + esc(c.phone) + '</bdi>' : place,
+        end: c.phone ? '<span class="calls">' + ib('phone', 'client-call', 'اتصال', id) + ib('chat', 'client-chat', 'واتساب', id) + '</span>' : S.can('clients') ? btn('إضافة رقم', 'client-edit', { ...id, cls: 'sm', ic: 'phone' }) : '', body: P.balances(l.due, { name: 'رصيد تركي', end: S.storeOwner() ? btn('تحويل إلى دولار', 'client-fx', { ...id, cls: 'sm', ic: 'exchange' }) : '' }) +
+        (has && (f.over || f.late) ? '<p class="flag">' + (f.over ? '<span class="tag bad">فوق السقف</span><span>عليه ' + amt('USD', f.usd) + ' والسقف ' + amt('USD', f.limit) + '</span>' : '<span class="tag wait">متأخر ' + U.nDays(f.days) + '</span><span>أقدم دين لم يُسدد</span>') + '</p>' : '') }) +
         P.sums([['إجمالي الدين المسجل', l.buy], ['إجمالي الدفعات', l.paid, 'go']], { k: 'tot' }) +
         (wait.length || l.invalid.length ? '<div class="stackv" data-k="notes">' + wait.map((a) => UI.note('wait', 'دفعة ' + amt(a.currency, a.amount) + ' لم يؤكدها السيرفر بعد. تُحتسب تلقائيًا عند عودة الاتصال.', '<button type="button" data-act="pay-cancel" data-key2="' + esc(a.key) + '">إلغاء</button>')).join('') + (l.invalid.length ? UI.note('bad', U.count(l.invalid.length, 'دفعة واحدة غير محتسبة', 'دفعتان غير محتسبتين', 'دفعات غير محتسبة', 'دفعة غير محتسبة') + ' لأنها أكبر من الدين وقتها. راجعها في السجل.') : '') + '</div>' : '') +
         sec('كشف الحركات', (total ? '<small>' + U.nOps(total) + '</small>' : '') + (total > 8 ? ib(s.find ? 'x' : 'search', 'led-find', s.find ? 'إغلاق البحث' : 'بحث داخل السجل') : '')) +
         (s.find ? '<div data-k="find">' + fld('q', { id: 'led-q', ic: 'search', ph: 'مبلغ أو تاريخ أو بيان', v: s.q, on: 'led-q', enter: 'search' }) + '</div>' : '') +
         (rows.length ? statement(rows, s.n) : '<div class="card">' + (total ? UI.empty('search', 'لا توجد حركة مطابقة') : UI.empty('receipt', 'لا توجد حركات بعد', 'سجّل أول دين من الزر بالأسفل.')) + '</div>')) +
-      P.foot('<div class="two">' + btn('دين جديد', 'record', { cls: 'ink', ic: 'plus', d: { kind: 'purchase', id: c.id } }) + btn('دفعة', 'record', { cls: 'go', ic: 'cash', d: { kind: 'payment', id: c.id }, off: !has }) + '</div>');
+      P.foot('<div class="two">' + btn('دين جديد', 'record', { cls: 'ink', ic: 'debt', d: { kind: 'purchase', id: c.id } }) + btn('دفعة', 'record', { cls: 'go', ic: 'wallet', d: { kind: 'payment', id: c.id }, off: !has }) + '</div>');
   }
 });
 UI.input({ 'led-q': (v) => { const pg = UI.top(); pg.s.q = v; pg.s.n = 70; UI.now(); } });

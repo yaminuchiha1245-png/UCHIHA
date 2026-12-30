@@ -47,8 +47,10 @@ for (const e of ['resize', 'visibilitychange']) (e === 'resize' ? window : docum
    It types a whole code in a few hundredths of a second and then presses Enter. No person types like that, and that is how it is known.
    Keys are read by their place on the keyboard, so an Arabic layout changes nothing. */
 const GAP = 48, SURE = 3; let buf = '', last = 0, box = null, before = '', passed = 0, wait = 0;
+/* A key without a place, as some phones report it, is read by its letter or its number. */
+const byName = (e) => { const k = e.keyCode, d = '٠١٢٣٤٥٦٧٨٩'.indexOf(e.key); return /^[!-~]$/.test(e.key) ? e.key : d >= 0 ? String(d) : k >= 48 && k <= 57 ? String(k - 48) : k >= 96 && k <= 105 ? String(k - 96) : null; };
 const PLACE = { Minus: '-', Period: '.', NumpadDecimal: '.', Slash: '/', NumpadDivide: '/', Space: ' ', NumpadAdd: '+', NumpadSubtract: '-' };
-function letter(e) { const c = e.code || ''; let m = /^(?:Digit|Numpad)(\d)$/.exec(c); if (m) return e.shiftKey && c[0] === 'D' ? null : m[1]; m = /^Key([A-Z])$/.exec(c); if (m) return e.shiftKey !== e.getModifierState?.('CapsLock') ? m[1] : m[1].toLowerCase(); return PLACE[c] || null; }
+function letter(e) { const c = e.code || ''; let m = /^(?:Digit|Numpad)(\d)$/.exec(c); if (m) return e.shiftKey && c[0] === 'D' ? null : m[1]; m = /^Key([A-Z])$/.exec(c); if (m) return e.shiftKey !== e.getModifierState?.('CapsLock') ? m[1] : m[1].toLowerCase(); return PLACE[c] || (c && c !== 'Unidentified' ? null : byName(e)); }
 /* Quick fingers on the number keys are not a scanner after all: what was held back goes where it was meant to. */
 const replay = (t) => { const sh = UI.sheets[UI.sheets.length - 1], h = sh ? [sh.o, sh] : [UI.top()?.v, UI.top()]; for (const c of t) if (/[\d.]/.test(c)) h[0]?.key?.(c, h[1]); };
 const forget = () => { buf = ''; box = null; before = ''; passed = 0; clearTimeout(wait); wait = 0; };
@@ -60,7 +62,11 @@ function finish() {
 }
 document.addEventListener('keydown', (e) => {
   if (e.ctrlKey || e.altKey || e.metaKey || e.isComposing || e.repeat || D.gate?.open) return; const now = e.timeStamp, gap = now - last;
-  if (e.key === 'Enter' || e.key === 'Tab') { if (buf.length >= 4 && gap < GAP * 2) { e.preventDefault(); e.stopImmediatePropagation(); finish(); } else forget(); return; }
+  if (e.key === 'Enter' || e.key === 'Tab') {
+    if (buf.length >= 4 && gap < GAP * 2) { e.preventDefault(); e.stopImmediatePropagation(); finish(); return; }
+    /* A scanner whose Enter comes late: the code is already in, and Enter must not press whatever was touched last. */
+    if (!buf && N.last && performance.now() - N.last.at < 700) { e.preventDefault(); e.stopImmediatePropagation(); return; } forget(); return;
+  }
   if (e.key === 'Shift' || e.key === 'CapsLock') return; const ch = letter(e); if (ch === null) { forget(); return; }
   if (gap > GAP || !buf) {
     forget(); const a = document.activeElement; box = a && /^(input|textarea)$/.test(a.localName) ? a : null; before = box ? box.value : '';

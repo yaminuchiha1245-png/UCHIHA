@@ -10,20 +10,23 @@ const tpl = document.createElement('template');
 
 /* ---- small building blocks ---- */
 const ic = (n, c) => '<svg class="ic' + (c ? ' ' + c : '') + '" viewBox="0 0 24 24" aria-hidden="true">' + (window.DaftarIcons[n] || '') + '</svg>';
-/* The solid picture of a section, in two strengths of its colour; a thin line icon where there is none. */
-const mk = (n) => { const m = window.DaftarMarks[n]; return m ? '<svg class="mk" viewBox="0 0 24 24" aria-hidden="true"><g>' + m[0] + '</g><g>' + m[1] + '</g></svg>' : ic(n); };
+/* The picture of a thing, in its own colours or in the ink of a tone (r b g a v c q). Sizes: xs, s, the usual one, l. Drawn once, then kept. */
+const drawn = {};
+const pic = (n, t, c) => { const m = window.DaftarMarks[n]; if (!m) return ic(n, c); const k = n + (t || m[0]); return '<svg class="pic' + (c ? ' ' + c : '') + '" viewBox="0 0 48 48" aria-hidden="true">' + (drawn[k] || (drawn[k] = m[1](t || m[0]))) + '</svg>'; };
+const mk = (n) => pic(n, '', 'xs');
+/* The large drawing for a place with nothing in it, by the thing that would be there. */
+const ART = { search: 'find', users: 'book', user: 'book', receipt: 'slips', goods: 'shelf', box: 'done', sell: 'till', barcode: 'till', cash: 'drawer', clock: 'later', history: 'day', cloudOff: 'offline', cloud: 'shared', link: 'shared', wallet: 'purse', truck: 'van', key: 'pass', chart: 'figures', cloudUp: 'vault', store: 'street' };
+const art = (n, c) => { const f = window.DaftarArt[ART[n] || n]; return f ? '<svg class="art' + (c ? ' ' + c : '') + '" viewBox="0 0 160 120" aria-hidden="true">' + f() + '</svg>' : pic(n, '', 'l'); };
+document.body.insertAdjacentHTML('afterbegin', window.DaftarInks);
 const data = (d) => Object.entries(d || {}).map(([k, v]) => (v === undefined || v === null || v === false ? '' : ' data-' + k + '="' + esc(v) + '"')).join('');
 /* An amount. In a column that has cents, whole amounts carry a dim ".00", so the units stand under each other. */
 const amt = (cur, v, c, dot) => { const n = U.round2(v), a = U.fmt(Math.abs(n)) + (dot && Number.isInteger(n) ? '<s>.00</s>' : ''), sg = n < 0 ? '−' : ''; return '<bdi class="amt' + (c ? ' ' + c : '') + '" data-c="' + cur + '" dir="' + (cur === 'SYP' ? 'rtl"><span dir="ltr">' + sg + a + '</span> <i>ل.س</i>' : 'ltr">' + sg + '<i>' + U.CUR[cur].sym + '</i>' + a) + '</bdi>'; };
 /* Every currency there is something of; with none at all, a zero. Those after the first are quieter. */
 function pair(b, o) { o = o || {}; const show = U.CURS.filter((c) => b[c]); return (show.length ? show : [o.zero || 'SYP']).map((c, i) => amt(c, b[c] || 0, (o.cls || '') + (i && !o.sep ? ' second' : ''))).join(o.sep || ''); }
-const THINGS = new Set(['sell', 'cash', 'users', 'goods', 'truck', 'tally', 'pad', 'barcode', 'receipt', 'laptop', 'mobile', 'lock', 'cashIn', 'cashOut', 'clock']);
-const btn = (label, act, o) => { o = o || {}; return '<button type="' + (o.submit ? 'submit' : 'button') + '" class="btn' + (o.cls ? ' ' + o.cls : '') + '"' + (act ? ' data-act="' + act + '"' : '') + data(o.d) + (o.form ? ' form="' + o.form + '"' : '') + (o.off ? ' disabled' : '') + (o.k ? ' data-k="' + o.k + '"' : '') + '>' + (o.ic ? (THINGS.has(o.ic) ? mk : ic)(o.ic) : '') + '<span>' + label + '</span>' + (o.kbd ? '<kbd>' + o.kbd + '</kbd>' : '') + '</button>'; };
-const ib = (icon, act, label, o) => { o = o || {}; return '<button type="button" class="sq' + (o.cls ? ' ' + o.cls : '') + '" data-act="' + act + '"' + data(o.d) + ' aria-label="' + esc(label) + '" title="' + esc(label) + '"' + (o.off ? ' disabled' : '') + '>' + (o.mk ? mk(icon) : ic(icon)) + (o.n ? '<em class="n">' + o.n + '</em>' : o.dot ? '<em></em>' : '') + '</button>'; };
-/* A picture in its tile, in the colour of the page unless a tone is given: r red, b blue, g green, a amber, v violet, c cyan, q quiet; s is the small size.
-   A currency sign stands as a letter. */
-const known = (n) => !!(window.DaftarMarks[n] || window.DaftarIcons[n]);
-const ico = (name, tone) => '<span class="ico' + (tone ? ' ' + tone : '') + (known(name) ? '' : ' sym') + '">' + (known(name) ? mk(name) : esc(name)) + '</span>';
+const btn = (label, act, o) => { o = o || {}; return '<button type="' + (o.submit ? 'submit' : 'button') + '" class="btn' + (o.cls ? ' ' + o.cls : '') + '"' + (act ? ' data-act="' + act + '"' : '') + data(o.d) + (o.form ? ' form="' + o.form + '"' : '') + (o.off ? ' disabled' : '') + (o.k ? ' data-k="' + o.k + '"' : '') + '>' + (o.ic ? ic(o.ic) : '') + '<span>' + label + '</span>' + (o.kbd ? '<kbd>' + o.kbd + '</kbd>' : '') + '</button>'; };
+const ib = (icon, act, label, o) => { o = o || {}; return '<button type="button" class="sq' + (o.cls ? ' ' + o.cls : '') + '" data-act="' + act + '"' + data(o.d) + ' aria-label="' + esc(label) + '" data-hint="' + esc(label) + '"' + (o.off ? ' disabled' : '') + '>' + (o.mk ? mk(icon) : ic(icon)) + (o.n ? '<em class="n">' + o.n + '</em>' : o.dot ? '<em></em>' : '') + '</button>'; };
+/* The picture at the head of a row, in another ink when a tone is given; s is the small size. A small icon, or the sign of a currency, stands on a tile. */
+const ico = (name, tone) => { const t = /(?:^| )([rbgavcq])(?= |$)/.exec(tone || '')?.[1], s = / ?\bs\b/.test(tone || '') ? ' s' : ''; return window.DaftarMarks[name] ? '<span class="ico' + s + '">' + pic(name, t) + '</span>' : '<span class="ico t' + (tone ? ' ' + tone : '') + (window.DaftarIcons[name] ? '' : ' sym') + '">' + (window.DaftarIcons[name] ? ic(name) : esc(name)) + '</span>'; };
 /* One line per field, its name inside it. "pre" keeps the name in view at the start once a value is typed, "after" is a unit at the end. */
 function fld(name, o) {
   o = o || {}; const id = o.id || 'f-' + name;
@@ -32,9 +35,9 @@ function fld(name, o) {
     (o.max ? ' maxlength="' + o.max + '"' : '') + (o.on ? ' data-in="' + o.on + '"' : '') + (o.auto ? ' autocomplete="' + o.auto + '"' : ' autocomplete="off"') + (o.caps ? ' autocapitalize="characters"' : '') + (o.off ? ' disabled' : '') + ' spellcheck="false" enterkeyhint="' + (o.enter || 'done') + '"' + (o.area ? ' rows="' + (o.rows || 3) + '">' + esc(o.v) + '</textarea>' : ' value="' + esc(o.v) + '">') +
     (o.clear && o.v ? '<button type="button" class="sq mini" data-act="clear" data-for="' + id + '" aria-label="مسح">' + ic('x') + '</button>' : '') + (o.after ? '<span class="sfx">' + o.after + '</span>' : '') + (o.end || '') + '</label>';
 }
-const seg = (name, list, cur, o) => '<div class="seg' + (o && o.cls ? ' ' + o.cls : '') + '"' + (o && o.k ? ' data-k="' + o.k + '"' : '') + ' role="radiogroup"' + (o && o.label ? ' aria-label="' + esc(o.label) + '"' : '') + '>' + list.map(([k, t, off]) => '<button type="button" role="radio" aria-checked="' + (k === cur) + '" data-act="' + name + '" data-v="' + k + '"' + (off ? ' disabled' : '') + '>' + t + '</button>').join('') + '</div>';
-const toggle = (act, on, title, sub, d, pic) => '<button type="button" class="tgl" role="switch" aria-checked="' + !!on + '" data-act="' + act + '"' + data(d) + '>' + (pic ? ico(pic, 's') : '') + '<span><b>' + title + '</b>' + (sub ? '<small>' + sub + '</small>' : '') + '</span><i></i></button>';
-const empty = (icon, title, text, action) => '<div class="empty">' + ico(icon) + '<b>' + title + '</b>' + (text ? '<p>' + text + '</p>' : '') + (action || '') + '</div>';
+const seg = (name, list, cur, o) => '<div class="seg' + (o && o.cls ? ' ' + o.cls : '') + '"' + (o && o.k ? ' data-k="' + o.k + '"' : '') + ' role="radiogroup"' + (o && o.label ? ' aria-label="' + esc(o.label) + '"' : '') + '><i style="--of:' + list.length + ';--at:' + Math.max(0, list.findIndex((x) => x[0] === cur)) + '"' + (list.some((x) => x[0] === cur) ? '' : ' data-off="1"') + '></i>' + list.map(([k, t, off]) => '<button type="button" role="radio" aria-checked="' + (k === cur) + '" data-act="' + name + '" data-v="' + k + '"' + (off ? ' disabled' : '') + '>' + t + '</button>').join('') + '</div>';
+const toggle = (act, on, title, sub, d, pic) => '<button type="button" class="tgl" role="switch" aria-checked="' + !!on + '" data-act="' + act + '"' + data(d) + '>' + (pic ? ico(pic) : '') + '<span><b>' + title + '</b>' + (sub ? '<small>' + sub + '</small>' : '') + '</span><i></i></button>';
+const empty = (icon, title, text, action) => '<div class="empty">' + art(icon, 'now') + '<b>' + title + '</b>' + (text ? '<p>' + text + '</p>' : '') + (action || '') + '</div>';
 const note = (kind, text, action, k) => '<div class="note' + (kind ? ' ' + kind : '') + '"' + (k ? ' data-k="' + esc(k) + '"' : '') + '>' + ic(kind === 'good' ? 'check' : kind ? 'alert' : 'info') + '<p>' + text + '</p>' + (action || '') + '</div>';
 /* A row: a picture on the right, the words, and the money or a state at the far end. */
 function row(o) {
@@ -46,7 +49,7 @@ const list = (rows, cls, k) => '<div class="card list' + (cls ? ' ' + cls : '') 
 const strips = (rows, k) => '<div class="strips"' + (k ? ' data-k="' + k + '"' : '') + '>' + rows.join('') + '</div>';
 const sec = (title, end) => '<div class="sec"><h2>' + title + '</h2>' + (end || '') + '</div>';
 const skeleton = (n) => list(Array.from({ length: n || 6 }, (_x, i) => '<div class="row sk" data-k="sk' + i + '"><span class="ico"></span><span class="tx"><b></b><small></small></span></div>'));
-Object.assign(UI, { ic, mk, ico, data, amt, pair, btn, ib, fld, seg, toggle, empty, note, row, list, strips, sec, skeleton });
+Object.assign(UI, { ic, pic, art, mk, ico, data, amt, pair, btn, ib, fld, seg, toggle, empty, note, row, list, strips, sec, skeleton });
 
 /* ---- patching ---- */
 const keyOf = (n) => (n.nodeType === 1 ? n.getAttribute('data-k') : null);
@@ -101,7 +104,7 @@ function makePage(name, p, main) {
 }
 function drawPage(pg) {
   if (!pg) return; pg.rev = S.rev; const wide = UI.desk && !!pg.v.wide; if (pg.wide !== wide) { pg.wide = wide; pg.html = undefined; pg.bound = false; pg.el.classList.toggle('wide', wide); }
-  UI.col = UI.desk && !wide ? (pg.v.dialog ? 460 : 760) : 0; let html = (wide ? pg.v.wide : pg.v.render)(pg.p, pg.s, pg); if (UI.desk && UI.hub) html = UI.hub(pg, html); draw(pg, html); UI.col = 0; if (!pg.bound) { pg.bound = true; watchScroll(pg); } pg.v.after?.(pg);
+  UI.col = UI.desk && !wide ? (pg.v.dialog ? 460 : Math.min(760, UI.w - (UI.rail ? 122 : 300))) : 0; let html = (wide ? pg.v.wide : pg.v.render)(pg.p, pg.s, pg); if (UI.desk && UI.hub) html = UI.hub(pg, html); draw(pg, html); UI.col = 0; if (!pg.bound) { pg.bound = true; watchScroll(pg); } pg.v.after?.(pg); D.chart?.grow(pg.el);
 }
 /* Panels of the laptop view that scroll by themselves ask for more the same way: data-more names what to call on the page. */
 document.addEventListener('scroll', (e) => { const el = e.target, k = el.dataset?.more, pg = k && top(); if (!pg || !pg.mores?.[k] || el.scrollTop + el.clientHeight < el.scrollHeight - 700) return; const f = pg.mores[k]; pg.mores[k] = null; f(); }, { capture: true, passive: true });
@@ -139,11 +142,14 @@ const blur = () => { const a = document.activeElement; if (a && a !== document.b
 const NAV = [['home', 'home', 'الرئيسية', 'violet'], ['clients', 'users', 'العملاء', 'blue'], ['sell', 'sell', 'بيع', 'red'], ['goods', 'goods', 'البضاعة', 'amber'], ['cash', 'cash', 'الصندوق', 'green']];
 UI.nav = () => {
   const n = $('#nav'), main = !stack.length && !!tab && !D.gate?.open && !UI.desk; if (!n) return;
-  if (!n.firstChild) n.innerHTML = '<div>' + NAV.map(([k, i, t, c]) => '<button type="button" class="k-' + c + (k === 'sell' ? ' mid' : '') + '" data-act="' + (k === 'sell' ? 'sell' : 'tab') + '" data-v="' + k + '">' + (k === 'sell' ? '<i>' + mk(i) + '</i>' : mk(i)) + '<span>' + t + '</span></button>').join('') + '</div>';
+  if (!n.firstChild) n.innerHTML = '<div><span class="nt"><i></i><i></i></span>' + NAV.map(([k, i, t, c]) => '<button type="button" class="k-' + c + (k === 'sell' ? ' mid' : '') + '" data-act="' + (k === 'sell' ? 'sell' : 'tab') + '" data-v="' + k + '">' + (k === 'sell' ? '<i>' + ic(i) + '</i>' : mk(i)) + '<span>' + t + '</span></button>').join('') + '</div>';
+  const at = NAV.findIndex((x) => x[0] === tab), mark = n.querySelector('.nt'); if (at >= 0) { mark.className = 'nt k-' + NAV[at][3]; mark.style.setProperty('--at', at); }
   n.classList.toggle('away', !main); const badge = UI.badges?.() || {};
-  for (const b of n.querySelectorAll('button')) { const k = b.dataset.v, e = b.querySelector('em'), v = badge[k] || ''; if (k === tab) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); if (!v) e?.remove(); else if (e) { if (e.textContent !== v) e.textContent = v; } else b.insertAdjacentHTML('beforeend', '<em>' + v + '</em>'); }
+  for (const b of n.querySelectorAll('button')) { const k = b.dataset.v, e = b.querySelector('em'), v = badge[k] || ''; if (k === tab) { if (!b.hasAttribute('aria-current')) alive(b); b.setAttribute('aria-current', 'page'); } else b.removeAttribute('aria-current'); if (!v) e?.remove(); else if (e) { if (e.textContent !== v) e.textContent = v; } else b.insertAdjacentHTML('beforeend', '<em>' + v + '</em>'); }
   UI.side?.();
 };
+/* The picture of what was just chosen moves once: a note rises, a lid lifts, the bars grow. */
+const alive = UI.alive = (el) => { const p = el?.querySelector?.('.pic'); if (!p || calm()) return; p.classList.remove('now'); void p.getBoundingClientRect(); p.classList.add('now'); setTimeout(() => p.classList.remove('now'), 800); };
 UI.isTab = (name) => UI.desk || NAV.some((x) => x[0] === name && name !== 'sell');
 /* The colour a sheet opened from here takes. */
 const toneNow = () => (D.gate?.open ? 'red' : top()?.v.tone || 'violet');
@@ -159,12 +165,19 @@ UI.follow = () => { if (behind) return; behind = requestAnimationFrame(() => { b
 
 /* ---- sheets ---- */
 const sheets = [];
+/* What was pressed last. On the laptop a short list of choices opens beside it: under it where there is room, else above it, never past the edge. */
+let pressed = null; UI.press = (x) => { pressed = { ...x, t: Date.now() }; };
+function beside(box, p) {
+  const st = $('#stage').getBoundingClientRect(), a = p.el ? p.el.getBoundingClientRect() : { left: p.x, right: p.x, top: p.y, bottom: p.y }, w = box.offsetWidth, h = box.offsetHeight, keep = (v, max) => Math.round(Math.max(10, Math.min(max, v)));
+  box.style.left = keep(a.left + w + 10 <= st.width ? a.left : a.right - w, st.width - w - 10) + 'px'; box.style.top = keep(a.bottom + 6 + h <= st.height - 10 ? a.bottom + 6 : a.top - h - 6 >= 10 ? a.top - h - 6 : st.height - h - 10, st.height - h - 10) + 'px';
+}
 function sheet(o) {
-  blur(); hideToast(); const wrap = document.createElement('div'); wrap.className = 'shw k-' + (o.tone || toneNow()) + (o.side ? ' side' : ''); wrap.innerHTML = '<div class="dim" data-act="sheet-close"></div><section class="sh ' + (o.cls || '') + '" role="dialog" aria-modal="true" aria-label="' + esc(o.label || o.title || '') + '" tabindex="-1"></section>'; $('#sheets').append(wrap);
+  const at = o.menu && UI.desk && !small && pressed && Date.now() - pressed.t < 1200 && (!pressed.el || pressed.el.isConnected) ? pressed : null, from = document.activeElement?.matches?.('button:focus-visible') ? document.activeElement : null;
+  blur(); hideToast(); unhint(); const wrap = document.createElement('div'); wrap.className = 'shw k-' + (o.tone || toneNow()) + (o.side ? ' side' : '') + (at ? ' menu' : ''); wrap.innerHTML = '<div class="dim" data-act="sheet-close"></div><section class="sh ' + (o.cls || '') + '" role="dialog" aria-modal="true" aria-label="' + esc(o.label || o.title || '') + '" tabindex="-1"></section>'; $('#sheets').append(wrap);
   const box = wrap.lastChild, h = { s: o.state || {}, el: box, wrap, o, closed: false };
   h.update = () => { if (h.closed) return; const body = o.render(h.s, h); draw(h, '<header class="shh" data-k="h">' + (o.head ? o.head(h.s) : '<i class="grab"></i><div class="sht"><h2>' + (o.title || '') + (o.sub ? '<small>' + o.sub + '</small>' : '') + '</h2>' + (o.ask ? '' : ib('x', 'sheet-close', 'إغلاق')) + '</div>') + (o.bar ? o.bar(h.s) : '') + '</header><div class="shb sc" data-k="b">' + body + '</div>' + (o.foot ? '<footer class="shf" data-k="f">' + o.foot(h.s) + '</footer>' : '')); };
-  h.close = (value) => { if (h.closed) return; h.closed = true; sheets.splice(sheets.indexOf(h), 1); wrap.classList.add('out'); UI.frame(); const end = () => wrap.remove(); if (calm()) end(); else setTimeout(end, 260); blurIn(wrap); o.onClose?.(value); h.done?.(value); if (!sheets.length && tab) drawPage(top()); };
-  h.value = new Promise((r) => (h.done = r)); sheets.push(h); h.update(); drag(h); UI.frame(); if (o.focus) $(o.focus, box)?.focus({ preventScroll: true }); else box.focus({ preventScroll: true }); return h;
+  h.close = (value) => { if (h.closed) return; h.closed = true; sheets.splice(sheets.indexOf(h), 1); wrap.classList.add('out'); UI.frame(); if (UI.desk && !sheets.length && !D.gate?.open) $('#app').inert = false; if (from?.isConnected && !sheets.length) from.focus({ preventScroll: true }); const end = () => wrap.remove(); if (calm()) end(); else setTimeout(end, 260); blurIn(wrap); o.onClose?.(value); h.done?.(value); if (!sheets.length && tab) drawPage(top()); };
+  h.value = new Promise((r) => (h.done = r)); sheets.push(h); h.update(); if (at) beside(box, at); drag(h); UI.frame(); if (UI.desk) $('#app').inert = true; if (o.focus) $(o.focus, box)?.focus({ preventScroll: true }); else box.focus({ preventScroll: true }); return h;
 }
 const blurIn = (el) => { if (el.contains(document.activeElement)) document.activeElement.blur(); };
 function closeSheets() { while (sheets.length) sheets[sheets.length - 1].close(); }
@@ -198,7 +211,13 @@ function dragSide(h) {
 /* A question with one clear answer button. Resolves true only when it is pressed. */
 const confirm = (o) => sheet({ title: o.title, ask: true, render: () => (o.text ? '<p class="say">' + o.text + '</p>' : '') + '<div class="two">' + btn(o.cancel || 'رجوع', 'sheet-close') + btn(o.ok, 'sheet-yes', { cls: o.bad ? 'bad' : o.cls || 'ink', ic: o.ic }) + '</div>' }).value.then((v) => v === true);
 /* A list of choices, one under the other, or two abreast ("duo"). When one of them is in force it carries the mark. */
-const choose = (o) => sheet({ title: o.title, sub: o.sub, render: () => (o.top || '') + '<div class="opts' + (o.duo ? ' duo' : '') + '">' + o.list.map((x) => '<button type="button" class="opt" data-act="sheet-pick" data-v="' + esc(x.v) + '"' + (x.v === o.cur ? ' aria-current="true"' : '') + '>' + (x.ic ? ico(x.ic, (o.duo ? 's ' : '') + (x.box || (x.tone === 'badt' ? 'r' : x.tone === 'go' ? 'g' : ''))) : '') + '<span><b class="' + (x.tone || '') + '">' + x.t + '</b>' + (x.s ? '<small>' + x.s + '</small>' : '') + '</span>' + (o.cur !== undefined ? '<i class="ok">' + ic('check') + '</i>' : '') + '</button>').join('') + '</div>' }).value;
+const choose = (o) => sheet({ title: o.title, sub: o.sub, menu: !o.duo, render: () => (o.top || '') + '<div class="opts' + (o.duo ? ' duo' : '') + '">' + o.list.map((x) => '<button type="button" class="opt" data-act="sheet-pick" data-v="' + esc(x.v) + '"' + (x.v === o.cur ? ' aria-current="true"' : '') + '>' + (x.ic ? '<span class="ico t ' + (x.box || (x.tone === 'badt' ? 'r' : x.tone === 'go' ? 'g' : '')) + (window.DaftarIcons[x.ic] ? '">' + ic(x.ic) : ' sym">' + esc(x.ic)) + '</span>' : '') + '<span><b class="' + (x.tone || '') + '">' + x.t + '</b>' + (x.s ? '<small>' + x.s + '</small>' : '') + '</span>' + (o.cur !== undefined ? '<i class="ok">' + ic('check') + '</i>' : '') + '</button>').join('') + '</div>' }).value;
+
+/* ---- the name of a button that has only a picture: beside it, for a mouse that rests there and for the keyboard ---- */
+let hintT = null, hintEl = null; const unhint = () => { clearTimeout(hintT); if (hintEl) { hintEl.remove(); hintEl = null; } };
+const hint = (el) => { unhint(); if (!el.isConnected || !el.dataset.hint || small) return; hintEl = document.createElement('div'); hintEl.className = 'hint1'; hintEl.setAttribute('role', 'tooltip'); hintEl.textContent = el.dataset.hint; $('#stage').append(hintEl); const a = el.getBoundingClientRect(), st = $('#stage').getBoundingClientRect(), w = hintEl.offsetWidth, h = hintEl.offsetHeight; hintEl.style.left = Math.max(8, Math.min(st.width - w - 8, a.left + a.width / 2 - w / 2)) + 'px'; hintEl.style.top = (a.bottom + h + 14 < st.height ? a.bottom + 7 : a.top - h - 7) + 'px'; };
+document.addEventListener('pointerover', (e) => { if (e.pointerType !== 'mouse') return; const el = e.target.closest?.('[data-hint]'); unhint(); if (el) hintT = setTimeout(hint, 420, el); }, { passive: true });
+document.addEventListener('focusin', (e) => { if (e.target.matches?.('[data-hint]:focus-visible')) hint(e.target); }); for (const n of ['pointerdown', 'wheel', 'keydown', 'focusout']) document.addEventListener(n, unhint, { capture: true, passive: true });
 
 /* ---- toast ---- */
 let toastTimer = null, toastRun = null;
@@ -215,7 +234,7 @@ UI.on = (map) => Object.assign(acts, map); UI.input = (map) => Object.assign(inp
 const live2 = () => { UI.lastTouch = Date.now(); };
 document.addEventListener('click', (e) => {
   const el = e.target.closest('[data-act]'); if (!el || el.disabled) return; if (el.localName === 'label' || el.localName === 'button') e.preventDefault();
-  if (el.dataset.busy) return; if (el.matches('#nav button,.seg button,.tgl,.act,.qk')) D.native?.haptic('tick'); const fn = acts[el.dataset.act]; if (fn) { const n = sheets.length, r = fn(el.dataset, el, e); if (r && r.then && el.localName === 'button') busy(el, r, n); }
+  if (el.dataset.busy) return; pressed = { el, t: Date.now() }; if (el.matches('#nav button,.seg button,.tgl,.act,.qk')) D.native?.haptic('tick'); const fn = acts[el.dataset.act]; if (fn) { const n = sheets.length, r = fn(el.dataset, el, e); if (r && r.then && el.localName === 'button') busy(el, r, n); }
 });
 /* While a request runs its button shows it and ignores more taps. */
 /* A button that is still working takes no second tap. It shows a ring if that lasts, unless what it waits for is an answer in a sheet. */
@@ -264,20 +283,20 @@ window.appBack = () => { live2(); return UI.back(); };
 /* ---- around the pages: bottom navigation, the phone's own bars, and the room left for content ---- */
 UI.frame = () => { UI.nav(); D.scan?.place(); const pull = $('#pull'); if (pull && !pull.firstChild) pull.innerHTML = ic('refresh'); };
 /* ---- the stage: the phone view, or the laptop view ----
-   A wide window opens in the laptop view by itself, and either view can be asked for anywhere. On a phone the long side of the screen
+   A wide window opens in the laptop view by itself; under ROOM the sections stand in a narrow strip, and on a tablet held upright an open record slides over its list. Either view can be asked for anywhere. On a phone the long side of the screen
    becomes the width and everything is drawn a little smaller; an app that can turn its own screen turns it, a web page turns the picture. */
-const WIDE = 1000, ROOM = 1180; UI.desk = false; UI.pc = S.native()?.kind?.() === 'windows'; UI.w = window.innerWidth; UI.h = window.innerHeight; UI.col = 0;
+const WIDE = 1000, TABLET = 720, ROOM = 1180; UI.desk = false; UI.pc = S.native()?.kind?.() === 'windows'; UI.w = window.innerWidth; UI.h = window.innerHeight; UI.col = 0;
 let above = 0, below = 0, small = false, base = 0;
 /* On a phone the keyboard covers half of the laptop view. The view keeps its size then, and moves up until the box being written in is seen. */
 const lift = () => { const st = $('#stage'), was = parseFloat(st.style.top) || 0, b = document.activeElement.getBoundingClientRect().bottom - was; st.style.top = Math.min(base, Math.round(window.innerHeight - 14 - b)) + 'px'; };
 UI.stage = () => {
-  const r = document.documentElement, W = window.innerWidth, H = window.innerHeight, want = UI.pc ? null : S.data.settings?.desk, on = want === undefined || want === null ? W >= WIDE : !!want, st = $('#stage'); if (!st) return;
+  const r = document.documentElement, W = window.innerWidth, H = window.innerHeight, want = UI.pc ? null : S.data.settings?.desk, on = want === undefined || want === null ? W >= WIDE || (W >= TABLET && (H >= 560 || UI.desk)) : !!want, st = $('#stage'); if (!st) return;
   /* The laptop view stands between the phone's bars, not under them. */
   let w = W, h = on ? H - above - below : H, t = '';
-  if (on && W < WIDE) { const turn = H > W && !S.native()?.wide, long = turn ? H : W, k = Math.min(1, long / ROOM); w = Math.round(long / k); h = Math.round((turn ? W : h) / k); t = turn ? 'translate(' + W + 'px,0) rotate(90deg) scale(' + k + ')' : k < 1 ? 'scale(' + k + ')' : ''; }
-  base = on && !/rotate/.test(t) ? above : 0; st.style.cssText = t || (on && above + below) ? 'inset:auto;left:0;top:' + base + 'px;width:' + w + 'px;height:' + h + 'px;' + (t ? 'transform-origin:0 0;transform:' + t : '') : ''; UI.w = w; UI.h = h; small = !!t; r.classList.toggle('d-s', on && w < 1320); r.classList.toggle('d-l', on && w >= 1700); r.classList.toggle('d-low', on && h < 720);
+  if (on && W < TABLET) { const turn = H > W && !S.native()?.wide, long = turn ? H : W, k = Math.min(1, long / ROOM); w = Math.round(long / k); h = Math.round((turn ? W : h) / k); t = turn ? 'translate(' + W + 'px,0) rotate(90deg) scale(' + k + ')' : k < 1 ? 'scale(' + k + ')' : ''; }
+  base = on && !/rotate/.test(t) ? above : 0; st.style.cssText = t || (on && above + below) ? 'inset:auto;left:0;top:' + base + 'px;width:' + w + 'px;height:' + h + 'px;' + (t ? 'transform-origin:0 0;transform:' + t : '') : ''; UI.w = w; UI.h = h; small = !!t; UI.rail = on && w < ROOM; UI.xs = on && w < WIDE; r.classList.toggle('d-r', UI.rail); r.classList.toggle('d-xs', UI.xs); r.classList.toggle('d-s', on && w < 1320); r.classList.toggle('d-l', on && w >= 1700); r.classList.toggle('d-low', on && h < 720);
   if (on !== UI.desk) { UI.desk = on; r.classList.toggle('desk', on); closeSheets(); UI.moved?.(on); }
-  r.style.setProperty('--sat', (on ? 0 : above) + 'px'); r.style.setProperty('--sab', (on ? 0 : below) + 'px');
+  r.style.setProperty('--sat', (on ? 0 : above) + 'px'); r.style.setProperty('--sab', (on ? 0 : below) + 'px'); r.style.setProperty('--wh', h + 'px');
 };
 /* The app draws behind the status bar and the phone's navigation; the phone tells how much they cover. */
 UI.fit = (top, bottom) => {

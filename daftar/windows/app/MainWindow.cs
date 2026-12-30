@@ -47,7 +47,7 @@ namespace Uchiha.Daftar
     {
         const string Server = "https://jmluqclcwwuldwhaspgz.supabase.co", ServerKey = "sb_publishable_zhOXbcCDipCmq0TGC3kQJA_32IaYRZq";
         const string Host = "daftar.example", Home = "https://" + Host + "/index.html";
-        static readonly Color Night = Color.FromArgb(11, 14, 19);
+        static readonly Color Night = Color.FromArgb(11, 11, 13);
 
         readonly Book book;
         readonly Blocks blocks;

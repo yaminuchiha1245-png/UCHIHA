@@ -2,15 +2,22 @@
 (function () {
 'use strict';
 const D = window.Daftar, U = D.util, S = D.state, L = D.ledger, O = D.ops, UI = D.ui, esc = U.esc;
-const { ic, ico, ib, btn, amt, pair, fld, row, list, strips, sec } = UI;
+const { ic, pic, ico, ib, btn, amt, pair, fld, row, list, strips, sec } = UI;
 const P = (D.parts = {});
 
 /* ---- bars ---- */
 /* A main page opens the side menu from its corner; any other page goes back from the same place. */
 P.bar = (title, o) => { o = o || {}; return '<header class="bar" data-k="bar">' + (o.main ? ib('menu', 'drawer', 'القائمة', { cls: 'burger', dot: D.sync.issues().length > 0 }) : ib(o.x && UI.desk ? 'x' : 'arrowR', 'back', 'رجوع', { cls: 'goback' })) + '<h1 class="ttl">' + title + (o.sub ? '<small>' + o.sub + '</small>' : '') + '</h1>' + (o.end || '') + '</header>'; };
 P.sc = (html, cls) => '<div class="sc' + (cls ? ' ' + cls : '') + '" data-k="sc"><div class="in">' + html + '</div></div>';
+/* The large card of a page: a field of its colour, the picture of its thing, what it is, and then the numbers. With "act" its head opens a page.
+   o: { t, s, pic, ink, tone, lead, end, act, d, nm: a name that may take two lines, body, cls, k } */
+P.hero = (o) => { const h = (o.lead || '') + '<span class="tx"><b' + (o.nm ? ' class="nm"' : '') + '>' + o.t + (o.act ? ic('left', 'chev') : '') + '</b>' + (o.s ? '<small>' + o.s + '</small>' : '') + '</span>' + (o.end || ''); return '<section class="card hero' + (o.tone ? ' k-' + o.tone : '') + (o.pic ? ' hasp' : '') + (o.cls ? ' ' + o.cls : '') + '" data-k="' + (o.k || 'hero') + '">' + (o.pic ? '<span class="hp">' + pic(o.pic, o.ink, 'l') + '</span>' : '') + (o.act ? '<button type="button" class="hh" data-act="' + o.act + '"' + UI.data(o.d) + '>' + h + '</button>' : '<div class="hh">' + h + '</div>') + (o.body || '') + '</section>'; };
+/* Groups of a page that stand under each other on the phone, and in two columns where there is room. */
+P.grp = (html) => '<section class="grp">' + html + '</section>'; P.cols2 = (a) => '<div class="cols2">' + a.filter(Boolean).map(P.grp).join('') + '</div>';
 P.foot = (html) => '<footer class="foot" data-k="foot">' + html + '</footer>';
 /* Facts, name on the right and value on the left. Empty ones are dropped. */
+/* Records under the name of their day. at: the time of one, line: how it is drawn. */
+P.byDay = (a, at, line) => { const days = []; for (const x of a) { const d = at(x), k = U.dayKey(d); let g = days[days.length - 1]; if (!g || g.k !== k) days.push((g = { k, d, rows: [] })); g.rows.push(line(x)); } return days.map((g) => '<div class="dayh" data-k="h' + g.k + '"><b>' + U.dayName(g.d) + '</b><bdi dir="ltr">' + U.dmy(g.d) + '</bdi></div>' + list(g.rows, '', 'd' + g.k)).join(''); };
 P.facts = (rows) => '<div class="facts">' + rows.filter((r) => r && r[1] !== '' && r[1] !== null && r[1] !== undefined).map((r) => '<div' + (r[2] ? ' data-k="' + r[2] + '"' : '') + '><span>' + r[0] + '</span><b>' + r[1] + '</b></div>').join('') + '</div>';
 
 /* ---- tables ----
@@ -34,14 +41,14 @@ P.tr = (o) => { const b = o.act ? 'button' : 'div'; return '<' + b + (o.act ? ' 
 P.cell = (t, s) => '<span class="tx"><b>' + t + '</b>' + (s ? '<small>' + s + '</small>' : '') + '</span>';
 P.n = (html) => '<span class="n">' + html + '</span>';
 /* The date column: today and yesterday by name, then day and month, and the year below it when it is not this one. */
-P.date = (d) => { const k = U.daysBetween(d, new Date()); return '<span class="d">' + (k === 0 ? 'اليوم' : k === 1 ? 'أمس' : '<bdi dir="ltr">' + U.dmy(d).slice(0, 5) + '</bdi>' + (d.getFullYear() === new Date().getFullYear() ? '' : '<small>' + d.getFullYear() + '</small>')) + '</span>'; };
+P.date = (d) => { const k = U.daysBetween(d, new Date()); return '<span class="dt">' + (k === 0 ? 'اليوم' : k === 1 ? 'أمس' : '<bdi dir="ltr">' + U.dmy(d).slice(0, 5) + '</bdi>' + (d.getFullYear() === new Date().getFullYear() ? '' : '<small>' + d.getFullYear() + '</small>')) + '</span>'; };
 
 /* What was bought and what was paid, side by side: a name, then each currency on a line of its own. rows: [label, amounts, class, small print] */
 P.sums = (rows, o) => { o = o || {}; const none = '<span class="no">لا شيء</span>'; return '<div class="two"' + (o.k ? ' data-k="' + o.k + '"' : '') + '>' + rows.map((r) => '<div class="card sum"><small>' + r[0] + (r[3] ? '<em>' + r[3] + '</em>' : '') + '</small><b class="' + (r[2] || '') + '">' + (U.CURS.some((c) => r[1][c]) ? pair(r[1]) : none) + '</b></div>').join('') + '</div>'; };
 /* Records outside their customer's page: whose, what, when and who wrote it, then the amount. */
 P.signed = (e) => (e.type === 'payment' ? -1 : 1) * U.num(e.originalAmount);
 P.opState = (e) => (e.paymentStatusV195 === 'pending' ? '<span class="tag wait">بانتظار التأكيد</span>' : e.paymentStatusV195 === 'rejected' ? '<span class="tag bad">غير محتسبة</span>' : e.syncError ? '<span class="tag bad">لم تُرفع</span>' : '');
-P.opIcon = (e, s) => ico(e.type === 'payment' ? 'wallet' : e.invoiceId ? 'barcode' : 'receipt', (e.type === 'payment' ? 'g' : '') + (s ? ' s' : ''));
+P.opIcon = (e, s) => ico(e.type === 'payment' ? 'wallet' : e.invoiceId ? 'receipt' : 'debt', (e.invoiceId && e.type !== 'payment' ? 'b' : '') + (s ? ' s' : ''));
 P.opLine = (e, o) => {
   o = o || {}; const d = U.entryDate(e), pay = e.type === 'payment', me = S.currentAccount()?.name, who = S.linked() && e.createdBy && e.createdBy !== me ? '، ' + esc(e.createdBy) : '';
   return row({ k: e.id, act: 'entry', d: { id: e.id }, cls: UI.isFresh(e.id) ? 'fresh' : '', lead: P.opIcon(e), t: esc(O.client(e.clientId)?.name || 'عميل محذوف'), s: P.opState(e) + (pay ? 'دفعة' : e.invoiceId ? 'فاتورة منتجات' : esc(L.describe(e))) + '، ' + (o.date ? P.when(d) : U.time(d)) + who, m: amt(e.originalCurrency, e.originalAmount, (pay ? 'go' : '') + (o.off?.(e) ? ' dimm' : '')) });
@@ -58,7 +65,8 @@ P.balances = (b, o) => {
     (b.TRY ? '<div class="oldb" data-k="try"><span class="tx"><small>' + (o.name || 'ليرة تركية') + '</small>' + amt('TRY', b.TRY) + '</span>' + (o.end || '') + '</div>' : '');
 };
 /* The currency switch. A new record offers what the shop writes in, the one it already has, and any currency still owed ("also"). */
-P.curSeg = (act, cur, also) => { const a = U.CURS.filter((c) => c === cur || S.buyCurs().includes(c) || also?.[c] > 0); return UI.seg(act, a.map((c) => [c, U.CUR[c].sym]), cur, { cls: 'cur2' + (a.length > 2 ? ' three' : ''), label: 'العملة' }); };
+P.curs = (cur, also) => U.CURS.filter((c) => c === cur || S.buyCurs().includes(c) || also?.[c] > 0);
+P.curSeg = (act, cur, also) => { const a = P.curs(cur, also); return UI.seg(act, a.map((c) => [c, U.CUR[c].sym]), cur, { cls: 'cur2' + (a.length > 2 ? ' three' : ''), label: 'العملة' }); };
 P.when = (d) => U.dayName(d) + '، ' + U.time(d);
 /* ---- customers ---- */
 const coll = new Intl.Collator('ar');
@@ -107,7 +115,7 @@ UI.input({ 'pick-q': (v) => { const h = topSheet(); h.s.q = v; h.update(); const
 P.clientForm = (o) => {
   const c = o.id ? O.client(o.id) : null, lim = O.usualLimit();
   const h = UI.sheet({
-    title: c ? 'تعديل بيانات العميل' : 'إضافة عميل', focus: c ? '' : 'input',
+    title: c ? 'تعديل بيانات العميل' : 'إضافة عميل', tone: 'blue', focus: c ? '' : 'input',
     state: { more: !!(c && (c.address || c.whatsappOptIn)), area: c ? c.area : 'inside', pinned: !!c?.pinned, wa: !!c?.whatsappOptIn, err: null, v: c ? { ...c } : { name: o.name || '', phone: o.phone || '', debtLimit: lim || '', maxDays: 30 } },
     render: (s) => '<form class="form" data-form="client" id="cform">' + fld('name', { ic: 'user', ph: 'اسم العميل', v: s.v.name, bad: s.err?.field === 'name', enter: 'next', max: 80 }) +
       fld('phone', { ic: 'phone', ph: s.area === 'outside' ? 'رقم الهاتف' : 'رقم الهاتف، اختياري', v: s.v.phone, mode: 'tel', dir: 'ltr', bad: s.err?.field === 'phone', max: 24 }) +

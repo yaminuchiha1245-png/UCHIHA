@@ -2,7 +2,7 @@
 (function () {
 'use strict';
 const D = window.Daftar, U = D.util, S = D.state, UI = D.ui, P = D.parts, SV = D.service, esc = U.esc;
-const { ico, ib, btn, fld } = UI;
+const { pic, art, ib, btn, fld } = UI;
 const G = (D.gate = { open: false, name: '', s: {}, el: null, html: undefined });
 const screens = {}; let tick = null;
 G.show = (name, s) => { clearInterval(tick); const was = G.open && G.name; G.open = true; G.name = name; G.s = s || {}; G.html = undefined; UI.closeSheets(); UI.hideToast(); document.activeElement?.blur?.(); if (!G.el) G.el = UI.$('#gate'); G.el.hidden = false; G.draw(); UI.frame(); if (was !== name) UI.motion(G.el, 'fade'); UI.$('#app').inert = true; if (name === 'lock') autoFinger(); };
@@ -21,10 +21,12 @@ G.next = () => {
 const choices = () => { const a = S.data.accounts, se = D.sync.session(); if (!S.linked() || !se.signedIn) return a; const m = a.filter((x) => !x.remoteUserId || x.remoteUserId === se.userId); return m.length ? m : a; };
 const locked = () => { const c = choices(); return c.find((a) => a.id === S.data.activeAccountId) || c[0]; };
 /* The app's own picture, the shop, whose code is asked for, and the pad. */
+/* The book is closed: only the tabs of its sections show at the edge of the cover. */
+const EDGE = '<i class="edge" aria-hidden="true">' + ['violet', 'blue', 'red', 'amber', 'green', 'cyan'].map((c) => '<b class="k-' + c + '"></b>').join('') + '</i>';
 const mark = (small) => '<img class="mark' + (small ? ' small' : '') + '" src="img/icon.webp" alt="" width="96" height="96">';
 screens.lock = (s) => {
   const a = locked(), many = choices().length > 1, w = S.pinWait(), on = S.linked();
-  return '<div class="lock"><div class="ltop">' + mark() + '<h1>' + esc(S.data.shop.name) + '</h1>' + (on ? '<p>' + P.dot() + (navigator.onLine === false ? 'لا يوجد اتصال، والدفتر يعمل' : 'الحساب الأونلاين متصل') + '</p>' : '') + '</div>' +
+  return '<div class="lock">' + EDGE + '<div class="ltop">' + mark() + '<h1>' + esc(S.data.shop.name) + '</h1>' + (on ? '<p>' + P.dot() + (navigator.onLine === false ? 'لا يوجد اتصال، والدفتر يعمل' : 'الحساب الأونلاين متصل') + '</p>' : '') + '</div>' +
     '<' + (many ? 'button type="button" data-act="lock-who"' : 'div') + ' class="card row who"><span class="av">' + esc(U.initials(a.name)) + '</span><span class="tx"><b>' + esc(a.name) + '</b><small>' + (a.role === 'owner' ? 'صاحب المحل' : 'شريك') + '</small></span>' + (many ? '<span class="swap">تغيير</span>' : '') + '</' + (many ? 'button' : 'div') + '>' +
     '<div class="lmid">' + P.dots(s.v.length, a.pinLen, s.bad) + '<p class="err" role="alert">' + (w ? 'محاولات كثيرة. انتظر ' + U.count(w, 'ثانية', 'ثانيتين', 'ثوانٍ', 'ثانية') : s.bad ? 'الرمز غير صحيح' : '<span>أدخل رمز القفل</span>') + '</p></div>' + P.pinPad(D.native.has('requestBiometric')) +
     '<div class="lend">' + (a.pinLen ? '' : btn('فتح', 'lock-open', { cls: 'ink', ic: 'unlock', off: s.v.length < 4 || w > 0 })) + '</div></div>';
@@ -49,7 +51,7 @@ UI.on({
 });
 
 /* ---- choosing a PIN: typed twice ---- */
-screens.newpin = (s) => '<div class="lock np"><div class="ltop">' + ico(s.first ? 'check' : 'lock') + '<h1>' + (s.first ? 'اكتبه مرة ثانية' : s.partner ? 'اختر رمزًا لهذا الجهاز' : 'اختر رمز القفل') + '</h1><p>' + (s.first ? 'للتأكد من الرمز' : s.partner ? 'ارتبط الجهاز بمتجر ' + esc(S.data.shop.name) : '4 أرقام أو أكثر') + '</p></div><div class="lmid">' + P.dots(s.v.length, s.first ? s.first.length : 4, s.bad) + '<p class="err" role="alert">' + (s.bad ? 'الرمزان مختلفان. اختر الرمز من جديد.' : '') + '</p></div>' + P.pinPad(false) + '<div class="lend">' + (s.first ? '' : btn('متابعة', 'pin-next', { cls: 'ink', ic: 'check', off: s.v.length < 4 })) + '</div></div>';
+screens.newpin = (s) => '<div class="lock np">' + EDGE + '<div class="ltop"><span class="ico">' + pic(s.first ? 'shield' : 'lock', s.first ? 'g' : 'r', 'now') + '</span><h1>' + (s.first ? 'اكتبه مرة ثانية' : s.partner ? 'اختر رمزًا لهذا الجهاز' : 'اختر رمز القفل') + '</h1><p>' + (s.first ? 'للتأكد من الرمز' : s.partner ? 'ارتبط الجهاز بمتجر ' + esc(S.data.shop.name) : '4 أرقام أو أكثر') + '</p></div><div class="lmid">' + P.dots(s.v.length, s.first ? s.first.length : 4, s.bad) + '<p class="err" role="alert">' + (s.bad ? 'الرمزان مختلفان. اختر الرمز من جديد.' : '') + '</p></div>' + P.pinPad(false) + '<div class="lend">' + (s.first ? '' : btn('متابعة', 'pin-next', { cls: 'ink', ic: 'check', off: s.v.length < 4 })) + '</div></div>';
 function newKey(k, s) { s.bad = false; if (k === 'del') s.v = s.v.slice(0, -1); else if (k === 'clear') s.v = ''; else if (k === 'Enter') { pinNext(); return; } else if (/^\d$/.test(k) && s.v.length < 8) s.v += k; G.draw(); if (s.first && s.v.length === s.first.length) setTimeout(pinNext, 60); }
 function pinNext() {
   const s = G.s; if (s.v.length < 4) return; if (!s.first) { s.first = s.v; s.v = ''; G.draw(); return; }
@@ -60,10 +62,10 @@ UI.on({ 'pin-next': pinNext });
 
 /* ---- activation ---- */
 const support = (t) => D.native.whatsapp(SV.PHONE, t);
-screens.activate = (s) => '<div class="gsc sc"><div class="ghead">' + (s.canClose ? ib('arrowR', 'gate-close', 'رجوع') : '') + '</div><div class="gbox">' + mark() + '<h1>دفتر الديون</h1><p class="say">أدخل كود التفعيل، أو كود الشريك الذي أعطاك إياه صاحب المحل.</p>' +
+screens.activate = (s) => '<div class="gsc sc"><div class="ghead">' + (s.canClose ? ib('arrowR', 'gate-close', 'رجوع') : '') + '</div><div class="gbox">' + art('street', 'wide now') + '<h1>دفتر الديون</h1><p class="say">أدخل كود التفعيل، أو كود الشريك الذي أعطاك إياه صاحب المحل.</p>' +
   '<form class="form" data-form="activate">' + fld('code', { ic: 'key', ph: 'كود التفعيل', v: s.code || '', dir: 'ltr', caps: true, max: 80, bad: !!s.err }) + (s.err ? '<p class="err" role="alert">' + s.err + '</p>' : '') + btn('تفعيل', '', { submit: true, cls: 'ink', ic: 'check' }) + '</form>' +
   btn('طلب كود عبر واتساب', 'gate-ask', { ic: 'chat' }) + (SV.TEST && !S.data.setupDone && !S.readFailed ? btn('تجربة بدون كود', 'gate-try', { ic: 'eye' }) : '') + (S.data.setupDone && !S.readFailed && !s.canClose ? btn('متابعة إلى سجلاتي الحالية', 'gate-go', { cls: 'text' }) : '') + (SV.licensed() ? btn('النسخ الاحتياطية المحفوظة', 'gate-backups', { cls: 'text' }) : '') +
-  '</div><p class="gfoot"><b dir="ltr">UCHIHA</b><bdi dir="ltr">+963 942 586 044</bdi></p></div>';
+  '</div><p class="gfoot"><b dir="ltr">UCHIHA<i>_</i></b><bdi dir="ltr">+963 942 586 044</bdi></p></div>';
 UI.form({
   activate: async (v) => {
     const s = G.s; s.code = v.code; s.err = ''; if (!v.code.trim()) { s.err = 'اكتب الكود أولًا.'; G.draw(); return; } G.draw();
@@ -82,14 +84,14 @@ async function partner(info, s) {
   const r = await SV.joinAsPartner(info); if (!r.ok) { s.err = r.error; G.draw(); return; } if (S.data.accounts.some((a) => a.cloudPartner && !a.pinHash)) G.show('newpin', { partner: true, v: '', first: '' }); else { UI.toast('ارتبط الجهاز بالمتجر', { good: true }); G.next(); } D.sync.schedule(100);
 }
 /* ---- first setup ---- */
-screens.setup = (s) => '<div class="gsc sc"><div class="ghead"></div><div class="gbox">' + ico('store') + '<h1>بيانات المحل</h1><p class="say">اسم المحل يظهر في كشوف الحساب والرسائل. تقدر تغيّره بأي وقت.</p><form class="form" data-form="setup">' + fld('shop', { ic: 'store', ph: 'اسم المحل', v: s.shop ?? (SV.meta().role === 'owner' ? '' : SV.meta().label || ''), bad: s.bad === 'shop', enter: 'next', max: 100 }) + fld('owner', { ic: 'user', ph: 'اسمك', v: s.owner || '', bad: s.bad === 'owner', max: 100 }) + (s.err ? '<p class="err" role="alert">' + s.err + '</p>' : '') + btn('متابعة', '', { submit: true, cls: 'ink', ic: 'check' }) + '</form>' + btn('استعادة دفتر سابق', 'gate-restore', { ic: 'history' }) + '</div></div>';
+screens.setup = (s) => '<div class="gsc sc"><div class="ghead"></div><div class="gbox">' + art('book', 'now') + '<h1>بيانات المحل</h1><p class="say">اسم المحل يظهر في كشوف الحساب والرسائل. تقدر تغيّره بأي وقت.</p><form class="form" data-form="setup">' + fld('shop', { ic: 'store', ph: 'اسم المحل', v: s.shop ?? (SV.meta().role === 'owner' ? '' : SV.meta().label || ''), bad: s.bad === 'shop', enter: 'next', max: 100 }) + fld('owner', { ic: 'user', ph: 'اسمك', v: s.owner || '', bad: s.bad === 'owner', max: 100 }) + (s.err ? '<p class="err" role="alert">' + s.err + '</p>' : '') + btn('متابعة', '', { submit: true, cls: 'ink', ic: 'check' }) + '</form>' + btn('استعادة دفتر سابق', 'gate-restore', { ic: 'history' }) + '</div></div>';
 function create(v, pin) { const f = S.normalize(S.base()), a = { id: U.uid('ACC'), name: v.owner.trim(), role: 'owner', pinHash: '', permissions: { purchase: true, payment: true, clients: true } }; f.setupDone = true; f.shop.name = v.shop.trim(); f.accounts = [a]; f.activeAccountId = a.id; S.data = f; S.setPin(a, pin); a.pinLen = pin.length; D.ledger.changed(); S.touch(); S.flush(); S.account = a.id; S.audit('إنشاء الدفتر', 'إعداد التطبيق لأول مرة'); enter(a, ''); }
 
 /* ---- the saved book could not be read ---- */
-screens.recover = () => '<div class="gsc sc"><div class="ghead"></div><div class="gbox">' + ico('alert', 'a') + '<h1>الدفتر يحتاج استعادة</h1><p class="say">لم نستطع قراءة الملف المحفوظ على الجهاز، فأوقفنا الكتابة فوقه. اختر نسخة احتياطية لنفتح منها الدفتر.</p>' + btn('اختيار ملف نسخة احتياطية', 'gate-file', { cls: 'ink', ic: 'upload' }) + btn('النسخ المحفوظة في الخدمة', SV.licensed() ? 'gate-backups' : 'gate-activate', { ic: 'history' }) + btn('تواصل مع الإدارة', 'gate-help', { ic: 'headset' }) + '</div></div>';
+screens.recover = () => '<div class="gsc sc"><div class="ghead"></div><div class="gbox">' + art('vault', 'now') + '<h1>الدفتر يحتاج استعادة</h1><p class="say">لم نستطع قراءة الملف المحفوظ على الجهاز، فأوقفنا الكتابة فوقه. اختر نسخة احتياطية لنفتح منها الدفتر.</p>' + btn('اختيار ملف نسخة احتياطية', 'gate-file', { cls: 'ink', ic: 'upload' }) + btn('النسخ المحفوظة في الخدمة', SV.licensed() ? 'gate-backups' : 'gate-activate', { ic: 'history' }) + btn('تواصل مع الإدارة', 'gate-help', { ic: 'headset' }) + '</div></div>';
 
 /* ---- backups kept by the service ---- */
-P.backupLines = (a, act) => UI.list(a.map((b) => UI.row({ k: b.id, act, d: { id: b.id }, lead: ico('history', 'q'), t: U.dayName(b.created_at) + '، ' + U.time(b.created_at), s: esc(b.summary?.shop || 'دفتر الديون') + '، ' + U.nClients(Number(b.summary?.clients) || 0) + ' و' + U.nOps(Number(b.summary?.entries) || 0), end: '<span class="swap">' + (act === 'copy-support' ? 'استخراج' : 'استعادة') + '</span>' })));
+P.backupLines = (a, act) => UI.list(a.map((b) => UI.row({ k: b.id, act, d: { id: b.id }, lead: UI.ico('history'), t: U.dayName(b.created_at) + '، ' + U.time(b.created_at), s: esc(b.summary?.shop || 'دفتر الديون') + '، ' + U.nClients(Number(b.summary?.clients) || 0) + ' و' + U.nOps(Number(b.summary?.entries) || 0), end: '<span class="swap">' + (act === 'copy-support' ? 'استخراج' : 'استعادة') + '</span>' })));
 screens.backups = (s) => '<div class="gsc sc"><div class="ghead">' + ib('arrowR', 'gate-back', 'رجوع') + '<h1>النسخ الاحتياطية</h1></div><div class="in">' + (s.err ? UI.empty('cloudOff', s.err, '', btn('إعادة المحاولة', 'gate-reload', { ic: 'refresh' })) : !s.list ? UI.skeleton(5) : s.list.length ? P.backupLines(s.list, 'gate-pick') : UI.empty('history', 'لا توجد نسخ محفوظة', 'اختر ملفًا من الجهاز إذا كان عندك نسخة.', btn('اختيار ملف', 'gate-file', { ic: 'upload' }))) + '</div></div>';
 async function loadBackups() { const s = G.s; s.err = ''; s.list = null; G.draw(); const r = await SV.call('backups'); if (G.s !== s) return; if (r.ok) s.list = r.backups || []; else s.err = SV.errorText(r); G.draw(); }
 /* Shows what is inside a copy before it replaces anything. */

@@ -61,7 +61,7 @@ public class MainActivity extends Activity {
     private static final String RATES = "https://lirascope.syria-cloud.sy/api/v1/rates/";
     private static final String CHANNEL = "debt_alerts";
     private static final int PICK_BACKUP = 4107, PICK_COPY = 4112, PHOTO = 4312;
-    private static final int NIGHT = Color.rgb(11, 14, 19);
+    private static final int NIGHT = Color.rgb(11, 11, 13);
 
     private final Keys keys = new Keys();
     /** Shop requests may overlap, so a slow one does not hold up the others. The service and files are handled one at a time, in order. */

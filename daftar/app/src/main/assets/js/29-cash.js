@@ -4,7 +4,7 @@
 const D = window.Daftar, U = D.util, S = D.state, L = D.ledger, O = D.ops, UI = D.ui, P = D.parts, X = D.box, esc = U.esc;
 const { ico, ib, btn, amt, pair, fld, row, list, sec } = UI;
 const topSheet = () => UI.sheets[UI.sheets.length - 1], shift = (k, n) => { const d = U.toDate(k); d.setDate(d.getDate() + n); return U.dayKey(d); };
-const KIND = { in: ['إضافة للصندوق', 'cashIn', 'c'], out: ['مصروف أو سحب', 'cashOut', 'r'], back: ['إرجاع بيع', 'undo', 'r'], open: ['رصيد أول اليوم', 'wallet', 'q'] };
+const KIND = { in: ['إضافة للصندوق', 'cashIn', 'g'], out: ['مصروف أو سحب', 'cashOut', 'r'], back: ['إرجاع بيع', 'undo', 'r'], open: ['رصيد أول اليوم', 'wallet', 'q'] };
 /* One line of the box, whatever it was. */
 P.boxLine = (x) => {
   if (x.k === 'sale') return P.saleLine({ at: x.at, k: 'cash', s: x.s });
@@ -13,7 +13,7 @@ P.boxLine = (x) => {
   const r = x.r, k = KIND[x.k] || KIND.out, minus = x.k === 'out' || x.k === 'back'; return row({ k: r.id, act: 'box-open', d: { id: r.id }, cls: UI.isFresh(r.id) ? 'fresh' : '', lead: ico(k[1], k[2]), t: esc(r.note || k[0]), s: (r.note ? k[0] + '، ' : '') + U.time(r.at) + (S.linked() && r.by ? '، ' + esc(r.by) : ''), m: amt(r.cur, minus ? -r.amount : r.amount, minus ? 'badt' : x.k === 'in' ? 'go' : '') });
 };
 P.boxSums = (t) => '<div class="facts ledger" data-k="sums">' + [['مبيعات مقبوضة', t.sales, 'go', t.ns], ['دفعات العملاء', t.pays, 'go', t.np], ['إضافات', t.in, 'go', 0], ['مصاريف وسحب', t.out, 'badt', t.no], ['رصيد أول اليوم', t.open, '', 0]].filter((r) => U.CURS.some((c) => r[1][c])).map((r) => '<div><span>' + r[0] + (r[3] ? ' <small>' + U.fmt(r[3]) + '</small>' : '') + '</span><b class="' + r[2] + '">' + pair(r[1], { sep: '&nbsp;&nbsp;' }) + '</b></div>').join('') + '</div>';
-P.boxHero = (t, k) => '<section class="card hero k-green" data-k="hero"><div class="hh">' + ico('cash') + '<div class="tx"><b>' + (k === U.today() ? 'في الصندوق الآن' : 'صندوق ' + U.dayName(k)) + '</b><small>' + (U.CURS.some((c) => t.open[c]) ? 'مع رصيد أول اليوم' : 'ما دخل ناقص ما طلع') + '</small></div></div>' + P.balances(t.left) + '</section>';
+P.boxHero = (t, k) => P.hero({ tone: 'green', pic: 'cash', t: k === U.today() ? 'في الصندوق الآن' : 'صندوق ' + U.dayName(k), s: U.CURS.some((c) => t.open[c]) ? 'مع رصيد أول اليوم' : 'ما دخل ناقص ما طلع', body: P.balances(t.left) });
 P.dayStep = (k, act) => '<div class="stepper" data-k="step">' + ib('right', act, 'اليوم السابق', { d: { n: -1 } }) + '<b class="card">' + U.dayName(k) + (U.daysBetween(k, new Date()) < 2 ? '' : ' <small dir="ltr">' + U.dmy(k).slice(0, 5) + '</small>') + '</b>' + ib('left', act, 'اليوم التالي', { d: { n: 1 }, off: k >= U.today() }) + '</div>';
 UI.view('cash', {
   tone: 'green', pull: true, state: () => ({ day: '', n: 40 }),
@@ -21,7 +21,7 @@ UI.view('cash', {
     const k = s.day || U.today(), t = X.day(k), now = k === U.today(), any = U.CURS.some((c) => t.debt[c]); pg.more = t.rows.length > s.n ? () => { s.n += 60; UI.now(); } : null;
     return P.bar('الصندوق', { main: true, end: ib('dots', 'box-menu', 'المزيد') }) +
       P.sc(P.dayStep(k, 'box-day') + P.boxHero(t, k) + (now ? '<div class="two" data-k="acts">' + btn('مصروف أو سحب', 'box-out', { cls: 'tint k-red', ic: 'cashOut' }) + btn('إضافة مبلغ', 'box-in', { cls: 'tint', ic: 'cashIn' }) + '</div>' : '') +
-        (t.rows.length ? P.boxSums(t) : '') + (any ? '<button type="button" class="card strip" data-k="debt" data-act="menu-go" data-to="sales">' + ico('users', 'b s') + '<span class="tx"><b>انسجّل دين ' + pair(t.debt, { sep: ' و ' }) + '</b><small>لا يدخل في الصندوق حتى يندفع</small></span>' + UI.ic('left', 'chev') + '</button>' : '') +
+        (t.rows.length ? P.boxSums(t) : '') + (any ? '<button type="button" class="card strip" data-k="debt" data-act="menu-go" data-to="sales">' + ico('debt') + '<span class="tx"><b>انسجّل دين ' + pair(t.debt, { sep: ' و ' }) + '</b><small>لا يدخل في الصندوق حتى يندفع</small></span>' + UI.ic('left', 'chev') + '</button>' : '') +
         sec('حركة الصندوق', t.rows.length ? '<small>' + U.nOps(t.rows.length) + '</small>' : '') + (t.rows.length ? list(t.rows.slice(0, s.n).map(P.boxLine), '', 'rows') : '<div class="card">' + UI.empty('cash', now ? 'الصندوق فاضي اليوم' : 'لا حركة في هذا اليوم', now ? 'كل بيع مقبوض وكل دفعة من عميل تدخل هنا وحدها.' : '') + '</div>'));
   }
 });

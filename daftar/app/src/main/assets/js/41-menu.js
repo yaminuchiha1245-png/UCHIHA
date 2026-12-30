@@ -2,7 +2,7 @@
 (function () {
 'use strict';
 const D = window.Daftar, U = D.util, S = D.state, UI = D.ui, P = D.parts, SV = D.service, esc = U.esc;
-const { ic, ib, btn } = UI;
+const { ib, btn } = UI;
 /* Everything that has no place of its own on the bottom bar: [page, picture, name, colour]. The laptop view lists the same places. */
 const PLACES = (D.places = {
   sales: ['receipt', 'سجل المبيعات', 'red'], stats: ['chart', 'التقارير', 'cyan'], deferred: ['clock', 'المؤجل', 'violet'], shortages: ['clip', 'نواقص المحل', 'amber'], paylog: ['wallet', 'سجل الدفعات', 'green'], rates: ['exchange', 'سعر الصرف', 'cyan'],
@@ -43,11 +43,11 @@ P.changePin = async () => {
   D.gate.show('newpin', { v: '', first: '', cancel: true, done: (pin) => { S.setPin(a, pin); a.pinLen = pin.length; S.audit('تغيير رمز القفل', ''); S.touch(); S.flush(); D.gate.hide(); UI.toast('تغيّر رمز القفل', { good: true }); } });
 };
 UI.view('service', {
-  tone: 'amber',
+  tone: 'amber', cls: 'duo',
   render() {
     const m = SV.meta(), on = SV.active();
-    return P.bar('التفعيل') + P.sc((SV.licensed() ? P.facts([['الحالة', on ? '<span class="go">مفعّل</span>' : '<span class="badt">موقوف</span>'], ['باسم', esc(m.label || '')], ['الصلاحية', m.expires_at ? 'حتى ' + U.dmy(m.expires_at) : 'دائمة'], ['رقم الترخيص', '<bdi dir="ltr">' + esc(String(m.license_id || '').slice(0, 8)) + '</bdi>'], ['إصدار التطبيق', '<bdi dir="ltr">' + SV.APP + '</bdi>']]) : UI.note('', 'هذا الجهاز غير مفعّل على خدمة النسخ والدعم. دفترك يعمل كالمعتاد.')) +
-      btn(SV.licensed() ? 'إدخال كود آخر' : 'إدخال كود التفعيل', 'gate-activate', { cls: SV.licensed() ? '' : 'ink', ic: 'key' }) + btn('تواصل مع الإدارة', 'support', { ic: 'headset' }));
+    return P.bar('التفعيل') + P.sc(P.hero({ k: 'state', pic: 'key', tone: on ? 'amber' : 'slate', nm: true, t: on ? 'التطبيق مفعّل' : SV.licensed() ? 'التفعيل موقوف' : 'هذا الجهاز غير مفعّل', s: on ? 'باسم ' + esc(m.label || '') : 'دفترك يعمل كالمعتاد، والنسخ والدعم يحتاجان كودًا' }) + P.cols2([(SV.licensed() ? P.facts([['الصلاحية', m.expires_at ? 'حتى ' + U.dmy(m.expires_at) : 'دائمة'], ['رقم الترخيص', '<bdi dir="ltr">' + esc(String(m.license_id || '').slice(0, 8)) + '</bdi>'], ['إصدار التطبيق', '<bdi dir="ltr">' + SV.APP + '</bdi>']]) : P.facts([['إصدار التطبيق', '<bdi dir="ltr">' + SV.APP + '</bdi>']])),
+      btn(SV.licensed() ? 'إدخال كود آخر' : 'إدخال كود التفعيل', 'gate-activate', { cls: SV.licensed() ? '' : 'ink', ic: 'key' }) + btn('تواصل مع الإدارة', 'support', { ic: 'headset' })]));
   }
 });
 })();
