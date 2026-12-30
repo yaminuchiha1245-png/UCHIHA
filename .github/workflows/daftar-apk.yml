@@ -46,6 +46,12 @@ jobs:
           node tests/share.test.cjs
           node tests/faults.test.cjs
           node tests/screens.test.cjs
+          # every drawing exists once; every button has a name and answers the keyboard; every word reads at WCAG AA
+          node tests/names.test.cjs
+          node tests/keys.test.cjs 1366x768
+          node tests/keys.test.cjs 390x844
+          node tests/contrast.cjs 1366x768
+          node tests/contrast.cjs 390x844
           node preview/build.cjs
           node tests/preview.test.cjs
 
