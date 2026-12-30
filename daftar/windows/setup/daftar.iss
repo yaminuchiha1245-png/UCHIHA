@@ -6,13 +6,13 @@
   #define Title "دفتر تجريبي"
   #define Folder "Daftar-Trial"
   #define Id "{{6E0B7B0B-7F0E-4E0B-9B53-2A9B3C4C7D11}"
-  #define File "Daftar-Setup-" + Version + "-TEST"
+  #define Output "Daftar-Setup-" + Version + "-TEST"
   #define Mark "UCHIHA.Daftar.Trial"
 #else
   #define Title "دفتر الديون"
   #define Folder "Daftar"
   #define Id "{{B4D1A6B2-93C5-4B62-8E0B-5B2A7C6D9F20}"
-  #define File "Daftar-Setup-" + Version
+  #define Output "Daftar-Setup-" + Version
   #define Mark "UCHIHA.Daftar"
 #endif
 
@@ -33,7 +33,7 @@ SetupIconFile=..\app\daftar.ico
 UninstallDisplayIcon={app}\Daftar.exe
 UninstallDisplayName={#Title}
 OutputDir=out
-OutputBaseFilename={#File}
+OutputBaseFilename={#Output}
 Compression=lzma2/ultra64
 SolidCompression=yes
 WizardStyle=modern

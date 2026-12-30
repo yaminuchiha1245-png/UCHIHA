@@ -3,7 +3,7 @@ name: Daftar APK
 on:
   push:
     branches: ['daftar/**']
-    paths: ['daftar/**', '.github/workflows/daftar-apk.yml']
+    paths: ['daftar/**', '!daftar/windows/**', '!daftar/design/**', '!daftar/tests/windows.test.cjs', '!daftar/tests/server.cjs', '.github/workflows/daftar-apk.yml']
   workflow_dispatch:
 
 permissions:
