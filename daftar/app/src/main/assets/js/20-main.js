@@ -22,7 +22,7 @@ UI.view('home', {
   tone: 'violet', pull: true, state: () => ({ all: false }),
   render(_p, s) {
     const v = D.sync.statusView(), w = attention(), k = U.today(), day = D.box.day(k), feed = P.feed(k), shown = s.all ? feed : feed.slice(0, 10), held = S.data.deferred.length + D.sync.waitingPayments().length, need = S.data.shortages.filter((x) => x.status !== 'bought').length, tot = L.totals(), low = D.goods.short(), ok = v.state === 'ok' || v.state === 'local';
-    return P.bar(esc(S.data.shop.name), { main: true, sub: v.state === 'ok' ? P.dot() + 'متصل' : '', end: ib('laptop', 'desk-on', 'وضع اللابتوب', { mk: true, cls: 'tint k-cyan' }) }) +
+    return P.bar(esc(S.data.shop.name), { main: true, sub: v.state === 'ok' ? P.dot() + 'متصل' : '', end: UI.pc ? '' : ib('laptop', 'desk-on', 'وضع اللابتوب', { mk: true, cls: 'tint k-cyan' }) }) +
       P.sc('<section class="card hero k-red" data-k="hero"><div class="hh">' + ico('users') + '<div class="tx"><b>ديون العملاء</b><small>' + (v.first ? 'نجلب الدفتر' : w.owe ? U.nClients(w.owe) + ' عليهم دين' : 'لا يوجد دين على أحد') + '</small></div>' + (w.owe ? btn('عرضهم', 'show-clients', { cls: 'sm', d: { f: 'due' } }) : '') + '</div>' + P.balances(tot, { cls: v.first ? 'soon' : '', name: 'رصيد تركي على ' + U.nClients(S.data.clients.filter((c) => L.of(c.id).due.TRY > 0).length), end: btn('عرضهم', 'show-clients', { cls: 'sm', d: { f: 'due', by: 'try_desc' } }) }) + '</section>' +
         (ok ? '' : strip(v)) +
         '<div class="two" data-k="day">' + half('blue', 'users', 'دين اليوم', day.debt, 'purchase', 'تسجيل دين', 'sales') + half('green', 'cash', 'مقبوض اليوم', D.box.taken(day), 'payment', 'تسجيل دفعة', 'cash') + '</div>' +

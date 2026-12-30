@@ -68,6 +68,13 @@ namespace Uchiha.Daftar
             catch (Exception e) { Log(e); }
         }
 
+        /* Opens the folder with this file marked in it. */
+        public static void Show(string file)
+        {
+            try { System.Diagnostics.Process.Start("explorer.exe", "/select,\"" + file + "\""); }
+            catch (Exception e) { Log(e); }
+        }
+
         public static bool Ask(string text)
         {
             return MessageBox.Show(text, Title, MessageBoxButtons.OKCancel, MessageBoxIcon.Information, MessageBoxDefaultButton.Button1, MessageBoxOptions.RightAlign | MessageBoxOptions.RtlReading) == DialogResult.OK;

@@ -64,6 +64,8 @@
     window.Android.blockList = () => JSON.stringify(Object.keys(store).filter((k) => k.startsWith(B)).map((k) => k.slice(B.length))); window.Android.blockClear = () => { for (const k of Object.keys(store)) if (k.startsWith(B)) store.removeItem(k); return true; };
     if (cfg.memBlocks) { const M = new Map(Object.entries(cfg.blocks || {})); window.Android.blockSave = (k, v) => { M.set(k, v); calls.blocks = (calls.blocks || 0) + 1; return true; }; window.Android.blockLoad = (k) => M.get(k) || ''; window.Android.blockList = () => JSON.stringify([...M.keys()]); } /* a shop too big for this browser's own store */
     window.Android.scanShow = (...a) => note('scanShow', ...a); window.Android.scanHide = () => note('scanHide'); window.Android.scanTorch = (on) => note('scanTorch', on); if (cfg.wide !== false) window.Android.wide = (on) => note('wide', on);
+    /* A computer: what only a phone has is not there. */
+    if (cfg.pc) { window.Android.kind = () => 'windows'; for (const k of ['scanShow', 'scanHide', 'scanTorch', 'scanBarcode', 'wide', 'haptic', 'requestBiometric']) delete window.Android[k]; }
     /* A computer with printers. */
     if (cfg.printers) { window.Android.printers = () => JSON.stringify({ list: cfg.printers, now: cfg.printers[0] }); window.Android.printImage = (b64, name, mm) => { note('printImage', name, mm); window.__slip = b64; defer(() => window.onPrinted && window.onPrinted(!cfg.noPaper, cfg.noPaper || '')); }; }
   }

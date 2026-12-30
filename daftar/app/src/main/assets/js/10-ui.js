@@ -266,12 +266,12 @@ UI.frame = () => { UI.nav(); D.scan?.place(); const pull = $('#pull'); if (pull 
 /* ---- the stage: the phone view, or the laptop view ----
    A wide window opens in the laptop view by itself, and either view can be asked for anywhere. On a phone the long side of the screen
    becomes the width and everything is drawn a little smaller; an app that can turn its own screen turns it, a web page turns the picture. */
-const WIDE = 1000, ROOM = 1180; UI.desk = false; UI.w = window.innerWidth; UI.h = window.innerHeight; UI.col = 0;
+const WIDE = 1000, ROOM = 1180; UI.desk = false; UI.pc = S.native()?.kind?.() === 'windows'; UI.w = window.innerWidth; UI.h = window.innerHeight; UI.col = 0;
 let above = 0, below = 0, small = false, base = 0;
 /* On a phone the keyboard covers half of the laptop view. The view keeps its size then, and moves up until the box being written in is seen. */
 const lift = () => { const st = $('#stage'), was = parseFloat(st.style.top) || 0, b = document.activeElement.getBoundingClientRect().bottom - was; st.style.top = Math.min(base, Math.round(window.innerHeight - 14 - b)) + 'px'; };
 UI.stage = () => {
-  const r = document.documentElement, W = window.innerWidth, H = window.innerHeight, want = S.data.settings?.desk, on = want === undefined || want === null ? W >= WIDE : !!want, st = $('#stage'); if (!st) return;
+  const r = document.documentElement, W = window.innerWidth, H = window.innerHeight, want = UI.pc ? null : S.data.settings?.desk, on = want === undefined || want === null ? W >= WIDE : !!want, st = $('#stage'); if (!st) return;
   /* The laptop view stands between the phone's bars, not under them. */
   let w = W, h = on ? H - above - below : H, t = '';
   if (on && W < WIDE) { const turn = H > W && !S.native()?.wide, long = turn ? H : W, k = Math.min(1, long / ROOM); w = Math.round(long / k); h = Math.round((turn ? W : h) / k); t = turn ? 'translate(' + W + 'px,0) rotate(90deg) scale(' + k + ')' : k < 1 ? 'scale(' + k + ')' : ''; }

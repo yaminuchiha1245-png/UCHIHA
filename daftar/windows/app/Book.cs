@@ -22,20 +22,38 @@ namespace Uchiha.Daftar
             }
         }
 
-        /* A virus scanner may hold a new file for a moment, so this is tried again for up to a second. */
+        [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)] static extern bool MoveFileEx(string from, string to, int how);
+
+        /* One name changes in one step, so there is never a moment without a file. A virus scanner may hold a new file
+           for a moment, so this is tried again for up to a second. */
         public static void Move(string from, string to)
         {
-            for (int i = 0; ; i++)
+            for (int i = 0; !MoveFileEx(from, to, 1 | 8); i++)
             {
-                try
-                {
-                    if (File.Exists(to)) File.Delete(to);
-                    File.Move(from, to);
-                    return;
-                }
-                catch (Exception e) { if (i == 7 || !(e is IOException || e is UnauthorizedAccessException)) throw; }
+                int why = Marshal.GetLastWin32Error();
+                if (i == 7 || why != 5 && why != 32 && why != 33) throw new IOException("cannot rename: " + why);
                 Thread.Sleep(8 << i);
             }
+        }
+    }
+
+    /* One small thing kept between runs, locked like the book. */
+    sealed class Note
+    {
+        readonly string file;
+        readonly Keys keys;
+        public Note(string file, Keys keys) { this.file = file; this.keys = keys; }
+
+        public string Read()
+        {
+            try { return File.Exists(file) ? keys.Open(File.ReadAllBytes(file)) : null; } catch (Exception e) { App.Log(e); return null; }
+        }
+
+        public void Write(string text)
+        {
+            if (text == null) { File.Delete(file); return; }
+            Disk.Write(file + ".new", keys.Seal(text));
+            Disk.Move(file + ".new", file);
         }
     }
 

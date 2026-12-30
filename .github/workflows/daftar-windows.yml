@@ -1,0 +1,84 @@
+name: Daftar Windows
+
+on:
+  push:
+    branches: ['daftar/**']
+    paths: ['daftar/windows/**', 'daftar/app/src/main/assets/**', 'daftar/tests/windows.test.cjs', 'daftar/tests/server.cjs', 'daftar/tests/sim.js', '.github/workflows/daftar-windows.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: daftar-windows-${{ github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    shell: pwsh
+
+jobs:
+  windows:
+    name: Windows program
+    runs-on: windows-2022
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Build the program and its trial version
+        run: |
+          $ErrorActionPreference = 'Stop'
+          dotnet --version
+          foreach ($v in @(@('real', 'false'), @('trial', 'true'))) {
+            dotnet build daftar/windows/app/Daftar.csproj -c Release -nologo "-p:Try=$($v[1])" -o "build/$($v[0])"
+            if ($LASTEXITCODE) { exit 1 }
+          }
+          Get-ChildItem build/real -Recurse -File | ForEach-Object { '{0,10} {1}' -f $_.Length, $_.FullName.Substring($pwd.Path.Length) }
+
+      - name: The installers
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $iscc = 'C:\Program Files (x86)\Inno Setup 6\ISCC.exe'
+          if (!(Test-Path $iscc)) { choco install innosetup -y --no-progress }
+          Get-ChildItem (Join-Path (Split-Path $iscc) 'Languages') -Filter 'Arabic*' | ForEach-Object Name
+          Invoke-WebRequest 'https://go.microsoft.com/fwlink/p/?LinkId=2124703' -OutFile build/webview.exe
+          $s = Get-AuthenticodeSignature build/webview.exe
+          if ($s.Status -ne 'Valid' -or $s.SignerCertificate.Subject -notmatch 'O=Microsoft Corporation') { throw "not from Microsoft: $($s.Status)" }
+          & $iscc /Q "/DApp=$pwd\build\real" "/DWebView=$pwd\build\webview.exe" daftar\windows\setup\daftar.iss
+          if ($LASTEXITCODE) { exit 1 }
+          & $iscc /Q /DTrial "/DApp=$pwd\build\trial" "/DWebView=$pwd\build\webview.exe" daftar\windows\setup\daftar.iss
+          if ($LASTEXITCODE) { exit 1 }
+          Get-ChildItem daftar\windows\setup\out | ForEach-Object { "$($_.Length) $($_.Name) $((Get-FileHash $_.FullName).Hash)" }
+
+      - name: A screen like a laptop's
+        run: |
+          try { Set-DisplayResolution -Width 1366 -Height 768 -Force } catch { "$_" }
+          Add-Type -AssemblyName System.Windows.Forms; "$([System.Windows.Forms.Screen]::PrimaryScreen.Bounds)"
+
+      - name: The program on a real Windows
+        run: |
+          npm install --no-save --no-audit --no-fund --prefix tools playwright-core@1.63.0
+          $env:NODE_PATH = "$pwd\tools\node_modules"; $env:SHOTS = "$pwd\shots"
+          node daftar/tests/windows.test.cjs build/trial/Daftar.exe
+          exit $LASTEXITCODE
+
+      - name: Installed, opened and removed
+        if: ${{ !cancelled() }}
+        run: ./daftar/windows/setup/try.ps1
+
+      - name: The installers in the log
+        run: |
+          foreach ($f in Get-ChildItem daftar\windows\setup\out) {
+            $b = [Convert]::ToBase64String([IO.File]::ReadAllBytes($f.FullName)); $n = $f.Name
+            $w = [Text.StringBuilder]::new(); for ($i = 0; $i -lt $b.Length; $i += 6000) { [void]$w.AppendLine("FILE $n " + $b.Substring($i, [Math]::Min(6000, $b.Length - $i))) }
+            [Console]::Out.Write($w.ToString())
+          }
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Daftar-Windows-2.1.0
+          path: daftar/windows/setup/out/*.exe
+          retention-days: 30
