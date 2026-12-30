@@ -68,7 +68,7 @@ UI.view('rates', {
     return P.bar('سعر الصرف') +
       P.sc('<section class="card hero" data-k="fx"><div class="hh">' + ico('exchange') + '<div class="tx"><b>سعر الدولار</b><small>' + (pin ? 'مثبّت يدويًا، ولا يتغير تلقائيًا' : r.updatedAt ? 'آخر تحديث ' + P.when(r.updatedAt) : 'لم يُسجّل بعد') + '</small></div></div>' + line('SYP') + line('TRY') + '</section>' +
         P.facts([['المصدر', esc(r.source || 'غير محدد')], pin && r.updatedAt ? ['ثُبّت', P.when(r.updatedAt)] : null]) +
-        (old ? UI.note('wait', 'السعر قديم. حدّثه أو ثبّت سعرك قبل التسجيل.') : '') +
+        (!pin && r.shut ? UI.note('wait', 'مصدر السعر التلقائي متوقف حاليًا. اكتب سعر اليوم بالأسفل وثبّته.') : old ? UI.note('wait', 'السعر قديم. حدّثه أو ثبّت سعرك قبل التسجيل.') : '') +
         (pin ? btn('إلغاء التثبيت', 'rate-unlock', { ic: 'unlock' }) : btn('تحديث السعر الآن', 'rate-refresh', { ic: 'refresh' })) +
         sec('السعر اليدوي') + '<form class="form" data-form="rate-page">' + field('SYP') + field('TRY') + (s.err ? '<p class="err" role="alert">' + s.err + '</p>' : '') + btn('حفظ وتثبيت', '', { submit: true, cls: 'ink', ic: 'check' }) + '</form>' +
         (!pin && S.hasRate('SYP') && S.rate('SYP') < 1000 ? '<p class="hint">السعر بالليرة السورية الجديدة، بعد حذف الصفرين. إذا كنت تسجّل بالقديمة فثبّت سعرها هنا.</p>' : '') +

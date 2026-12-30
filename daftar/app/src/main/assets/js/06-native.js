@@ -36,7 +36,11 @@ function refreshRate(force) {
 }
 window.onNativeRates = (r) => {
   const f = rateDone; rateDone = null; if (S.data.rates.manual === true) { f?.({ ok: false, error: 'السعر مثبت.' }); return; }
-  if (!r?.ok || !(U.num(r.usdTry) > 0)) { f?.({ ok: false, error: 'تعذر تحديث السعر. بقي آخر سعر محفوظ.' }); return; }
+  if (!r?.ok || !(U.num(r.usdTry) > 0)) {
+    /* The source asks for a subscription since the end of December 2026. The shop is told, and writes its own rate meanwhile. */
+    const shut = /HTTP 40[13]/.test(r?.error || ''); if (shut !== !!S.data.rates.shut) { S.data.rates.shut = shut; S.touch(); }
+    f?.({ ok: false, error: shut ? 'مصدر السعر التلقائي متوقف. اكتب السعر وثبّته من هذه الصفحة.' : 'تعذر تحديث السعر. بقي آخر سعر محفوظ.' }); return;
+  }
   /* The Syrian rate comes from a second address and may be missing: the last one stays. */
   const was = { SYP: S.rate('SYP'), TRY: S.rate('TRY') }, usdTry = U.num(r.usdTry), usdSyp = U.num(r.usdSyp) || was.SYP; S.data.rates = { usdTry, usdSyp, trySyp: usdSyp / usdTry, updatedAt: U.toDate(r.timestamp) ? r.timestamp : U.nowIso(), source: r.source || 'LiraScope', manual: false }; S.touch();
   const s = S.data.settings, step = { SYP: U.num(s.rateAlertSyp) || was.SYP / 100, TRY: U.num(s.rateAlertTry) || 0.25 }, moved = Object.keys(was).filter((c) => was[c] > 0 && Math.abs(was[c] - S.rate(c)) >= step[c]);
