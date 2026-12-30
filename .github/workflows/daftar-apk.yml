@@ -41,6 +41,7 @@ jobs:
           export NODE_PATH=/tmp/tools/node_modules CHROME="$(command -v google-chrome)" SHOTS=/tmp/shots
           "$CHROME" --version
           node tests/sync.test.cjs
+          node tests/syp.test.cjs
           node tests/faults.test.cjs
           node tests/screens.test.cjs
           node preview/build.cjs

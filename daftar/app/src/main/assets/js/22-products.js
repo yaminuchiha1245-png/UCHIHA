@@ -25,9 +25,9 @@ UI.input({ 'pr-q': (v) => { UI.top().s.q = v; UI.now(); } });
 P.productForm = (o) => {
   o = o || {}; const p = o.id ? O.product(o.id) : null, own = S.storeOwner();
   const h = UI.sheet({
-    title: p ? (own ? 'تعديل المنتج' : 'المنتج') : 'تسجيل منتج', focus: p ? '' : o.barcode ? '[name=name]' : '', state: { v: { name: p?.name || '', price: p ? U.qty(p.price) : '', barcode: p?.barcode || o.barcode || '' }, cur: p?.currency || 'TRY', err: null },
+    title: p ? (own ? 'تعديل المنتج' : 'المنتج') : 'تسجيل منتج', focus: p ? '' : o.barcode ? '[name=name]' : '', state: { v: { name: p?.name || '', price: p ? U.qty(p.price) : '', barcode: p?.barcode || o.barcode || '' }, cur: p?.currency || (L.mainCurrency() === 'TRY' ? 'TRY' : 'SYP'), err: null },
     render: (s) => '<form class="form" data-form="product" id="prform">' + fld('barcode', { ic: 'barcode', ph: 'الباركود، أو اتركه فارغًا', v: s.v.barcode, dir: 'ltr', off: !!p, bad: s.err?.field === 'barcode', max: 60, end: p ? '' : '<button type="button" class="sq mini" data-act="pf-scan" aria-label="مسح الباركود">' + ic('camera') + '</button>' }) +
-      fld('name', { ic: 'box', ph: 'اسم المنتج', v: s.v.name, bad: s.err?.field === 'name', off: !own, max: 120, enter: 'next' }) + '<div class="rowf">' + fld('price', { ic: 'tag', ph: 'السعر', v: s.v.price, mode: 'decimal', bad: s.err?.field === 'price', off: !own }) + UI.seg('pf-cur', [['TRY', '₺'], ['USD', '$']], s.cur, { cls: 'cur2', label: 'العملة' }) + '</div>' + (s.err ? '<p class="err" role="alert">' + s.err.error + '</p>' : '') + '</form>',
+      fld('name', { ic: 'box', ph: 'اسم المنتج', v: s.v.name, bad: s.err?.field === 'name', off: !own, max: 120, enter: 'next' }) + '<div class="rowf">' + fld('price', { ic: 'tag', ph: 'السعر', v: s.v.price, mode: 'decimal', bad: s.err?.field === 'price', off: !own }) + P.curSeg('pf-cur', s.cur) + '</div>' + (s.err ? '<p class="err" role="alert">' + s.err.error + '</p>' : '') + '</form>',
     foot: !own ? null : () => (p ? '<div class="two">' + btn('إخفاء', 'pf-hide', { cls: 'badl', ic: 'eyeOff' }) + btn('حفظ التعديل', '', { submit: true, form: 'prform', cls: 'ink', ic: 'check' }) + '</div>' : btn(o.then ? 'حفظ وإضافة للفاتورة' : 'حفظ المنتج', '', { submit: true, form: 'prform', cls: 'ink', ic: 'check' }))
   });
   h.keep = () => { const f = UI.$('form', h.el); if (f) for (const x of f.elements) if (x.name) h.s.v[x.name] = x.value; };
@@ -77,7 +77,8 @@ UI.on({
   'il-add': (d) => { I.add(O.product(d.id)); topSheet().update(); }, 'il-new': () => { const h = topSheet(); P.productForm({ then: (p) => { I.add(p); h.update(); } }); },
   'inv-save': async () => {
     const pg = UI.top(), d = I.draft; pg.s.err = ''; if (!d.items.length) return; if (!d.clientId || !O.client(d.clientId)) { P.pick({ title: 'الفاتورة على أي عميل؟', onPick: (c) => { d.clientId = c.id; UI.now(); } }); return; }
-    if (O.totalsOf(d.items).TRY > 0 && !S.hasRate() && !(await P.rateForm({ text: 'سعر الصرف لازم لحساب السقف والتقارير.' }))) return; const how = await P.auth(S.data.settings.requireBiometricPurchase, 'تأكيد الفاتورة'); if (!how) return;
+    const t = O.totalsOf(d.items); for (const cur of U.CURS) if (t[cur] > 0 && !S.hasRate(cur) && !(await P.rateForm({ cur, text: 'سعر الصرف لازم لحساب السقف والتقارير.' }))) return;
+    const how = await P.auth(S.data.settings.requireBiometricPurchase, 'تأكيد الفاتورة'); if (!how) return;
     const r = O.addInvoice(d, how); if (!r.ok) { pg.s.err = r.error; UI.now(); D.native.haptic('bad'); return; } I.draft = null; for (const e of S.data.entries) if (e.invoiceId === r.invoice.id) UI.glow(e.id); D.native.haptic('ok'); UI.go('invoice', { id: r.invoice.id, isNew: true }, { replace: true }); UI.toast('سُجّلت الفاتورة على ' + O.client(r.invoice.clientId).name, { good: true });
   }
 });

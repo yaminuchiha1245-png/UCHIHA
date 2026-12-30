@@ -33,7 +33,7 @@ bdi{unicode-bidi:isolate}
 /* Money: the sign of the currency carries its colour, the digits all have one width. */
 .amt{font-variant-numeric:tabular-nums;font-weight:600;white-space:nowrap;display:inline-block}
 .amt i{font-style:normal;font-weight:500;margin-right:.07em}
-.amt[data-c=USD] i{color:var(--sky)}.amt[data-c=TRY] i{color:var(--vio)}
+.amt[data-c=USD] i{color:var(--sky)}.amt[data-c=TRY] i{color:var(--t2)}.amt[data-c=SYP] i{color:var(--vio);font-size:.7em;margin:0}
 .amt s{text-decoration:none;font-weight:400;opacity:.5}
 .go{color:var(--mint)}.badt{color:var(--rose)}.waitt{color:var(--gold)}.link{color:var(--sky)}.no{color:var(--t3);font-weight:400}
 .amt.go i,.go .amt i,.badt .amt i,.waitt .amt i,.btn .amt i{color:inherit!important}
@@ -277,7 +277,7 @@ button.tr:active{background:rgba(116,206,255,.08)}
 .opt .ok{width:22px;height:22px;border-radius:50%;border:2px solid var(--line2);display:grid;place-items:center;flex:none;color:transparent}.opt .ok .ic{width:13px;height:13px;stroke-width:3.4}
 .opt[aria-current=true] .ok{background:#2F8ED3;border-color:#2F8ED3;color:#fff}
 .duo .opt{gap:10px;padding:9px 10px;min-height:62px}.duo .opt b{font-size:15px}.duo .opt:first-child{grid-column:1/-1}
-.ico.sym{font-size:20px;font-weight:700;line-height:1}
+.ico.sym{font-size:20px;font-weight:700;line-height:1}.ico.sym.v{font-size:min(14px,calc(16px/var(--zoom,1)))}
 
 /* ---- the side menu ---- */
 .shw.side{flex-direction:row;justify-content:flex-start}

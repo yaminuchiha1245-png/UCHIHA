@@ -15,6 +15,7 @@ const shown = (x) => { if (!x) return '0'; const [a, b] = x.split('.'); return N
 P.shown = shown;
 const plain = (n) => String(U.round2(n)).replace(/\.0+$/, '');
 
+const inDebt = (c) => L.owes(L.of(c.id).due), owed = (id) => U.CURS.find((k) => L.of(id).due[k] > 0);
 /* Opens the form. Without a customer the list of customers comes first. */
 P.record = (kind, o) => {
   o = o || {}; const pay = kind === 'payment';
@@ -22,7 +23,7 @@ P.record = (kind, o) => {
   if (!S.data.clients.length) { UI.toast('أضف عميلًا أولًا'); P.clientForm({ then: (c) => P.record(kind, { ...o, id: c.id }) }); return; }
   const open = (c) => UI.go('record', { kind, id: c.id, x: o.amount ? plain(o.amount) : '', cur: o.cur, note: o.note || '', deferredId: o.deferredId, key: (pay ? 'payment:' : 'purchase:') + U.uuid() });
   if (o.id) { open(O.client(o.id)); return; }
-  P.pick({ title: pay ? 'دفعة من أي عميل؟' : 'شراء على أي عميل؟', noAdd: pay, filter: pay ? (c) => { const d = L.of(c.id).due; return d.TRY > 0 || d.USD > 0; } : null, onPick: open });
+  P.pick({ title: pay ? 'دفعة من أي عميل؟' : 'شراء على أي عميل؟', noAdd: pay, filter: pay ? inDebt : null, onPick: open });
 };
 UI.on({
   record: (d) => P.record(d.kind, { id: d.id })
@@ -30,7 +31,7 @@ UI.on({
 
 UI.view('record', {
   cls: 'rec', quiet: true,
-  state: (p) => { const due = p.id ? L.of(p.id).due : {}, main = L.mainCurrency(); let cur = p.cur; if (!cur) cur = p.kind === 'payment' ? (due[main] > 0 ? main : due.TRY > 0 ? 'TRY' : 'USD') : main; return { x: p.x || '', cur, note: p.note || '', noting: false, err: '' }; },
+  state: (p) => { const due = p.id ? L.of(p.id).due : {}, main = L.mainCurrency(); let cur = p.cur; if (!cur) cur = p.kind === 'payment' ? (due[main] > 0 ? main : owed(p.id) || main) : main; return { x: p.x || '', cur, note: p.note || '', noting: false, err: '' }; },
   render(p, s) {
     const c = O.client(p.id); if (!c) return P.bar('تسجيل') + P.sc(UI.empty('users', 'هذا العميل لم يعد موجودًا'));
     const pay = p.kind === 'payment', edit = !!p.edit, v = U.num(s.x), l = L.of(c.id), free = pay ? D.sync.free(c.id, s.cur) : 0, f = L.flags(c), over = pay && v > free, big = shown(s.x);
@@ -39,7 +40,7 @@ UI.view('record', {
     else { const add = v && !edit ? S.convert(v, s.cur) : null, usd = add ? U.round2(f.usd + add.usd) : 0; info = !v ? 'دينه بهذه العملة <b>' + amt(s.cur, l.due[s.cur]) + '</b>' : edit ? 'يُحفظ المبلغ الجديد مكان القديم' : 'الدين بعد الشراء <b>' + amt(s.cur, U.round2(l.due[s.cur] + v)) + '</b>' + (f.limit && usd > f.limit ? '<span class="tag bad">فوق السقف</span>' : ''); }
     return P.bar(edit ? 'تعديل شراء' : pay ? 'تسجيل دفعة' : 'تسجيل شراء', { end: !pay && !edit ? btn('فاتورة منتجات', 'to-invoice', { cls: 'sm', ic: 'barcode' }) : '' }) +
       '<div class="recb" data-k="b"><button type="button" class="card row cust" data-act="rec-client"' + (edit ? ' disabled' : '') + '>' + P.avatar(c, f) + '<span class="tx"><b>' + esc(c.name) + '</b><small>الرصيد ' + pair(l.due, { sep: '&nbsp;&nbsp;' }) + '</small></span>' + (edit ? '' : '<span class="swap">تغيير</span>') + '</button>' +
-      '<div class="card amtbox' + (pay ? ' pay' : '') + (over ? ' over' : '') + '"><small>' + (pay ? 'المبلغ المدفوع' : 'المبلغ') + '</small><div class="av1"><div class="val' + (s.x ? '' : ' none') + '" style="--n:' + Math.max(5, big.length) + '"><bdi dir="ltr">' + big + '<u></u></bdi></div>' + UI.seg('rec-cur', [['TRY', '₺'], ['USD', '$']], s.cur, { cls: 'cur2', label: 'العملة' }) + '</div><p class="info">' + info + '</p></div>' +
+      '<div class="card amtbox' + (pay ? ' pay' : '') + (over ? ' over' : '') + '"><small>' + (pay ? 'المبلغ المدفوع' : 'المبلغ') + '</small><div class="av1"><div class="val' + (s.x ? '' : ' none') + '" style="--n:' + Math.max(5, big.length) + '"><bdi dir="ltr">' + big + '<u></u></bdi></div>' + P.curSeg('rec-cur', s.cur, pay ? l.due : null) + '</div><p class="info">' + info + '</p></div>' +
       (pay ? btn('تسديد كامل الدين ' + amt(s.cur, free), 'rec-all', { cls: 'gol', ic: 'check', off: !(free > 0) || v === free }) : s.noting ? fld('note', { id: 'rec-note', ic: 'pencil', ph: 'البيان، مثل: خبز وسكر', v: s.note, on: 'rec-note', max: 200, clear: true }) : '<button type="button" class="fld noter" data-act="rec-noting">' + ic('pencil') + '<span class="' + (s.note ? '' : 'ph') + '">' + (s.note ? esc(s.note) : 'البيان، ماذا اشترى؟ (اختياري)') + '</span></button>') +
       '<div class="sugg" data-k="sugg">' + (pay ? '' : P.suggest(s.note).map((t) => '<button type="button" class="chip" data-act="rec-sug" data-t="' + esc(t) + '">' + esc(t) + '</button>').join('')) + '</div>' +
       P.keys() + (s.err ? '<p class="err" role="alert">' + s.err + '</p>' : '') +
@@ -62,14 +63,14 @@ UI.on({
   'rec-cur': (d) => { const pg = UI.top(); pg.s.cur = d.v; pg.s.err = ''; UI.now(); },
   'rec-sug': (d) => { const pg = UI.top(), i = UI.$('#rec-note', pg.el); pg.s.note = d.t; if (i) { i.value = d.t; i.blur(); } UI.now(); },
   'rec-all': () => { const pg = UI.top(); pg.s.x = plain(D.sync.free(pg.p.id, pg.s.cur)); UI.now(); },
-  'rec-client': () => { const pg = UI.top(), pay = pg.p.kind === 'payment'; P.pick({ title: 'تغيير العميل', noAdd: pay, filter: pay ? (c) => { const d = L.of(c.id).due; return d.TRY > 0 || d.USD > 0; } : null, onPick: (c) => { pg.p.id = c.id; if (pay && !(L.of(c.id).due[pg.s.cur] > 0)) pg.s.cur = pg.s.cur === 'TRY' ? 'USD' : 'TRY'; UI.now(); } }); },
+  'rec-client': () => { const pg = UI.top(), pay = pg.p.kind === 'payment'; P.pick({ title: 'تغيير العميل', noAdd: pay, filter: pay ? inDebt : null, onPick: (c) => { pg.p.id = c.id; if (pay && !(L.of(c.id).due[pg.s.cur] > 0)) pg.s.cur = owed(c.id) || pg.s.cur; UI.now(); } }); },
   'to-invoice': () => { const pg = UI.top(); pg.leaving = true; UI.back2(); D.invoice.start(pg.p.id); },
   'rec-save': () => save(UI.top())
 });
-const needRate = () => P.rateForm({ text: 'سعر الصرف لازم لحساب السقف والتقارير.' });
+const needRate = (cur) => P.rateForm({ cur, text: 'سعر الصرف لازم لحساب السقف والتقارير.' });
 async function save(pg) {
   const p = pg.p, s = pg.s, v = U.round2(s.x), c = O.client(p.id); if (!(v > 0) || !c) return;
-  if (!S.hasRate()) { if (!(await needRate())) return; UI.now(); }
+  if (!S.hasRate(s.cur)) { if (!(await needRate(s.cur))) return; UI.now(); }
   if (p.edit) { const r = O.editPurchase(p.edit, { amount: v, currency: s.cur, description: s.note }); if (!r.ok) { s.err = r.error; UI.now(); D.native.haptic('bad'); return; } UI.glow(p.edit); UI.back2(); D.native.haptic('ok'); UI.toast('حُفظ التعديل: ' + U.moneyText(s.cur, v), { good: true }); return; }
   const pay = p.kind === 'payment', how = await P.auth(pay ? S.data.settings.requireBiometricPayment : S.data.settings.requireBiometricPurchase, pay ? 'تأكيد الدفعة' : 'تأكيد الشراء'); if (!how) return;
   if (!pay) { finishPurchase(O.addPurchase({ clientId: c.id, amount: v, currency: s.cur, description: s.note, opKey: p.key, auth: how, deferredId: p.deferredId }), c, v, s.cur, () => { pg.leaving = true; UI.back2(); }, (e) => { s.err = e; UI.now(); }); return; }
@@ -81,7 +82,7 @@ async function save(pg) {
 }
 /* Shared by the form and held items: the row is marked, the phone taps, and there are a few seconds to take it back. */
 function finishPurchase(r, c, v, cur, ok, bad) {
-  if (!r.ok) { D.native.haptic('bad'); if (r.needRate) needRate(); bad?.(r.error); return false; }
+  if (!r.ok) { D.native.haptic('bad'); if (r.needRate) needRate(r.needRate); bad?.(r.error); return false; }
   const e = r.entry; D.sync.hold(e.id, 6000); UI.glow(e.id); UI.glow(c.id); ok?.(); D.native.haptic('ok');
   UI.toast(U.moneyText(cur, v) + ' على ' + c.name, { good: true, action: 'تراجع', run: () => { const x = O.removePurchase(e.id, { undo: true }); UI.toast(x.ok ? 'أُلغي التسجيل' : x.error, { bad: !x.ok }); UI.now(); } }); return true;
 }
@@ -92,17 +93,18 @@ P.receipt = (c, v, cur) => { const d = L.of(c.id).due, left = U.CURS.filter((k) 
 const HOW = { biometric: 'بالبصمة', pin: 'بالرمز' };
 UI.on({
   entry: (d) => {
-    const e = O.entry(d.id); if (!e) return; if (e.invoiceId && O.invoice(e.invoiceId)) { UI.go('invoice', { id: e.invoiceId }); return; }
+    const e = O.entry(d.id); if (!e) return; if (L.isFx(e)) { P.fxDone(e); return; } if (e.invoiceId && O.invoice(e.invoiceId)) { UI.go('invoice', { id: e.invoiceId }); return; }
     const c = O.client(e.clientId), pay = e.type === 'payment', x = L.of(e.clientId).lines.find((q) => q.e.id === e.id), here = UI.top().name === 'client', edited = O.canRemove(e), taken = S.data.entries.some((q) => q.reversalOf === e.id);
     const state = x?.status === 'review' ? '<span class="badt">غير محتسبة: ' + (e.paymentRejectionReasonV195 ? 'رفضها السيرفر' : 'أكبر من الدين وقتها') + '</span>' : x?.status === 'pending' ? '<span class="waitt">بانتظار تأكيد السيرفر</span>' : e.syncError ? '<span class="badt">لم يقبلها السيرفر</span>' : S.linked() ? (e.cloudId ? 'على كل الأجهزة' : 'على هذا الهاتف، تُرفع عند الاتصال') : '';
-    const lock = e.originalCurrency === 'SYP' || (S.data.entries.some((q) => q.id === e.reversalOf) ? true : false);
+    const then = e.originalCurrency === 'USD' ? 0 : U.num(e.originalCurrency === 'SYP' ? e.rateUsdSyp : e.rateUsdTry);
+    const lock = e.archived || (S.data.entries.some((q) => q.id === e.reversalOf) ? true : false);
     UI.sheet({
       title: pay ? 'تفاصيل الدفعة' : e.type === 'opening' ? 'رصيد افتتاحي' : 'تفاصيل الشراء',
       render: () => '<div class="big">' + P.opIcon(e) + amt(e.originalCurrency, e.originalAmount, pay ? 'go' : '') + '</div>' +
-        P.facts([['العميل', esc(c?.name || '—')], ['البيان', L.describe(e) === (pay ? 'دفعة' : 'شراء') ? '' : esc(L.describe(e))], ['التاريخ', U.dmy(U.entryDate(e)) + '، ' + U.time(U.entryDate(e))], ['سجّلها', esc(e.createdBy || '')], x?.status === 'ok' ? ['الدين بعدها', amt(x.cur, x.after)] : null, e.originalCurrency === 'TRY' && U.num(e.rateUsdTry) ? ['سعر الدولار وقتها', amt('TRY', e.rateUsdTry)] : null, ['التأكيد', HOW[e.authMethod] || ''], ['الحالة', state]]) +
+        P.facts([['العميل', esc(c?.name || '—')], ['البيان', L.describe(e) === (pay ? 'دفعة' : 'شراء') ? '' : esc(L.describe(e))], ['التاريخ', U.dmy(U.entryDate(e)) + '، ' + U.time(U.entryDate(e))], ['سجّلها', esc(e.createdBy || '')], x?.status === 'ok' ? ['الدين بعدها', amt(x.cur, x.after)] : null, then > 0 ? ['سعر الدولار وقتها', amt(e.originalCurrency, then)] : null, ['التأكيد', HOW[e.authMethod] || ''], ['الحالة', state]]) +
         '<div class="stackv">' + (here ? '' : btn('فتح سجل العميل', 'entry-client', { ic: 'user', d: { id: e.clientId } })) +
         (pay ? (c?.phone ? btn('إرسال إيصال واتساب', 'entry-receipt', { ic: 'chat', d: { id: e.id } }) : '') + (x?.status === 'ok' && !taken && S.can('purchase') ? btn('إلغاء هذه الدفعة', 'entry-reverse', { cls: 'badl', ic: 'undo', d: { id: e.id } }) : taken ? UI.note('', 'أُلغيت هذه الدفعة وعاد مبلغها إلى الدين.') : '')
-          : lock ? UI.note('', e.originalCurrency === 'SYP' ? 'حركة قديمة بالليرة السورية، محفوظة في الأرشيف.' : 'هذه الحركة أعادت دفعة ملغاة إلى الدين.') : '<div class="two">' + btn('تعديل', 'entry-edit', { ic: 'pencil', d: { id: e.id }, off: !S.can('editPurchase') }) + btn('حذف', 'entry-del', { cls: 'badl', ic: 'trash', d: { id: e.id }, off: !S.can('deletePurchase') || !edited.ok }) + '</div>' + (!edited.ok ? '<p class="hint">' + edited.error + '</p>' : !S.can('deletePurchase') ? '<p class="hint">الحذف متاح لصاحب المحل.</p>' : '')) + '</div>'
+          : lock ? UI.note('', e.archived ? 'حركة قديمة بالليرة السورية، محفوظة في الأرشيف.' : 'هذه الحركة أعادت دفعة ملغاة إلى الدين.') : '<div class="two">' + btn('تعديل', 'entry-edit', { ic: 'pencil', d: { id: e.id }, off: !S.can('editPurchase') }) + btn('حذف', 'entry-del', { cls: 'badl', ic: 'trash', d: { id: e.id }, off: !S.can('deletePurchase') || !edited.ok }) + '</div>' + (!edited.ok ? '<p class="hint">' + edited.error + '</p>' : !S.can('deletePurchase') ? '<p class="hint">الحذف متاح لصاحب المحل.</p>' : '')) + '</div>'
     });
   },
   'entry-client': (d) => { UI.closeSheets(); UI.go('client', { id: d.id }); },
@@ -113,6 +115,39 @@ UI.on({
 });
 
 /* ---- exchange rate, asked for where it is missing ---- */
-P.rateForm = (o) => { const h = UI.sheet({ title: 'سعر الصرف', focus: 'input', state: { err: '' }, render: (s) => '<form class="form" data-form="rate">' + (o?.text ? '<p class="hint">' + o.text + '</p>' : '') + fld('rate', { pre: 'الدولار الواحد', ph: 'كم ليرة؟', v: S.hasRate() ? S.rate() : '', mode: 'decimal', after: '₺' }) + (s.err ? '<p class="err" role="alert">' + s.err + '</p>' : '') + btn('حفظ وتثبيت السعر', '', { submit: true, cls: 'ink', ic: 'check' }) + '</form>' }); return h.value.then((v) => v === 'saved'); };
-UI.form({ rate: (v) => { const h = UI.sheets[UI.sheets.length - 1], r = O.setRate(v.rate); if (!r.ok) { h.s.err = r.error; h.update(); return; } h.close('saved'); UI.toast('ثُبّت السعر: ' + U.fmt(S.rate()) + ' ₺ للدولار', { good: true }); UI.refresh(); } });
+P.rateForm = (o) => { const cur = o.cur || 'SYP', h = UI.sheet({ title: 'سعر الصرف', focus: 'input', state: { err: '' }, render: (s) => '<form class="form" data-form="rate">' + (o.text ? '<p class="hint">' + o.text + '</p>' : '') + fld(cur, { pre: 'الدولار الواحد', ph: cur === 'TRY' ? 'كم ليرة تركية؟' : 'كم ليرة سورية؟', v: S.hasRate(cur) ? U.qty(S.rate(cur)) : '', mode: 'decimal', after: U.CUR[cur].sym }) + (s.err ? '<p class="err" role="alert">' + s.err + '</p>' : '') + btn('حفظ وتثبيت السعر', '', { submit: true, cls: 'ink', ic: 'check' }) + '</form>' }); return h.value.then((v) => v === 'saved'); };
+UI.form({ rate: (v) => { const h = topSheet(), r = O.setRates(v); if (!r.ok) { h.s.err = r.error; h.update(); return; } h.close('saved'); UI.toast('ثُبّت السعر: ' + O.rateLine(), { good: true }); UI.refresh(); } });
+
+/* ---- a Turkish balance into dollars ---- */
+const topSheet = () => UI.sheets[UI.sheets.length - 1];
+P.fx = (id) => {
+  const c = O.client(id), key = U.uuid(); if (!(L.of(id).due.TRY > 0)) return;
+  const h = UI.sheet({
+    title: 'تحويل الرصيد التركي', focus: 'input', state: { v: S.hasRate('TRY') ? U.qty(S.rate('TRY')) : '', err: '', busy: false },
+    render: (s) => {
+      const due = L.of(id).due, q = O.fxQuote(id, s.v), day = S.rate('TRY'), far = q && day > 0 && Math.abs(q.rate / day - 1) > .15;
+      return '<form class="form" data-form="fx" id="fxform"><div class="big swapb">' + amt('TRY', due.TRY) + ic('left') + (q ? amt('USD', q.usd) : '<span class="no">$—</span>') + '</div>' +
+        fld('rate', { pre: 'سعر الدولار', ph: 'كم ليرة تركية؟', v: s.v, mode: 'decimal', after: '₺', on: 'fx-rate', bad: !!s.v && !q }) +
+        (far ? UI.note('wait', 'سعر اليوم ' + amt('TRY', day) + '، والمكتوب بعيد عنه. تأكد منه قبل التحويل.') : '') +
+        P.facts([['العميل', esc(c.name)], q ? ['يصير دينه بالدولار', amt('USD', U.round2(due.USD + q.usd))] : null, due.SYP > 0 ? ['دينه بالسوري', amt('SYP', due.SYP) + ' كما هو'] : null]) +
+        (s.err ? '<p class="err" role="alert">' + s.err + '</p>' : '<p class="hint">يُصفّر رصيده التركي ويُضاف بدله الدولار. لا يُلغى التحويل بعد تأكيده.</p>') + '</form>';
+    },
+    foot: (s) => { const q = O.fxQuote(id, s.v); return btn(s.busy ? 'جاري التحويل…' : q ? 'تحويل إلى ' + amt('USD', q.usd) : 'تحويل', '', { submit: true, form: 'fxform', cls: 'ink', ic: 'check', off: !q || s.busy }); }
+  });
+  h.type = (v) => { h.s.v = v; h.s.err = ''; h.update(); };
+  h.save = async () => {
+    const q = O.fxQuote(id, h.s.v); if (!q || h.s.busy) return; const g = S.data.settings, how = await P.auth(g.requireBiometricPayment || g.requireBiometricPurchase, 'تأكيد التحويل'); if (!how) return;
+    h.s.busy = true; h.s.err = ''; h.update(); const r = await D.sync.convert({ clientId: id, rate: q.rate, amount: q.amount, usd: q.usd, key, auth: how }); h.s.busy = false;
+    if (!r.ok) { D.native.haptic('bad'); if (h.closed) UI.toast(r.error, { bad: true, long: true }); else { h.s.err = r.error; h.update(); } return; }
+    for (const e of S.data.entries) if (e.syncKey === L.FX + key + ':TRY' || e.syncKey === L.FX + key + ':USD') UI.glow(e.id);
+    h.close(); D.native.haptic('ok'); UI.now(); UI.toast('صار ' + U.moneyText('TRY', q.amount) + ' على ' + c.name + ' ' + U.moneyText('USD', q.usd), { good: true });
+  };
+  return h;
+};
+UI.input({ 'fx-rate': (v) => topSheet().type(v) }); UI.form({ fx: () => topSheet().save() });
+/* What a finished conversion was: both amounts, the rate, when, and by whom. */
+P.fxDone = (e) => {
+  const k = L.fxKey(e), of = (cur) => S.data.entries.find((x) => x.syncKey === k + ':' + cur) || e, t = of('TRY'), u = of('USD'), here = UI.top().name === 'client';
+  UI.sheet({ title: 'تحويل رصيد', render: () => '<div class="big swapb">' + amt('TRY', t.originalAmount) + ic('left') + amt('USD', u.originalAmount) + '</div>' + P.facts([['العميل', esc(O.client(e.clientId)?.name || '—')], ['سعر الدولار وقتها', amt('TRY', e.rateUsdTry)], ['التاريخ', U.dmy(U.entryDate(e)) + '، ' + U.time(U.entryDate(e))], ['سجّلها', esc(e.createdBy || '')]]) + (here ? '' : btn('فتح سجل العميل', 'entry-client', { ic: 'user', d: { id: e.clientId } })) + '<p class="hint">نقل الدين من التركي إلى الدولار. ليست شراءً ولا دفعة، ولا تدخل في الإحصائيات.</p>' });
+};
 })();

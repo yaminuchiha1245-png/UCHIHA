@@ -49,19 +49,18 @@ function deleteClient(id) {
 function usualLimit() { const n = new Map(); for (const c of S.data.clients) { const v = U.num(c.debtLimit); if (v > 0) n.set(v, (n.get(v) || 0) + 1); } let best = 0, k = 0; for (const [v, q] of n) if (q > k) { best = v; k = q; } return k > 2 ? best : 0; }
 
 /* ---- purchases ---- */
-function amounts(amount, currency, usdTry) {
-  const cv = S.convert(amount, currency, usdTry);
-  if (cv) return { usdAmount: cv.usd, tryAmount: cv.try, sypAmount: 0 };
-  return currency === 'USD' ? { usdAmount: U.round2(amount), tryAmount: 0, sypAmount: 0 } : null;
-}
+/* An amount with its worth in the other currencies and the rates it was worked out with. rates: those of another day. */
+const today = () => ({ usdTry: S.rate('TRY'), usdSyp: S.rate('SYP') });
+function amounts(amount, currency, rates) { const k = rates || today(), cv = S.convert(amount, currency, k); return cv && { usdAmount: cv.usd, tryAmount: cv.try, sypAmount: cv.syp, rateUsdTry: k.usdTry, rateUsdSyp: k.usdSyp }; }
+const noRate = (cur) => no('سجّل سعر الدولار ' + (cur === 'TRY' ? 'بالليرة التركية' : 'بالليرة السورية') + ' أولًا.', { needRate: cur });
 function addPurchase(p) {
   if (!S.can('purchase')) return no('حسابك لا يسمح بتسجيل الشراء.');
   const c = client(p.clientId), amount = U.round2(p.amount), cur = p.currency;
   if (!c) return no('اختر العميل.'); if (!(amount > 0)) return no('اكتب المبلغ.'); if (!U.CURS.includes(cur)) return no('اختر العملة.');
   if (p.opKey) { const old = S.data.entries.find((e) => e.operationKey === p.opKey); if (old) return { ok: true, entry: old, repeated: true }; }
-  const v = amounts(amount, cur); if (!v) return no('سجّل سعر الصرف أولًا.', { needRate: true });
+  const v = amounts(amount, cur); if (!v) return noRate(cur);
   const before = L.flags(c), remoteId = U.uuid();
-  const e = { id: U.uid('PUR'), remoteId, syncKey: 'entry:' + remoteId, operationKey: p.opKey || 'purchase:' + U.uuid(), clientId: c.id, type: 'purchase', date: U.today(), createdAt: p.createdAt || stampNow(), description: String(p.description || '').trim() || 'شراء', originalAmount: amount, originalCurrency: cur, ...v, rateUsdTry: S.rate(), rateUsdSyp: 0, paidUsd: 0, remainingUsd: v.usdAmount, allocations: [], createdBy: who(), authMethod: p.auth || 'none' };
+  const e = { id: U.uid('PUR'), remoteId, syncKey: 'entry:' + remoteId, operationKey: p.opKey || 'purchase:' + U.uuid(), clientId: c.id, type: 'purchase', date: U.today(), createdAt: p.createdAt || stampNow(), description: String(p.description || '').trim() || 'شراء', originalAmount: amount, originalCurrency: cur, ...v, paidUsd: 0, remainingUsd: v.usdAmount, allocations: [], createdBy: who(), authMethod: p.auth || 'none' };
   for (const k of ['invoiceId', 'invoiceRemoteId', 'reversalOf']) if (p[k]) e[k] = p[k];
   S.data.entries.push(e); L.changed(c.id); L.compat(c.id);
   if (p.deferredId) S.data.deferred = S.data.deferred.filter((x) => x.id !== p.deferredId);
@@ -74,11 +73,12 @@ function addPurchase(p) {
 function editPurchase(id, d) {
   const e = entry(id); if (!e || !L.isDebt(e)) return no('الحركة غير موجودة.');
   if (!S.can('editPurchase')) return no('حسابك لا يسمح بتعديل الشراء.');
-  if (e.originalCurrency === 'SYP') return no('حركة قديمة بالليرة السورية، محفوظة في الأرشيف ولا تُعدّل.');
+  if (e.archived) return no('حركة قديمة بالليرة السورية، محفوظة في الأرشيف ولا تُعدّل.');
+  if (L.isFx(e)) return no('هذا رصيد حُوّل من التركي ولا يُعدّل.');
   if (e.invoiceId) return no('هذه فاتورة منتجات. ألغِها وسجّل فاتورة جديدة.');
   const amount = U.round2(d.amount), cur = d.currency; if (!(amount > 0)) return no('اكتب المبلغ.');
   if (L.breaksPayments(e.clientId, { swap: { id, amount, currency: cur } })) return no('هذا التعديل يجعل دفعة سابقة أكبر من الدين.');
-  const v = amounts(amount, cur, U.num(e.rateUsdTry) || S.rate()); if (!v) return no('سجّل سعر الصرف أولًا.', { needRate: true });
+  const v = amounts(amount, cur, { usdTry: U.num(e.rateUsdTry) || S.rate('TRY'), usdSyp: U.num(e.rateUsdSyp) || S.rate('SYP') }); if (!v) return noRate(cur);
   const from = U.moneyText(e.originalCurrency, e.originalAmount);
   Object.assign(e, v, { originalAmount: amount, originalCurrency: cur, description: String(d.description || '').trim() || 'شراء' });
   L.changed(e.clientId); L.compat(e.clientId); mark(e);
@@ -86,6 +86,7 @@ function editPurchase(id, d) {
 }
 function canRemove(e) {
   if (!e || !L.isDebt(e)) return no('الحركة غير موجودة.');
+  if (L.isFx(e)) return no('هذا رصيد حُوّل من التركي ولا يُحذف.');
   if (L.breaksPayments(e.clientId, { skip: new Set([e.id]) })) return no('على هذا الشراء دفعة مسجلة. عدّل المبلغ بدل الحذف.');
   return { ok: true };
 }
@@ -101,7 +102,7 @@ function removePurchase(id, opts) {
 }
 /* Payments are never edited or deleted (the server keeps them too). A wrong one is taken back with a matching purchase row. */
 function reversePayment(id) {
-  const e = entry(id); if (!e || e.type !== 'payment') return no('الدفعة غير موجودة.');
+  const e = entry(id); if (!e || e.type !== 'payment' || L.isFx(e)) return no('الدفعة غير موجودة.');
   if (S.data.entries.some((x) => x.reversalOf === id)) return no('ألغيت هذه الدفعة من قبل.');
   const r = addPurchase({ clientId: e.clientId, amount: e.originalAmount, currency: e.originalCurrency, description: 'إلغاء دفعة ' + U.dmy(U.entryDate(e)), opKey: 'reverse:' + (e.syncKey || e.id), reversalOf: id, quiet: true });
   if (r.ok) done('إلغاء دفعة', (client(e.clientId)?.name || '') + ' — ' + U.moneyText(e.originalCurrency, e.originalAmount), 'payment-reverse'); return r;
@@ -113,7 +114,7 @@ const byBarcode = (code) => { const c = U.latin(code).trim(); return c ? S.data.
 function checkProduct(d) {
   const name = String(d.name || '').trim(), price = U.round2(d.price);
   if (!name) return no('اكتب اسم المنتج.', { field: 'name' }); if (!(price > 0)) return no('اكتب السعر.', { field: 'price' });
-  return { ok: true, name, price, currency: U.CURS.includes(d.currency) ? d.currency : 'TRY' };
+  return { ok: true, name, price, currency: U.CURS.includes(d.currency) ? d.currency : 'SYP' };
 }
 function addProduct(d) {
   if (!S.storeOwner()) return no('إضافة المنتجات متاحة لصاحب المحل.');
@@ -139,17 +140,17 @@ function showProduct(id, active) {
 }
 const invoice = (id) => S.data.invoices.find((i) => i.id === id) || null;
 const invoiceByRemote = (id) => (id ? S.data.invoices.find((i) => i.remoteId === id) || null : null);
-function totalsOf(items) { const t = { USD: 0, TRY: 0 }; for (const i of items || []) if (i.currency in t) t[i.currency] += U.cents(U.num(i.unitPrice) * U.num(i.qty)); return { USD: t.USD / 100, TRY: t.TRY / 100 }; }
+function totalsOf(items) { const t = L.blank(); for (const i of items || []) if (i.currency in t) t[i.currency] += U.cents(U.num(i.unitPrice) * U.num(i.qty)); for (const c in t) t[c] /= 100; return t; }
 function invoiceNumber() { const d = new Date(), p = (n) => String(n).padStart(2, '0'); return 'INV-' + d.getFullYear() + p(d.getMonth() + 1) + p(d.getDate()) + '-' + p(d.getHours()) + p(d.getMinutes()) + p(d.getSeconds()) + '-' + Math.random().toString(36).slice(2, 5).toUpperCase(); }
 function addInvoice(draft, auth) {
   if (!S.can('purchase')) return no('حسابك لا يسمح بتسجيل الشراء.');
   const c = client(draft.clientId); if (!c) return no('اختر العميل.'); if (!draft.items.length) return no('أضف منتجًا واحدًا على الأقل.');
   const old = S.data.invoices.find((i) => i.operationKey === draft.opKey); if (old) return { ok: true, invoice: old, repeated: true };
-  const totals = totalsOf(draft.items); if (totals.TRY > 0 && !S.hasRate()) return no('سجّل سعر الصرف أولًا.', { needRate: true });
+  const totals = totalsOf(draft.items), miss = U.CURS.find((k) => totals[k] > 0 && !S.hasRate(k)); if (miss) return noRate(miss);
   const remoteId = U.uuid(), createdAt = stampNow();
   const inv = { id: U.uid('INV'), remoteId, operationKey: draft.opKey, number: invoiceNumber(), clientId: c.id, status: 'active', note: String(draft.note || '').trim(), items: draft.items.map((i) => ({ id: U.uid('ITI'), remoteId: U.uuid(), productId: i.productId, barcode: i.barcode || '', name: i.name, unitPrice: U.num(i.unitPrice), currency: i.currency, qty: U.num(i.qty) })), totals, createdAt, createdBy: who() };
   S.data.invoices.push(inv); mark(inv);
-  for (const cur of ['USD', 'TRY']) if (totals[cur] > 0) addPurchase({ clientId: c.id, amount: totals[cur], currency: cur, description: 'فاتورة ' + inv.number, opKey: draft.opKey + ':' + cur, auth, createdAt, invoiceId: inv.id, invoiceRemoteId: remoteId, quiet: true });
+  for (const cur of U.CURS) if (totals[cur] > 0) addPurchase({ clientId: c.id, amount: totals[cur], currency: cur, description: 'فاتورة ' + inv.number, opKey: draft.opKey + ':' + cur, auth, createdAt, invoiceId: inv.id, invoiceRemoteId: remoteId, quiet: true });
   done('تسجيل فاتورة منتجات', c.name + ' — ' + inv.number, 'invoice'); return { ok: true, invoice: inv };
 }
 function voidInvoice(id) {
@@ -180,24 +181,44 @@ const removeShortage = (id) => dropFrom('shortages', id, 'حذف نقص');
 function clearBought() { const gone = S.data.shortages.filter((s) => s.status === 'bought'), all = S.data.shortages; S.data.shortages = all.filter((s) => s.status !== 'bought'); done('مسح المشتراة', gone.length + '', 'shortage'); return { ok: true, n: gone.length, undo: () => { S.data.shortages = all; S.touch(); } }; }
 
 /* ---- exchange rate and shop ---- */
-function setRate(v) {
-  const r = U.num(v); if (!(r > 0)) return no('اكتب سعرًا صحيحًا.');
-  Object.assign(S.data.rates, { usdTry: r, updatedAt: U.nowIso(), source: 'إدخال يدوي', manual: true }); S.data.settings.autoRates = false; done('تثبيت سعر الصرف', String(r), 'rate'); return { ok: true };
+/* v: { SYP, TRY }. One left empty keeps its last price; at least one must be written. Both are pinned together. */
+function setRates(v) {
+  const k = { usdSyp: U.num(v.SYP), usdTry: U.num(v.TRY) }, set = Object.keys(k).filter((x) => k[x] > 0);
+  if (!set.length || k.usdSyp < 0 || k.usdTry < 0) return no('اكتب سعرًا صحيحًا.');
+  for (const x of set) S.data.rates[x] = k[x]; const r = S.data.rates; r.trySyp = r.usdTry > 0 ? U.num(r.usdSyp) / r.usdTry : 0;
+  Object.assign(r, { updatedAt: U.nowIso(), source: 'إدخال يدوي', manual: true }); S.data.settings.autoRates = false; done('تثبيت سعر الصرف', rateLine(), 'rate'); return { ok: true };
 }
+/* The rates in one short line: what a person checks after setting them. */
+const rateLine = () => ['SYP', 'TRY'].filter((c) => S.hasRate(c)).map((c) => U.moneyText(c, S.rate(c))).join(' و ') + ' للدولار';
 function unlockRate() { Object.assign(S.data.rates, { manual: false, source: 'آخر سعر محفوظ' }); S.data.settings.autoRates = true; done('إلغاء تثبيت سعر الصرف', '', 'rate'); return { ok: true }; }
+/* A line about a rate that is not known is left out of the message. */
 function rateMessage() {
-  const r = S.data.rates, t = String(S.data.settings.rateTemplate || '').split('\n').filter((l) => !/SYP/.test(l)).join('\n').trim() || S.base().settings.rateTemplate;
-  return t.replaceAll('{SHOP}', S.data.shop.name).replaceAll('{USD_TRY}', U.num(r.usdTry) ? U.fmt(r.usdTry) : '—').replaceAll('{TIME}', r.updatedAt ? U.dmy(r.updatedAt) + ' ' + U.time(r.updatedAt) : 'غير محدث');
+  const r = S.data.rates, v = { USD_SYP: r.usdSyp, USD_TRY: r.usdTry, TRY_SYP: U.num(r.usdTry) > 0 ? U.num(r.usdSyp) / r.usdTry : 0 }, line = (l) => l.replace(/\{(USD_SYP|USD_TRY|TRY_SYP)\}/g, (_x, k) => U.qty(v[k]));
+  const t = String(S.data.settings.rateTemplate || '').trim() || S.base().settings.rateTemplate, known = (l) => !/\{(USD_SYP|USD_TRY|TRY_SYP)\}/.test(l) || [...l.matchAll(/\{(USD_SYP|USD_TRY|TRY_SYP)\}/g)].every((m) => U.num(v[m[1]]) > 0);
+  return t.split('\n').filter(known).map(line).join('\n').replaceAll('{SHOP}', S.data.shop.name).replaceAll('{TIME}', r.updatedAt ? U.dmy(r.updatedAt) + ' ' + U.time(r.updatedAt) : 'غير محدث');
 }
 function saveShop(d) {
   const name = String(d.name || '').trim(); if (!name) return no('اكتب اسم المحل.', { field: 'name' });
   Object.assign(S.data.shop, { name, phone: U.latin(d.phone).trim(), village: String(d.village || '').trim(), pdfFooter: String(d.pdfFooter || '').trim() });
   if (S.linked() && S.storeOwner()) S.data.cloudSync.storeDirty = U.uid('ED'); done('تعديل بيانات المحل', name, 'shop'); return { ok: true };
 }
+/* ---- a Turkish balance into dollars ---- */
+/* What it comes to at a rate: whole cents, rounded exactly as the server rounds. Null when the rate cannot be used. */
+function fxQuote(id, rate) {
+  const amount = L.of(id).due.TRY, r = Math.round(U.num(rate) * 1e6), d = BigInt(Number.isSafeInteger(r) && r > 0 && r <= 9999999999999 ? r : 0); if (!(amount > 0) || !d) return null;
+  const n = BigInt(U.cents(amount)) * 1000000n, usd = Number((2n * n + d) / (2n * d)) / 100; return usd > 0 ? { amount, rate: r / 1e6, usd } : null;
+}
+/* The same two rows the server writes, for a book that is only on this phone. */
+function fxLocal(id, q, key, auth) {
+  const c = client(id), t = Math.max(Date.parse(stampNow()), L.lastAt(id) + 1), row = (cur) => ({ id: U.uid(cur === 'TRY' ? 'FXT' : 'FXU'), remoteId: U.uuid(), syncKey: L.FX + key + ':' + cur, operationKey: L.FX + key + ':' + cur, clientId: id, type: cur === 'TRY' ? 'payment' : 'opening', date: U.today(), createdAt: new Date(t).toISOString(), description: 'تحويل ' + q.amount + ' تركي إلى ' + q.usd + ' دولار، السعر ' + q.rate, originalAmount: cur === 'TRY' ? q.amount : q.usd, originalCurrency: cur, usdAmount: q.usd, tryAmount: q.amount, sypAmount: 0, rateUsdTry: q.rate, rateUsdSyp: S.rate('SYP'), paidUsd: cur === 'TRY' ? q.usd : 0, remainingUsd: cur === 'TRY' ? 0 : q.usd, allocations: [], createdBy: who(), authMethod: auth, ...(cur === 'TRY' ? { paymentStatusV195: 'confirmed' } : {}) });
+  const rows = [row('TRY'), row('USD')]; S.data.entries.push(...rows); L.changed(id); L.compat(id); S.touch();
+  if (!S.flush()) { S.data.entries = S.data.entries.filter((e) => !rows.includes(e)); L.changed(id); L.compat(id); S.touch(); return no('تعذر الحفظ على الهاتف، ولم يتغيّر الرصيد.'); }
+  done('تحويل رصيد', c.name + ' — ' + U.moneyText('TRY', q.amount) + ' ← ' + U.moneyText('USD', q.usd), 'conversion'); return { ok: true, usd: q.usd };
+}
 /* What the customer reads: his balance, in plain words. */
 function balanceMessage(c) {
   const d = L.of(c.id).due, parts = U.CURS.filter((k) => d[k] > 0).map((k) => U.moneyText(k, d[k]));
   return parts.length ? 'مرحبًا ' + c.name + '،\nرصيدك لدى ' + S.data.shop.name + ' حتى ' + U.dmy(new Date()) + ' هو ' + parts.join(' و ') + '.\nشكرًا لتعاملك معنا.' : 'مرحبًا ' + c.name + '،\nلا يوجد عليك أي رصيد لدى ' + S.data.shop.name + '. شكرًا لتعاملك معنا.';
 }
-D.ops = { stampNow, client, entry, addClient, editClient, deleteClient, usualLimit, addPurchase, editPurchase, canRemove, removePurchase, reversePayment, product, byBarcode, addProduct, editProduct, showProduct, invoice, invoiceByRemote, totalsOf, addInvoice, voidInvoice, addDeferred, removeDeferred, addShortage, setShortage, removeShortage, clearBought, setRate, unlockRate, rateMessage, saveShop, balanceMessage, mark, done };
+D.ops = { stampNow, client, entry, addClient, editClient, deleteClient, usualLimit, addPurchase, editPurchase, canRemove, removePurchase, reversePayment, product, byBarcode, addProduct, editProduct, showProduct, invoice, invoiceByRemote, totalsOf, addInvoice, voidInvoice, addDeferred, removeDeferred, addShortage, setShortage, removeShortage, clearBought, setRates, rateLine, unlockRate, rateMessage, fxQuote, fxLocal, amounts, saveShop, balanceMessage, mark, done };
 })();

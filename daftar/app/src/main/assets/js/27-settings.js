@@ -7,6 +7,8 @@ const topSheet = () => UI.sheets[UI.sheets.length - 1];
 /* A line that opens something: its picture, its name, a word about it, and its present value. */
 const nv = (icon, title, sub, act, end, d) => UI.row({ act, d, lead: ico(icon, 's'), t: title, s: sub, end: '<span class="end">' + (end || '') + ic('left', 'chev') + '</span>' });
 P.nv = nv;
+/* How far a rate moves before the phone tells: one in a hundred for the pound until the shop writes its own. */
+const alertAt = (c) => (c === 'TRY' ? U.num(S.data.settings.rateAlertTry) || 0.25 : U.num(S.data.settings.rateAlertSyp) || U.round2(S.rate('SYP') / 100) || 1);
 const LOCK = [[1, 'دقيقة واحدة'], [5, '5 دقائق'], [15, '15 دقيقة'], [30, '30 دقيقة'], [0, 'لا يُقفل تلقائيًا']];
 UI.view('settings', {
   render() {
@@ -14,7 +16,7 @@ UI.view('settings', {
     return P.bar('الإعدادات والأمان') + P.sc(
       sec('المحل') + list([nv('store', esc(h.name), [h.phone ? '<bdi dir="ltr">' + esc(h.phone) + '</bdi>' : '', esc(h.village || '')].filter(Boolean).join('، ') || 'الهاتف والقرية وتذييل الكشوف', 'set-shop')]) + (own ? '' : '<p class="hint">بيانات المتجر المشترك يعدلها صاحب المحل.</p>') +
       sec('الأمان') + list([UI.toggle('set-flag', s.requireBiometricPayment, 'تأكيد عند تسجيل دفعة', 'بالبصمة أو برمز القفل', { k: 'requireBiometricPayment' }, 'wallet'), UI.toggle('set-flag', s.requireBiometricPurchase, 'تأكيد عند تسجيل شراء', 'اختياري، والتسجيل أسرع بدونه', { k: 'requireBiometricPurchase' }, 'receipt'), N.has('requestBiometric') ? UI.toggle('set-flag', s.fingerUnlock, 'طلب البصمة عند فتح التطبيق', '', { k: 'fingerUnlock' }, 'finger') : '', nv('lock', 'القفل التلقائي', '', 'set-lock', lt), nv('key', 'تغيير رمز القفل', '', 'set-pin')]) +
-      sec('سعر الصرف') + list([UI.toggle('set-auto', s.autoRates && !S.data.rates.manual, 'تحديث السعر تلقائيًا', S.data.rates.manual ? 'السعر مثبّت الآن' : 'كل ' + U.count(U.num(s.rateRefreshHours) || 8, 'ساعة', 'ساعتين', 'ساعات', 'ساعة'), null, 'refresh'), nv('bell', 'تنبيه تغيّر السعر', '', 'set-alert', '<bdi dir="ltr">₺' + U.qty(s.rateAlertTry || 0.25) + '</bdi>'), nv('chat', 'نص رسالة السعر', '', 'set-template')]) +
+      sec('سعر الصرف') + list([UI.toggle('set-auto', s.autoRates && !S.data.rates.manual, 'تحديث السعر تلقائيًا', S.data.rates.manual ? 'السعر مثبّت الآن' : 'كل ' + U.count(U.num(s.rateRefreshHours) || 8, 'ساعة', 'ساعتين', 'ساعات', 'ساعة'), null, 'refresh'), nv('bell', 'تنبيه تغيّر السعر', '', 'set-alert', UI.amt('SYP', alertAt('SYP'))), nv('chat', 'نص رسالة السعر', '', 'set-template')]) +
       sec('السجل') + list([nv('history', 'سجل النشاط', 'من سجّل ومن عدّل ومتى', 'go', '', { to: 'audit' })]) + btn('قفل التطبيق الآن', 'lock-now', { ic: 'lock' }));
   }
 });
@@ -24,13 +26,13 @@ UI.on({
   'set-pin': () => P.changePin(),
   'set-auto': () => { const s = S.data.settings; if (S.data.rates.manual) { UI.go('rates'); return; } s.autoRates = !s.autoRates; S.touch(); UI.now(); if (s.autoRates) N.refreshRate(false); },
   'set-shop': () => { const h = S.data.shop, lk = S.linked() && !S.storeOwner(); UI.sheet({ title: 'بيانات المحل', state: { v: { ...h }, err: null }, render: (s) => '<form class="form" data-form="shop" id="shopform">' + fld('name', { ic: 'store', ph: 'اسم المحل', v: s.v.name, off: lk, bad: s.err?.field === 'name', max: 100 }) + fld('phone', { ic: 'phone', ph: 'هاتف المحل', v: s.v.phone, mode: 'tel', dir: 'ltr', off: lk, max: 30 }) + fld('village', { ic: 'map', ph: 'القرية أو المنطقة', v: s.v.village, off: lk, max: 80 }) + fld('pdfFooter', { ic: 'file', ph: 'عبارة أسفل الكشوف', v: s.v.pdfFooter, off: lk, max: 160 }) + (s.err ? '<p class="err" role="alert">' + s.err.error + '</p>' : lk ? '<p class="hint">هذه البيانات من المتجر المشترك، ويعدلها صاحب المحل.</p>' : '') + '</form>', foot: lk ? null : () => btn('حفظ بيانات المحل', '', { submit: true, form: 'shopform', cls: 'ink', ic: 'check' }) }); },
-  'set-alert': () => UI.sheet({ title: 'تنبيه تغيّر السعر', focus: 'input', state: { err: '' }, render: (s) => '<form class="form" data-form="alert">' + fld('v', { pre: 'نبّهني إذا تغيّر', ph: '0.25', v: U.qty(S.data.settings.rateAlertTry || 0.25), mode: 'decimal', after: '₺' }) + (s.err ? '<p class="err">' + s.err + '</p>' : '') + btn('حفظ', '', { submit: true, cls: 'ink', ic: 'check' }) + '</form>' }),
-  'set-template': () => UI.sheet({ title: 'نص رسالة السعر', state: { v: S.data.settings.rateTemplate }, render: (s) => '<form class="form" data-form="template">' + fld('v', { area: true, rows: 6, ph: 'نص الرسالة', v: s.v }) + '<p class="hint">تُستبدل <bdi dir="ltr">{SHOP}</bdi> باسم المحل، و<bdi dir="ltr">{USD_TRY}</bdi> بالسعر، و<bdi dir="ltr">{TIME}</bdi> بوقت التحديث.</p><div class="two">' + btn('النص الأصلي', 'template-reset', { ic: 'undo' }) + btn('حفظ', '', { submit: true, cls: 'ink', ic: 'check' }) + '</div></form>' }),
+  'set-alert': () => UI.sheet({ title: 'تنبيه تغيّر السعر', focus: 'input', state: { err: '' }, render: (s) => '<form class="form" data-form="alert">' + '<p class="hint">نبّهني إذا تغيّر سعر الدولار بهذا القدر أو أكثر.</p>' + fld('SYP', { pre: 'بالسوري', v: U.qty(alertAt('SYP')), mode: 'decimal', after: 'ل.س' }) + fld('TRY', { pre: 'بالتركي', v: U.qty(alertAt('TRY')), mode: 'decimal', after: '₺' }) + (s.err ? '<p class="err">' + s.err + '</p>' : '') + btn('حفظ', '', { submit: true, cls: 'ink', ic: 'check' }) + '</form>' }),
+  'set-template': () => UI.sheet({ title: 'نص رسالة السعر', state: { v: S.data.settings.rateTemplate }, render: (s) => '<form class="form" data-form="template">' + fld('v', { area: true, rows: 6, ph: 'نص الرسالة', v: s.v }) + '<p class="hint">تُستبدل <bdi dir="ltr">{SHOP}</bdi> باسم المحل، و<bdi dir="ltr">{USD_SYP}</bdi> و<bdi dir="ltr">{USD_TRY}</bdi> بسعر الدولار، و<bdi dir="ltr">{TIME}</bdi> بوقت التحديث.</p><div class="two">' + btn('النص الأصلي', 'template-reset', { ic: 'undo' }) + btn('حفظ', '', { submit: true, cls: 'ink', ic: 'check' }) + '</div></form>' }),
   'template-reset': () => { const h = topSheet(), t = S.base().settings.rateTemplate; UI.$('textarea', h.el).value = t; }
 });
 UI.form({
   shop: (v) => { const h = topSheet(), r = O.saveShop(v); if (!r.ok) { h.s.v = v; h.s.err = r; h.update(); return; } h.close(); UI.now(); UI.toast('حُفظت بيانات المحل', { good: true }); },
-  alert: (v) => { const h = topSheet(), n = U.num(v.v); if (!(n > 0)) { h.s.err = 'اكتب رقمًا أكبر من صفر.'; h.update(); return; } S.data.settings.rateAlertTry = n; S.touch(); h.close(); UI.now(); },
+  alert: (v) => { const h = topSheet(), a = U.num(v.SYP), b = U.num(v.TRY); if (!(a > 0) || !(b > 0)) { h.s.err = 'اكتب رقمًا أكبر من صفر.'; h.update(); return; } Object.assign(S.data.settings, { rateAlertSyp: a, rateAlertTry: b }); S.touch(); h.close(); UI.now(); },
   template: (v) => { S.data.settings.rateTemplate = String(v.v || '').trim() || S.base().settings.rateTemplate; S.audit('تعديل رسالة السعر', ''); S.touch(); topSheet().close(); UI.now(); UI.toast('حُفظ النص', { good: true }); }
 });
 

@@ -10,24 +10,29 @@ const key = (e) => String(e.syncKey || e.cloudId || e.remoteId || e.id || '');
 function compare(a, b) {
   return at(a) - at(b) || (a.type === 'payment') - (b.type === 'payment') || (key(a) < key(b) ? -1 : key(a) > key(b) ? 1 : 0);
 }
-const blank = () => ({ TRY: 0, USD: 0 });
+const blank = () => ({ SYP: 0, USD: 0, TRY: 0 });
+const each = (f) => { const o = {}; for (const c of U.CURS) o[c] = f(c); return o; };
+/* A Turkish balance turned into dollars is written as two rows with one key: what left, and what came in its place. No money was paid or bought. */
+const FX = 'fx196:', isFx = (e) => String(e?.syncKey || '').startsWith(FX), fxKey = (e) => e.syncKey.slice(0, e.syncKey.lastIndexOf(':'));
 
 /* Replays rows. swap: {id, amount, currency} tests an edit; skip tests a delete. Amounts inside are whole cents. */
 function replay(rows, opts) {
-  const o = opts || {}, due = blank(), buy = blank(), paid = blank(), rejected = blank(), open = { TRY: [], USD: [] };
-  const lines = [], invalid = [], pending = []; let n = 0;
+  const o = opts || {}, due = blank(), buy = blank(), paid = blank(), rejected = blank(), open = each(() => []);
+  const lines = [], invalid = [], pending = [], born = new Map(); let n = 0;
   for (const e of rows) {
     if (o.skip && o.skip.has(e.id)) continue;
     const s = o.swap && o.swap.id === e.id ? o.swap : null;
     const cur = s ? s.currency : e.originalCurrency, amt = U.cents(s ? s.amount : e.originalAmount);
-    if (!(cur in due)) { if (!o.test) lines.push({ e, status: 'archive', cur }); continue; }
-    let status = 'ok';
-    if (isDebt(e)) { due[cur] += amt; buy[cur] += amt; open[cur].push({ e, left: amt }); }
+    if (!(cur in due) || e.archived) { if (!o.test) lines.push({ e, status: 'archive', cur }); continue; }
+    let status = 'ok'; const fx = isFx(e);
+    /* Dollars that came from a Turkish balance are as old as the debt they stand for. */
+    if (fx && !born.has(fxKey(e))) born.set(fxKey(e), open.TRY[0]?.since || at(e));
+    if (isDebt(e)) { due[cur] += amt; if (!fx) buy[cur] += amt; open[cur].push({ e, left: amt, since: fx ? born.get(fxKey(e)) : at(e) }); }
     else if (e.type === 'payment') {
       if (e.paymentStatusV195 === 'pending') { status = 'pending'; pending.push(e); }
       else if (e.paymentStatusV195 === 'rejected' || amt <= 0 || amt > due[cur]) { status = 'review'; rejected[cur] += amt; invalid.push({ e, available: due[cur] / 100 }); }
       else {
-        due[cur] -= amt; paid[cur] += amt; let left = amt;
+        due[cur] -= amt; if (!fx) paid[cur] += amt; let left = amt;
         for (const q of open[cur]) { if (!left) break; const take = Math.min(left, q.left); q.left -= take; left -= take; }
         if (open[cur].length && !open[cur][0].left) open[cur] = open[cur].filter((q) => q.left > 0);
       }
@@ -35,8 +40,8 @@ function replay(rows, opts) {
     n++;
     if (!o.test) lines.push({ e, status, cur, amt, after: due[cur] / 100 });
   }
-  const out = (b) => ({ TRY: b.TRY / 100, USD: b.USD / 100 });
-  return { due: out(due), buy: out(buy), paid: out(paid), rejected: out(rejected), invalid, pending, lines, count: n, open: { TRY: open.TRY.filter((q) => q.left > 0), USD: open.USD.filter((q) => q.left > 0) } };
+  const out = (b) => each((c) => b[c] / 100);
+  return { due: out(due), buy: out(buy), paid: out(paid), rejected: out(rejected), invalid, pending, lines, count: n, open: each((c) => open[c].filter((q) => q.left > 0)) };
 }
 
 /* One pass over all rows, then one cached replay per customer. */
@@ -54,14 +59,16 @@ function changed(id) {
   cache.delete(id);
   if (groups) { const a = S.data.entries.filter((e) => e.clientId === id).sort(compare); if (a.length) groups.set(id, a); else groups.delete(id); }
 }
-function totals() { const t = blank(); for (const c of S.data.clients) { const d = of(c.id).due; t.TRY += U.cents(d.TRY); t.USD += U.cents(d.USD); } return { TRY: t.TRY / 100, USD: t.USD / 100 }; }
-const toUsd = (b) => { const r = S.rate(); return U.round2(b.USD + (r > 0 ? b.TRY / r : 0)); };
+function totals() { const t = blank(); for (const c of S.data.clients) { const d = of(c.id).due; for (const k of U.CURS) t[k] += U.cents(d[k]); } return each((c) => t[c] / 100); }
+const owes = (d) => U.CURS.some((c) => d[c] > 0);
+/* Everything in dollars at today's rates. A currency without a rate is left out. */
+const toUsd = (b) => U.round2(U.CURS.reduce((t, c) => t + (b[c] && S.rate(c) > 0 ? b[c] / S.rate(c) : 0), 0));
 
 /* Debt limit and age, the two warnings each customer can have. */
 function flags(c) {
-  const l = of(c.id), usd = toUsd(l.due), first = [l.open.TRY[0], l.open.USD[0]].filter(Boolean).map((q) => at(q.e)).sort((a, b) => a - b)[0];
-  const days = first ? U.daysBetween(new Date(first), new Date()) : 0, limit = U.num(c.debtLimit), max = U.num(c.maxDays) || 30;
-  const has = l.due.TRY > 0 || l.due.USD > 0;
+  const l = of(c.id), usd = toUsd(l.due), first = Math.min(...U.CURS.map((k) => l.open[k].reduce((m, q) => Math.min(m, q.since), Infinity)));
+  const days = first < Infinity ? U.daysBetween(new Date(first), new Date()) : 0, limit = U.num(c.debtLimit), max = U.num(c.maxDays) || 30;
+  const has = owes(l.due);
   return { usd, days, limit, over: has && limit > 0 && usd > limit, late: has && days > max };
 }
 const lastAt = (id) => { const r = rows(id); return r.length ? at(r[r.length - 1]) : 0; };
@@ -81,15 +88,18 @@ function compat(clientId) {
     e.remainingUsd = U.round2(U.num(e.usdAmount) * k); e.paidUsd = U.round2(U.num(e.usdAmount) - e.remainingUsd);
   }
 }
-/* Payments that count, and all purchases: the base for statistics and the payment log. */
+/* Payments that count, and all purchases: the base for statistics and the payment log. A conversion is neither. */
 function counted() {
   const bad = new Set(); for (const c of S.data.clients) { const l = of(c.id); for (const x of l.invalid) bad.add(x.e.id); for (const e of l.pending) bad.add(e.id); }
-  return S.data.entries.filter((e) => !bad.has(e.id));
+  return S.data.entries.filter((e) => !bad.has(e.id) && !isFx(e) && !e.archived);
 }
-const describe = (e) => e.description || (e.type === 'payment' ? 'دفعة' : e.type === 'opening' ? 'رصيد افتتاحي' : 'شراء');
-/* The currency this shop uses most, so new purchases open on it. */
+const describe = (e) => (isFx(e) ? 'تحويل رصيد تركي إلى دولار' : e.description) || (e.type === 'payment' ? 'دفعة' : e.type === 'opening' ? 'رصيد افتتاحي' : 'شراء');
+/* What a new purchase opens on: the pound, unless this shop writes mostly in dollars, or still in liras where that is allowed. */
 let mainCur = null;
-function mainCurrency() { if (mainCur) return mainCur; const a = S.data.entries.slice(-300); let t = 0; for (const e of a) if (e.originalCurrency === 'USD') t++; mainCur = a.length && t > a.length / 2 ? 'USD' : 'TRY'; return mainCur; }
+function mainCurrency() {
+  if (mainCur) return mainCur; const a = S.data.entries.slice(-300), n = blank(); for (const e of a) if (e.originalCurrency in n) n[e.originalCurrency]++;
+  return (mainCur = n.USD > a.length / 2 ? 'USD' : S.data.settings.tryPurchases && n.TRY > n.SYP ? 'TRY' : 'SYP');
+}
 
-D.ledger = { compare, replay, rows, of, changed: (id) => { mainCur = null; changed(id); }, totals, toUsd, flags, lastAt, breaksPayments, compat, counted, describe, isDebt, mainCurrency, at };
+D.ledger = { compare, replay, rows, of, changed: (id) => { mainCur = null; changed(id); }, totals, toUsd, owes, isFx, fxKey, FX, blank, flags, lastAt, breaksPayments, compat, counted, describe, isDebt, mainCurrency, at };
 })();

@@ -3,7 +3,7 @@
 'use strict';
 const D = window.Daftar, U = D.util, L = D.ledger;
 const T = (D.periods = {});
-const zero = () => ({ TRY: 0, USD: 0 });
+const zero = L.blank;
 /* Totals of purchases and counted payments inside each slot. Slots: [{from, to, …}] in time order. */
 T.fill = (slots) => {
   const out = slots.map((s) => ({ ...s, buy: zero(), pay: zero(), b: 0, p: 0, nb: 0, np: 0, rows: [] })), a = out[0]?.from, z = out[out.length - 1]?.to;

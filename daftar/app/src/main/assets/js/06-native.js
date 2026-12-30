@@ -37,8 +37,10 @@ function refreshRate(force) {
 window.onNativeRates = (r) => {
   const f = rateDone; rateDone = null; if (S.data.rates.manual === true) { f?.({ ok: false, error: 'السعر مثبت.' }); return; }
   if (!r?.ok || !(U.num(r.usdTry) > 0)) { f?.({ ok: false, error: 'تعذر تحديث السعر. بقي آخر سعر محفوظ.' }); return; }
-  const old = S.rate(); S.data.rates = { usdTry: U.num(r.usdTry), usdSyp: U.num(r.usdSyp), trySyp: U.num(r.trySyp), updatedAt: U.toDate(r.timestamp) ? r.timestamp : U.nowIso(), source: r.source || 'LiraScope', manual: false }; S.touch();
-  if (old > 0 && Math.abs(old - S.rate()) >= U.num(S.data.settings.rateAlertTry || 0.25)) notify('تغير سعر الصرف', 'الدولار أصبح ' + U.fmt(S.rate()) + ' ليرة تركية');
+  /* The Syrian rate comes from a second address and may be missing: the last one stays. */
+  const was = { SYP: S.rate('SYP'), TRY: S.rate('TRY') }, usdTry = U.num(r.usdTry), usdSyp = U.num(r.usdSyp) || was.SYP; S.data.rates = { usdTry, usdSyp, trySyp: usdSyp / usdTry, updatedAt: U.toDate(r.timestamp) ? r.timestamp : U.nowIso(), source: r.source || 'LiraScope', manual: false }; S.touch();
+  const s = S.data.settings, step = { SYP: U.num(s.rateAlertSyp) || was.SYP / 100, TRY: U.num(s.rateAlertTry) || 0.25 }, moved = Object.keys(was).filter((c) => was[c] > 0 && Math.abs(was[c] - S.rate(c)) >= step[c]);
+  if (moved.length) notify('تغير سعر الصرف', 'الدولار أصبح ' + moved.map((c) => U.moneyText(c, S.rate(c))).join(' و '));
   f?.({ ok: true }); D.ui?.refresh?.();
 };
 

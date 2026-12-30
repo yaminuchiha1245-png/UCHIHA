@@ -43,7 +43,7 @@
     },
     cloudRealtimeStop: () => { if (es) es.close(); es = null; stream = ''; },
     copyText: (t) => note('copyText', t), shareText: (a, b) => note('shareText', a, b),
-    refreshRates: () => { note('refreshRates'); defer(() => window.onNativeRates && window.onNativeRates(cfg.rates || { ok: true, usdTry: 41.25, usdSyp: 13000, trySyp: 315, source: 'LiraScope', timestamp: new Date().toISOString() })); },
+    refreshRates: () => { note('refreshRates'); defer(() => window.onNativeRates && window.onNativeRates(cfg.rates || { ok: true, usdTry: 41.25, usdSyp: 143, trySyp: 3.47, source: 'LiraScope', timestamp: new Date().toISOString() })); },
     exportCsv: (t, n) => note('exportCsv', t, n), exportBackup: (t, n) => note('exportBackup', t, n),
     exportPdf: (t, n) => note('exportPdf', t, n), exportDebtSummaryPdf: (t, n) => note('exportDebtSummaryPdf', t, n),
     exportShortagesPdf: (t, n) => note('exportShortagesPdf', t, n), exportInvoicePdf: (t, n) => note('exportInvoicePdf', t, n),

@@ -74,6 +74,8 @@
       return !!this.member(row.store_id, user);
     }
     /* ---------- ledger rule ---------- */
+    /* false: a server that has not been given the rules of the Syrian pound yet */
+    v196 = true;
     replay(store, customer, currency, replaceId, replacement) {
       const rows = this.t.transactions.filter((t) => t.store_id === store && t.customer_id === customer && t.original_currency === currency && !t.is_deleted && t.id !== replaceId);
       if (replacement && replacement.original_currency === currency && !replacement.is_deleted) rows.push(replacement);
@@ -94,13 +96,14 @@
         const same = this.t.transactions.find((t) => t.id === next.id || (t.store_id === next.store_id && t.source_key && t.source_key === next.source_key));
         if (same) return;
         if (next.kind === 'payment') {
-          if (!(next.original_amount > 0) || !['USD', 'TRY'].includes(next.original_currency)) throw new DbError('PAYMENT_INVALID_AMOUNT', '23514');
+          if (!(next.original_amount > 0) || !['USD', 'TRY', ...(this.v196 ? ['SYP'] : [])].includes(next.original_currency)) throw new DbError('PAYMENT_INVALID_AMOUNT', '23514');
           const latest = Math.max(0, ...this.t.transactions.filter((t) => t.store_id === next.store_id && t.customer_id === next.customer_id && t.original_currency === next.original_currency && !t.is_deleted).map((t) => Date.parse(t.created_at)));
           if (Date.parse(next.created_at) > this.now() + 300000 || (latest && Date.parse(next.created_at) < latest)) throw new DbError('PAYMENT_STALE_SNAPSHOT', '23514');
           if (cents(next.original_amount) > cents(this.replay(next.store_id, next.customer_id, next.original_currency).balance)) throw new DbError('PAYMENT_EXCEEDS_DEBT', '23514');
         }
         return;
       }
+      if (String(old.source_key).startsWith('fx196:') && ['is_deleted', 'original_amount', 'original_currency', 'source_key'].some((k) => next[k] !== old[k])) throw new DbError('FX_IMMUTABLE', '23514');
       if (next.store_id !== old.store_id || next.customer_id !== old.customer_id || next.kind !== old.kind || next.recorded_by !== old.recorded_by || Date.parse(next.created_at) !== Date.parse(old.created_at)) throw new DbError('immutable transaction fields');
       if (next.is_deleted && !old.is_deleted) {
         if (!['purchase', 'opening_balance'].includes(old.kind)) throw new DbError('only purchases can be deleted');
@@ -138,6 +141,11 @@
       if (!out.source_key && table === 'transactions') out.source_key = 'cloud-entry:' + out.id;
       if (!out.source_key && table === 'customers') out.source_key = 'cloud-client:' + out.id;
       return out;
+    }
+    /* The lists of currencies the tables accept, and the column invoices got with the pound. */
+    limits(table, row) {
+      const cur = ['USD', 'TRY', ...(this.v196 ? ['SYP'] : [])]; if (['products', 'invoice_items'].includes(table) && row.currency && !cur.includes(row.currency)) throw new DbError('new row for relation "' + table + '" violates check constraint "' + table + '_currency_check"', '23514');
+      if (table === 'invoices' && 'total_syp' in row && !this.v196) throw new DbError("Could not find the 'total_syp' column of 'invoices' in the schema cache", 'PGRST204');
     }
     emit(table, store, row) { for (const l of this.listeners.slice()) if (l.store === store) l.fn(table, clone(row)); }
     subscribe(store, fn) { const l = { store, fn }; this.listeners.push(l); return () => { this.listeners = this.listeners.filter((x) => x !== l); }; }
@@ -182,7 +190,7 @@
           const list = Array.isArray(body) ? body : [body], keys = (get('on_conflict') || 'id').split(','), out = [];
           for (const raw of list) {
             const row = this.defaults(table, raw);
-            this.checkInsert(table, row, user);
+            this.limits(table, raw); this.checkInsert(table, row, user);
             if (table === 'transactions') this.triggerTx('INSERT', row, null, user);
             const hit = rows.find((r) => keys.every((k) => r[k] !== null && r[k] === row[k]));
             if (hit) {
@@ -202,7 +210,7 @@
         if (method === 'PATCH') {
           const out = [];
           for (const r of rows.filter((x) => this.updatable(table, x, user) && this.match(x, q))) {
-            const next = { ...r, ...clone(body) };
+            const next = { ...r, ...clone(body) }; this.limits(table, body);
             if (table === 'transactions') this.triggerTx('UPDATE', next, r, user);
             if (table === 'customers') this.triggerCustomer(next, r, user);
             if (table === 'store_members') this.triggerMember(next, r, user);
@@ -234,17 +242,28 @@
         if (!s) throw new DbError('invalid invite code');
         return clone(this.member(s.id, user) || this.addMember(s.id, user, 'partner', a.p_display_name || 'شريك'));
       }
-      if (name === 'debt_record_payment_v195') {
+      if (/_v196$/.test(name) && !this.v196) throw new DbError('Could not find the function public.' + name + ' in the schema cache', 'PGRST202', 404);
+      if (name === 'debt_convert_v196') {
+        const c = this.t.customers.find((x) => x.id === a.p_customer && x.store_id === a.p_store && !x.is_deleted), amount = Number(a.p_amount), rate = Number(a.p_rate), usd = Number(a.p_usd), key = 'fx196:' + a.p_id + ':', at = this.iso();
+        if (!this.isOwner(a.p_store, user) || !c) throw new DbError('FX_UNAUTHORIZED', '42501', 403);
+        if (!a.p_id || !(rate > 0) || !(amount > 0) || !(usd > 0) || Math.abs(usd - amount / rate) > 0.0051) throw new DbError('FX_INVALID', '23514');
+        const was = this.t.transactions.find((t) => t.store_id === a.p_store && t.source_key === key + 'TRY'); if (was) { if (was.customer_id === c.id && was.original_amount === amount && was.rate_usd_try === rate) return true; throw new DbError('FX_KEY_CONFLICT', '23514'); }
+        if (cents(this.replay(a.p_store, c.id, 'TRY').balance) !== cents(amount)) throw new DbError('FX_STALE', '23514');
+        const row = (id, cur, kind) => this.defaults('transactions', { id, store_id: a.p_store, customer_id: c.id, source_key: key + cur, kind, description: 'تحويل', original_currency: cur, original_amount: cur === 'TRY' ? amount : usd, usd_amount: usd, rate_to_usd: cur === 'TRY' ? 1 / rate : 1, rate_usd_try: rate, paid_from_row_usd: kind === 'payment' ? usd : 0, remaining_usd: kind === 'payment' ? 0 : usd, recorded_by: user, recorded_by_name: (this.member(a.p_store, user) || {}).display_name || '', auth_method: 'fx', created_at: at, updated_at: at });
+        const rows = [row(a.p_id, 'TRY', 'payment'), row(uuid(), 'USD', 'opening_balance')]; for (const r of rows) this.triggerTx('INSERT', r, null, user);
+        for (const r of rows) { this.t.transactions.push(r); this.emit('transactions', r.store_id, r); } return true;
+      }
+      if (name === 'debt_record_payment_v195' || name === 'debt_record_payment_v196') {
         if (!this.can(a.p_store, user, 'record_payment')) throw new DbError('PAYMENT_NOT_AUTHORIZED', '42501', 403);
-        const amount = Number(a.p_amount);
-        if (!a.p_operation_id || !a.p_source_key || !(amount > 0) || amount !== Math.round(amount * 100) / 100 || !['USD', 'TRY'].includes(a.p_currency) || !(Number(a.p_rate_usd_try) > 0)) throw new DbError('PAYMENT_INVALID_AMOUNT', '23514');
+        const amount = Number(a.p_amount), rate = Number(name.endsWith('5') ? a.p_rate_usd_try : a.p_rate_usd_syp);
+        if (!a.p_operation_id || !a.p_source_key || !(amount > 0) || amount !== Math.round(amount * 100) / 100 || !(name.endsWith('5') ? ['USD', 'TRY'].includes(a.p_currency) && rate > 0 : a.p_currency === 'USD' || (a.p_currency === 'SYP' && rate > 0))) throw new DbError('PAYMENT_INVALID_AMOUNT', '23514');
         let row = this.t.transactions.find((t) => t.store_id === a.p_store && (t.id === a.p_operation_id || t.source_key === a.p_source_key));
         if (row) {
           if (row.customer_id !== a.p_customer || row.kind !== 'payment' || row.original_currency !== a.p_currency || cents(row.original_amount) !== cents(amount) || row.is_deleted) throw new DbError('PAYMENT_KEY_CONFLICT', '23514');
           return clone(row);
         }
-        const usd = a.p_currency === 'USD' ? amount : Math.round(amount / a.p_rate_usd_try * 1e4) / 1e4, at = this.iso();
-        row = this.defaults('transactions', { id: a.p_operation_id, store_id: a.p_store, customer_id: a.p_customer, source_key: a.p_source_key, kind: 'payment', description: 'دفعة', original_currency: a.p_currency, original_amount: amount, usd_amount: usd, rate_to_usd: a.p_currency === 'USD' ? 1 : 1 / a.p_rate_usd_try, rate_usd_try: a.p_rate_usd_try, paid_from_row_usd: usd, remaining_usd: 0, recorded_by: user, recorded_by_name: (this.member(a.p_store, user) || {}).display_name || '', auth_method: a.p_auth_method, created_at: at, updated_at: at });
+        const usd = a.p_currency === 'USD' ? amount : Math.round(amount / rate * 1e4) / 1e4, at = this.iso();
+        row = this.defaults('transactions', { id: a.p_operation_id, store_id: a.p_store, customer_id: a.p_customer, source_key: a.p_source_key, kind: 'payment', description: 'دفعة', original_currency: a.p_currency, original_amount: amount, usd_amount: usd, rate_to_usd: a.p_currency === 'USD' ? 1 : 1 / rate, rate_usd_try: a.p_rate_usd_try ?? null, rate_usd_syp: a.p_rate_usd_syp ?? null, paid_from_row_usd: usd, remaining_usd: 0, recorded_by: user, recorded_by_name: (this.member(a.p_store, user) || {}).display_name || '', auth_method: a.p_auth_method, created_at: at, updated_at: at });
         this.triggerTx('INSERT', row, null, user);
         this.t.transactions.push(row); this.emit('transactions', row.store_id, row);
         return clone(row);

@@ -19,7 +19,7 @@ P.deferredForm = () => {
   const h = UI.sheet({
     title: 'إضافة مؤجل', state: { type: 'purchase', cur: L.mainCurrency(), v: { amount: '', note: '' }, client: '', err: '' },
     render: (s) => '<form class="form" data-form="deferred" id="dfform">' + UI.seg('df-type', [['purchase', 'شراء'], ['payment', 'دفعة'], ['note', 'ملاحظة']], s.type) + '<button type="button" class="fld noter" data-act="df-client">' + ic('user') + '<span class="' + (s.client ? '' : 'ph') + '">' + (s.client ? esc(O.client(s.client)?.name || '') : 'العميل، اختياري') + '</span></button>' +
-      (s.type === 'note' ? '' : '<div class="rowf">' + fld('amount', { ic: 'tag', ph: 'المبلغ', v: s.v.amount, mode: 'decimal' }) + UI.seg('df-cur', [['TRY', '₺'], ['USD', '$']], s.cur, { cls: 'cur2' }) + '</div>') + fld('note', { ic: 'pencil', ph: s.type === 'note' ? 'اكتب الملاحظة' : 'البيان، اختياري', v: s.v.note, max: 200 }) + (s.err ? '<p class="err" role="alert">' + s.err + '</p>' : '') + '</form>',
+      (s.type === 'note' ? '' : '<div class="rowf">' + fld('amount', { ic: 'tag', ph: 'المبلغ', v: s.v.amount, mode: 'decimal' }) + P.curSeg('df-cur', s.cur, s.type === 'payment' ? (s.client ? L.of(s.client).due : L.totals()) : null) + '</div>') + fld('note', { ic: 'pencil', ph: s.type === 'note' ? 'اكتب الملاحظة' : 'البيان، اختياري', v: s.v.note, max: 200 }) + (s.err ? '<p class="err" role="alert">' + s.err + '</p>' : '') + '</form>',
     foot: () => btn('حفظ في المؤجل', '', { submit: true, form: 'dfform', cls: 'ink', ic: 'check' })
   });
   h.keep = () => { for (const x of UI.$('form', h.el).elements) if (x.name) h.s.v[x.name] = x.value; };
@@ -61,21 +61,25 @@ UI.on({
 
 /* ---- exchange rate ---- */
 UI.view('rates', {
-  state: () => ({ v: '', err: '' }),
+  state: () => ({ v: null, err: '' }),
   render(_p, s) {
-    const r = S.data.rates, pin = r.manual === true, old = !pin && D.native.rateAge() > 48;
+    const r = S.data.rates, pin = r.manual === true, old = !pin && D.native.rateAge() > 48, line = (c) => '<div class="fx ' + c.toLowerCase() + '"><small>' + U.CUR[c].name + '</small><span dir="ltr">' + amt('USD', 1) + '<em>=</em>' + (S.hasRate(c) ? amt(c, S.rate(c)) : '<span class="no">—</span>') + '</span></div>';
+    const field = (c) => fld(c, { pre: c === 'SYP' ? 'الدولار بالسوري' : 'الدولار بالتركي', ph: '—', v: s.v ? s.v[c] : S.hasRate(c) ? U.qty(S.rate(c)) : '', mode: 'decimal', after: U.CUR[c].sym, bad: !!s.err });
     return P.bar('سعر الصرف') +
-      P.sc('<section class="card hero" data-k="fx"><div class="hh">' + ico('exchange') + '<div class="tx"><b>الدولار مقابل الليرة التركية</b><small>' + (pin ? 'مثبّت يدويًا، ولا يتغير تلقائيًا' : r.updatedAt ? 'آخر تحديث ' + P.when(r.updatedAt) : 'لم يُسجّل بعد') + '</small></div></div><div class="fx"><span class="amt" data-c="USD" dir="ltr"><i>$</i>1</span><em>=</em>' + (S.hasRate() ? '<bdi class="amt" data-c="TRY" dir="ltr"><i>₺</i>' + U.qty(S.rate()) + '</bdi>' : '<span class="no">—</span>') + '</div></section>' +
-        P.facts([['المصدر', esc(r.source || 'غير محدد')], pin && r.updatedAt ? ['ثُبّت', P.when(r.updatedAt)] : null, U.num(r.usdSyp) > 0 ? ['الليرة السورية', U.qty(r.usdSyp) + ' ل.س للدولار'] : null]) +
-        (old ? UI.note('wait', 'السعر قديم. حدّثه قبل التسجيل بالدولار والتركي معًا.') : '') +
+      P.sc('<section class="card hero" data-k="fx"><div class="hh">' + ico('exchange') + '<div class="tx"><b>سعر الدولار</b><small>' + (pin ? 'مثبّت يدويًا، ولا يتغير تلقائيًا' : r.updatedAt ? 'آخر تحديث ' + P.when(r.updatedAt) : 'لم يُسجّل بعد') + '</small></div></div>' + line('SYP') + line('TRY') + '</section>' +
+        P.facts([['المصدر', esc(r.source || 'غير محدد')], pin && r.updatedAt ? ['ثُبّت', P.when(r.updatedAt)] : null]) +
+        (old ? UI.note('wait', 'السعر قديم. حدّثه أو ثبّت سعرك قبل التسجيل.') : '') +
         (pin ? btn('إلغاء التثبيت', 'rate-unlock', { ic: 'unlock' }) : btn('تحديث السعر الآن', 'rate-refresh', { ic: 'refresh' })) +
-        sec('السعر اليدوي') + '<form class="rowf" data-form="rate-page">' + fld('rate', { ic: 'pencil', ph: 'سعر الدولار بالتركي', v: s.v || (S.hasRate() ? U.qty(S.rate()) : ''), mode: 'decimal', after: '₺', bad: !!s.err }) + '<button type="submit" class="btn ink fitb"><span>حفظ وتثبيت</span></button></form>' + (s.err ? '<p class="err" role="alert">' + s.err + '</p>' : '') +
+        sec('السعر اليدوي') + '<form class="form" data-form="rate-page">' + field('SYP') + field('TRY') + (s.err ? '<p class="err" role="alert">' + s.err + '</p>' : '') + btn('حفظ وتثبيت', '', { submit: true, cls: 'ink', ic: 'check' }) + '</form>' +
+        (!pin && S.hasRate('SYP') && S.rate('SYP') < 1000 ? '<p class="hint">السعر بالليرة السورية الجديدة، بعد حذف الصفرين. إذا كنت تسجّل بالقديمة فثبّت سعرها هنا.</p>' : '') +
+        list([UI.toggle('rate-try', S.data.settings.tryPurchases, 'شراء جديد بالليرة التركية', 'بدونه تبقى الأرصدة التركية القديمة للدفع والتحويل', null, '₺')]) +
         sec('رسالة السعر') + '<div class="card pad"><p class="msg">' + esc(O.rateMessage()) + '</p></div><div class="two">' + btn('نسخ', 'rate-copy', { ic: 'copy' }) + btn('مشاركة', 'rate-share', { ic: 'share' }) + '</div>');
   }
 });
-UI.form({ 'rate-page': (v) => { const pg = UI.top(), r = O.setRate(v.rate); pg.s.err = r.ok ? '' : r.error; pg.s.v = r.ok ? '' : v.rate; UI.$('input', pg.el).blur(); UI.now(); if (r.ok) { D.native.haptic('ok'); UI.toast('ثُبّت السعر: ' + U.qty(S.rate()) + ' ₺ للدولار', { good: true }); } } });
+UI.form({ 'rate-page': (v) => { const pg = UI.top(), r = O.setRates(v); pg.s.err = r.ok ? '' : r.error; pg.s.v = r.ok ? null : v; document.activeElement?.blur(); UI.now(); if (r.ok) { D.native.haptic('ok'); UI.toast('ثُبّت السعر: ' + O.rateLine(), { good: true }); } } });
 UI.on({
-  'rate-refresh': async () => { const r = await D.native.refreshRate(true); UI.now(); UI.toast(r.ok ? 'السعر الآن ' + U.qty(S.rate()) + ' ₺ للدولار' : r.error, { good: r.ok, bad: !r.ok }); },
+  'rate-try': () => { const s = S.data.settings; s.tryPurchases = !s.tryPurchases; L.changed(); S.touch(); D.native.haptic('tick'); UI.now(); },
+  'rate-refresh': async () => { const r = await D.native.refreshRate(true); UI.now(); UI.toast(r.ok ? 'السعر الآن ' + O.rateLine() : r.error, { good: r.ok, bad: !r.ok }); },
   'rate-unlock': () => { O.unlockRate(); UI.now(); UI.toast('أُلغي التثبيت ويمكن تحديث السعر الآن', { action: 'تحديث', run: () => UI.acts['rate-refresh']() }); },
   'rate-copy': () => { D.native.copy(O.rateMessage()); UI.toast('نُسخت رسالة السعر', { good: true }); }, 'rate-share': () => D.native.share('سعر الصرف', O.rateMessage())
 });
@@ -84,7 +88,7 @@ UI.on({
 UI.view('paylog', {
   state: () => ({ tab: 'recent', n: 60 }),
   render(_p, s, pg) {
-    const cut = Date.now() - 30 * 864e5, all = S.data.entries.filter((e) => e.type === 'payment').sort((a, b) => L.compare(b, a)), a = all.filter((e) => (s.tab === 'recent' ? L.at(e) >= cut : L.at(e) < cut)), good = new Set(L.counted()), sum = { TRY: 0, USD: 0 }; for (const e of a) if (good.has(e) && e.originalCurrency in sum) sum[e.originalCurrency] = U.round2(sum[e.originalCurrency] + U.num(e.originalAmount));
+    const cut = Date.now() - 30 * 864e5, all = S.data.entries.filter((e) => e.type === 'payment' && !L.isFx(e)).sort((a, b) => L.compare(b, a)), a = all.filter((e) => (s.tab === 'recent' ? L.at(e) >= cut : L.at(e) < cut)), good = new Set(L.counted()), sum = L.blank(); for (const e of a) if (good.has(e) && e.originalCurrency in sum) sum[e.originalCurrency] = U.round2(sum[e.originalCurrency] + U.num(e.originalAmount));
     pg.more = a.length > s.n ? () => { s.n += 80; UI.now(); } : null; const days = []; for (const e of a.slice(0, s.n)) { const k = U.entryDay(e); let g = days[days.length - 1]; if (!g || g.k !== k) days.push((g = { k, at: U.entryDate(e), rows: [] })); g.rows.push(e); }
     return P.bar('سجل الدفع') +
       P.sc(UI.seg('pl-tab', [['recent', 'آخر 30 يومًا'], ['archive', 'الأرشيف']], s.tab, { k: 'tabs' }) + (a.length ? '<div class="card sumline" data-k="sum"><span>' + U.count(a.length, 'دفعة واحدة', 'دفعتان', 'دفعات', 'دفعة') + '</span><b>' + pair(sum, { cls: 'go', sep: '&nbsp;&nbsp;&nbsp;' }) + '</b></div>' + days.map((g) => '<div class="dayh" data-k="h' + g.k + '"><b>' + U.dayName(g.at) + '</b><bdi dir="ltr">' + U.dmy(g.at) + '</bdi></div>' + P.ops(g.rows, { k: 'd' + g.k, off: (e) => !good.has(e) })).join('') : '<div class="card">' + UI.empty('wallet', s.tab === 'recent' ? 'لا دفعات في آخر 30 يومًا' : 'الأرشيف فارغ', s.tab === 'recent' ? '' : 'تنتقل الدفعة إلى هنا بعد 30 يومًا، ولا يُحذف أي سجل.') + '</div>'));

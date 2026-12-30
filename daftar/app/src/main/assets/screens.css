@@ -12,10 +12,14 @@
 .curs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
 .curs>div{border-radius:15px;padding:9px 8px 8px;border:1px solid;text-align:center;min-width:0}
 .curs .usd{border-color:#24638C;background:linear-gradient(165deg,rgba(38,112,170,.26),rgba(8,22,33,.55))}
-.curs .try{border-color:#4D4590;background:linear-gradient(165deg,rgba(98,82,196,.24),rgba(12,18,36,.55))}
+.curs .syp{border-color:#4D4590;background:linear-gradient(165deg,rgba(98,82,196,.24),rgba(12,18,36,.55))}
 .curs small{display:block;font-size:13px;line-height:1.5}
 /* --n is the longest of the two numbers, so neither is ever cut and both have one size. */
 .curs .amt{display:block;font-weight:700;font-size:min(26px,calc((min(100vw,560px)/2 - 46px)/(var(--n)*.62*var(--zoom,1))));line-height:1.45}
+/* What is left in Turkish liras: quieter than the two boxes, on a line of its own. */
+.oldb{display:flex;align-items:center;gap:10px;margin-top:-3px;padding:6px 13px;min-height:50px;border-radius:14px;border:1px solid #2B4153;background:rgba(6,17,27,.42)}
+.oldb .tx{flex:1;min-width:0;display:flex;flex-wrap:wrap;align-items:baseline;gap:0 10px}.oldb small{font-size:13px;line-height:1.55}.oldb .amt{font-size:17.5px;line-height:1.5}.oldb .btn{flex:none;margin-inline-end:-6px}
+.swapb .ic{width:22px;height:22px;color:var(--t3)}
 .curs.soon .amt{color:transparent;background:rgba(255,255,255,.1);border-radius:8px;width:62%;margin:5px auto 3px;height:1.15em;animation:beat .9s ease-in-out infinite alternate}.curs.soon .amt i{color:transparent!important}
 .flag{display:flex;align-items:center;flex-wrap:wrap;gap:5px 10px;font-size:13.5px;line-height:1.6;color:var(--t2);padding-top:12px;border-top:1px solid rgba(116,196,255,.13)}.flag .amt{color:var(--t1)}.flag bdi:last-child{margin-right:auto;color:var(--t1)}
 
@@ -63,7 +67,7 @@
 .kind.g{background:#0E4636;color:#74E8BC}.kind.q{background:#1B3040;color:var(--t2)}
 .led .tr{min-height:48px}
 /* What happened stands beside its mark, and under it only when there is no room. */
-.led .tr .tx{display:flex;flex-wrap:wrap;align-items:center;gap:3px 9px}.led .tr .tx small{min-width:0;max-width:100%;margin-block:-.2em 0;padding-block:.2em 0;line-height:1.7}
+.led .tr .tx{display:flex;flex-wrap:wrap;align-items:center;gap:3px 9px}.led .tr .tx small.w{white-space:normal}.led .tr .tx small{min-width:0;max-width:100%;margin-block:-.2em 0;padding-block:.2em 0;line-height:1.7}
 .led .d{color:#C6D6E3}
 
 /* ---- recording ---- */
@@ -153,14 +157,14 @@ button.cust:active{background:#122535}
 .chk{width:28px;height:28px;border-radius:9px;border:2px solid #46677F;display:grid;place-items:center;color:transparent;position:relative;transition:transform .12s var(--out)}
 .chk::after{content:"";position:absolute;inset:-14px}.chk:active{transform:scale(.88)}
 .chk .ic{width:17px;height:17px;stroke-width:3.2}.chk[aria-checked=true]{background:#168A68;border-color:#35B890;color:#fff}
-.fx{display:flex;align-items:center;justify-content:center;gap:14px;direction:ltr;border-radius:15px;border:1px solid #24465E;background:rgba(6,17,27,.5);padding:10px}.fx .amt{font-size:min(36px,9.4vw);font-weight:700;line-height:1.4}.fx .amt:first-child{font-size:24px;color:var(--t2)}.fx em{font-style:normal;color:var(--t3);font-size:22px}
+.fx{display:flex;align-items:center;justify-content:space-between;gap:10px;border-radius:15px;border:1px solid #24465E;background:rgba(6,17,27,.5);padding:8px 15px}.fx+.fx{margin-top:8px}.fx small{font-size:14px;color:var(--t2)}.fx>span{display:flex;align-items:baseline;gap:9px;white-space:nowrap}.fx .amt{font-size:21px;font-weight:700;line-height:1.5}.fx .amt:first-child{font-size:17px;color:var(--t2)}.fx em{font-style:normal;color:var(--t3);font-size:17px}.fx.syp .amt:last-child{font-size:27px}
 .msg{white-space:pre-line;line-height:1.85;font-size:14.5px;color:var(--t2);user-select:text;-webkit-user-select:text}
 .sumline{display:flex;justify-content:space-between;align-items:center;gap:12px;min-height:54px;padding:8px 14px;border-radius:var(--r3);font-size:14.5px;color:var(--t2)}.sumline b{font-size:18px;font-weight:700}
 .dayh{display:flex;justify-content:space-between;align-items:baseline;padding:6px 3px 0;margin-bottom:-4px;font-size:13px;color:var(--t3)}.dayh b{font-size:14.5px;color:var(--t2)}
 
 /* ---- statistics ---- */
 .stepper{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:8px}.stepper b{display:grid;place-items:center;border-radius:var(--r3);font-size:16px;font-weight:700}
-.net{font-size:27px!important;line-height:1.35!important}.net .amt{font-weight:700}
+.net{font-size:min(27px,calc((min(100vw,560px) - 215px)/(var(--n,8)*.62*var(--zoom,1))))!important;line-height:1.35!important}.net .amt{font-weight:700}
 .rate{display:grid;justify-items:center;flex:none;border-right:1px solid rgba(116,196,255,.16);padding-right:15px}.rate b{font-size:23px;font-weight:700;line-height:1.35}.rate small{white-space:nowrap}
 .ch{display:flex;align-items:center;gap:12px;font-size:13px;color:var(--t2);padding-bottom:8px}.ch b{flex:1;font-size:15.5px;color:var(--t1);white-space:nowrap}.ch span{display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
 .kb,.kp{width:10px;height:10px;border-radius:3px;background:#4F9DEB}.kp{background:#2BB38A}

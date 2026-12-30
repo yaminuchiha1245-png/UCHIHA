@@ -5,7 +5,7 @@
 'use strict';
 const D = window.Daftar, U = D.util, S = D.state, L = D.ledger;
 const ENGINE = '2.0.0', DAY = 864e5, OVERLAP = 26 * 36e5, FULL_EVERY = 20 * 36e5;
-const TX = 'id,source_key,customer_id,kind,description,original_currency,original_amount,usd_amount,rate_usd_try,recorded_by_name,auth_method,invoice_id,created_at,updated_at,is_deleted';
+const TX = 'id,source_key,customer_id,kind,description,original_currency,original_amount,usd_amount,rate_usd_try,rate_usd_syp,recorded_by_name,auth_method,invoice_id,created_at,updated_at,is_deleted';
 const net = { online: true, realtime: false, busy: false, progress: null, error: '', got: 0 };
 const cs = () => (S.data.cloudSync = S.data.cloudSync || {});
 const q = encodeURIComponent, ms = (v) => { const t = Date.parse(v || ''); return Number.isFinite(t) ? t : 0; };
@@ -85,6 +85,8 @@ function takeCustomer(p, r) {
   if (r.created_at) put(c, { createdAt: r.created_at }); if (r.created_by_name) put(c, { createdBy: r.created_by_name });
   if (!c.syncDirty && put(c, { name: r.name || 'عميل', phone: r.phone || '', address: r.address || '', area: r.location_type === 'outside' ? 'outside' : 'inside', debtLimit: U.num(r.debt_limit_usd), maxDays: U.num(r.due_days) || 30, pinned: !!r.pinned, whatsappOptIn: !!r.whatsapp_opt_in, whatsappNumber: r.whatsapp_number || '' })) p.clients = true;
 }
+/* A server row's worth in the other currencies, at the rates written on it. */
+function worth(r) { const usd = U.num(r.usd_amount), a = U.num(r.original_amount), t = U.num(r.rate_usd_try), p = U.num(r.rate_usd_syp), c = r.original_currency; return { tryAmount: c === 'TRY' ? a : U.round2(usd * t), sypAmount: c === 'SYP' ? a : U.round2(usd * p), rateUsdTry: t, rateUsdSyp: p }; }
 function takeTx(p, r, force) {
   let e = p.e.get(r.id) || p.e.get(r.source_key);
   if (r.is_deleted) { if (e) { S.data.entries = S.data.entries.filter((x) => x !== e); p.touched.add(e.clientId); } return; }
@@ -92,14 +94,14 @@ function takeTx(p, r, force) {
   const c = p.byId.get(r.customer_id) || p.c.get(r.customer_id);
   if (!c) { p.unknown.set(r.id, r); return; }
   if (!e) e = oldEntry(p, r, c.id);
-  const usd = U.num(r.usd_amount), rt = U.num(r.rate_usd_try);
-  const v = { clientId: c.id, type: kindIn(r.kind), date: U.dayKey(r.created_at), createdAt: r.created_at, description: r.description || (r.kind === 'payment' ? 'دفعة' : 'شراء'), originalAmount: U.num(r.original_amount), originalCurrency: r.original_currency || 'USD', usdAmount: usd, tryAmount: r.original_currency === 'TRY' ? U.num(r.original_amount) : U.round2(usd * rt), rateUsdTry: rt, createdBy: r.recorded_by_name || 'شريك', authMethod: r.auth_method || 'cloud' };
+  const usd = U.num(r.usd_amount);
+  const v = { clientId: c.id, type: kindIn(r.kind), date: U.dayKey(r.created_at), createdAt: r.created_at, description: r.description || (r.kind === 'payment' ? 'دفعة' : 'شراء'), originalAmount: U.num(r.original_amount), originalCurrency: r.original_currency || 'USD', usdAmount: usd, ...worth(r), createdBy: r.recorded_by_name || 'شريك', authMethod: r.auth_method || 'cloud' };
   const isNew = !e;
-  if (isNew) { e = { id: localId(r.id), sypAmount: 0, rateUsdSyp: 0, paidUsd: 0, remainingUsd: r.kind === 'payment' ? 0 : usd, allocations: [] }; S.data.entries.push(e); p.added++; }
+  if (isNew) { e = { id: localId(r.id), paidUsd: 0, remainingUsd: r.kind === 'payment' ? 0 : usd, allocations: [] }; S.data.entries.push(e); p.added++; }
   delete e.restoreLegacy; delete e.syncError;
   const fresh = !e.cloudId; put(e, { cloudId: r.id, remoteId: r.id, syncKey: r.source_key || 'cloud-entry:' + r.id }); p.e.set(r.id, e); if (r.source_key) p.e.set(r.source_key, e);
   if (e.paymentStatusV195 && e.paymentStatusV195 !== 'confirmed') { delete e.paymentStatusV195; delete e.paymentRejectionReasonV195; p.touched.add(c.id); }
-  const was = e.clientId; if (e.syncDirty && !force) delete v.description, delete v.originalAmount, delete v.originalCurrency, delete v.usdAmount, delete v.tryAmount;
+  const was = e.clientId; if (e.syncDirty && !force) delete v.description, delete v.originalAmount, delete v.originalCurrency, delete v.usdAmount, delete v.tryAmount, delete v.sypAmount, delete v.rateUsdTry, delete v.rateUsdSyp;
   if (put(e, v) || isNew || fresh) { p.touched.add(c.id); if (was && was !== c.id) p.touched.add(was); }
   if (r.invoice_id) { const inv = D.ops.invoiceByRemote(r.invoice_id); put(e, { invoiceRemoteId: r.invoice_id, ...(inv ? { invoiceId: inv.id } : {}) }); if (!inv) p.invoices.add(r.invoice_id); }
 }
@@ -107,14 +109,14 @@ function takeProduct(r) {
   let p = S.data.products.find((x) => x.remoteId === r.id) || S.data.products.find((x) => String(x.barcode) === String(r.barcode));
   if (!p) { p = { id: U.uid('PRD') }; S.data.products.push(p); }
   p.remoteId = r.id; if (p.syncDirty) return false;
-  return put(p, { barcode: r.barcode || '', name: r.name || '', price: U.num(r.price), currency: r.currency === 'USD' ? 'USD' : 'TRY', active: r.active !== false, createdAt: r.created_at, createdBy: r.created_by_name || '' });
+  return put(p, { barcode: r.barcode || '', name: r.name || '', price: U.num(r.price), currency: U.CURS.includes(r.currency) ? r.currency : 'TRY', active: r.active !== false, createdAt: r.created_at, createdBy: r.created_by_name || '' });
 }
 async function takeInvoices(p, rows) {
   if (!rows.length) return; const items = await byIds('invoice_items', '*', rows.map((r) => r.id), 'invoice_id');
   for (const r of rows) {
     let inv = D.ops.invoiceByRemote(r.id); const c = p.byId.get(r.customer_id) || p.c.get(r.customer_id);
     if (inv?.syncDirty) continue; if (!inv) { inv = { id: U.uid('INV') }; S.data.invoices.push(inv); }
-    Object.assign(inv, { remoteId: r.id, clientId: c?.id || inv.clientId, number: r.invoice_number, status: r.status || 'active', note: r.note || '', totals: { USD: U.num(r.total_usd), TRY: U.num(r.total_try) }, createdAt: r.created_at, createdBy: r.recorded_by_name || 'شريك', items: items.filter((i) => i.invoice_id === r.id).map((i) => ({ id: U.uid('ITI'), remoteId: i.id, productId: S.data.products.find((x) => x.remoteId === i.product_id)?.id || null, barcode: i.barcode_snapshot || '', name: i.product_name_snapshot || '', unitPrice: U.num(i.unit_price), currency: i.currency, qty: U.num(i.quantity) || 1 })) });
+    Object.assign(inv, { remoteId: r.id, clientId: c?.id || inv.clientId, number: r.invoice_number, status: r.status || 'active', note: r.note || '', totals: { SYP: U.num(r.total_syp), USD: U.num(r.total_usd), TRY: U.num(r.total_try) }, createdAt: r.created_at, createdBy: r.recorded_by_name || 'شريك', items: items.filter((i) => i.invoice_id === r.id).map((i) => ({ id: U.uid('ITI'), remoteId: i.id, productId: S.data.products.find((x) => x.remoteId === i.product_id)?.id || null, barcode: i.barcode_snapshot || '', name: i.product_name_snapshot || '', unitPrice: U.num(i.unit_price), currency: i.currency, qty: U.num(i.quantity) || 1 })) });
     for (const e of S.data.entries) if (e.invoiceRemoteId === r.id && e.invoiceId !== inv.id) { e.invoiceId = inv.id; p.touched.add(e.clientId); }
   }
 }
@@ -148,7 +150,7 @@ async function pull(p, store, full) {
 function refreshLedger(p) { if (p.touched.size) p.dirty = true; if (p.touched.size > 25) { L.changed(); for (const id of p.touched) L.compat(id); } else for (const id of p.touched) { L.changed(id); L.compat(id); } p.touched.clear(); }
 
 /* ---- push ---- */
-const WHY = [['edit purchase not allowed', 'حسابك لا يملك صلاحية تعديل الشراء'], ['delete purchase not allowed', 'حسابك لا يملك صلاحية حذف الشراء'], ['WOULD_BECOME_INVALID', 'على هذا الشراء دفعة مسجلة'], ['financial history', 'للعميل حركات مسجلة من جهاز آخر'], ['customer not allowed', 'حسابك لا يملك صلاحية تعديل العملاء'], ['row-level security', 'حسابك لا يملك هذه الصلاحية'], ['PAYMENT_EXCEEDS_DEBT', 'المبلغ أكبر من الدين الحالي'], ['PAYMENT_STALE', 'الدفعة أقدم من آخر حركة على السيرفر'], ['PAYMENT_NOT_AUTHORIZED', 'حسابك لا يملك صلاحية التسجيل']];
+const WHY = [['FX_IMMUTABLE', 'هذا رصيد حُوّل من التركي ولا يُعدّل'], ['edit purchase not allowed', 'حسابك لا يملك صلاحية تعديل الشراء'], ['delete purchase not allowed', 'حسابك لا يملك صلاحية حذف الشراء'], ['WOULD_BECOME_INVALID', 'على هذا الشراء دفعة مسجلة'], ['financial history', 'للعميل حركات مسجلة من جهاز آخر'], ['customer not allowed', 'حسابك لا يملك صلاحية تعديل العملاء'], ['row-level security', 'حسابك لا يملك هذه الصلاحية'], ['PAYMENT_EXCEEDS_DEBT', 'المبلغ أكبر من الدين الحالي'], ['PAYMENT_STALE', 'الدفعة أقدم من آخر حركة على السيرفر'], ['PAYMENT_NOT_AUTHORIZED', 'حسابك لا يملك صلاحية التسجيل']];
 const why = (m) => (WHY.find(([k]) => String(m).includes(k)) || [0, 'رفض السيرفر العملية'])[1];
 function issue(text) { const a = (cs().issues = cs().issues || []); a.unshift({ id: U.uid('ISS'), at: U.nowIso(), text }); a.length = Math.min(a.length, 30); D.ui?.toast?.(text, { bad: true, long: true }); }
 const held = new Map(); /* purchases still inside their "undo" seconds */
@@ -156,7 +158,7 @@ const isHeld = (id) => (held.get(id) || 0) > Date.now();
 function clockFrom(row, t0) { const srv = ms(row?.updated_at || row?.created_at); if (!srv) return; const off = srv - (t0 + Date.now()) / 2, old = U.num(cs().clockOffset); cs().clockOffset = Math.abs(off) < 4000 ? 0 : Math.abs(off - old) < 1500 ? old : Math.round(off); }
 
 const customerBody = (c, store, user, isNew) => ({ ...(isNew ? { id: c.remoteId, store_id: store, source_key: c.syncKey, created_by: user, created_by_name: c.createdBy || null, created_at: c.createdAt || undefined } : {}), name: c.name || 'عميل', phone: c.phone || null, address: c.address || null, location_type: c.area === 'outside' ? 'outside' : 'inside', debt_limit_usd: U.num(c.debtLimit) || null, due_days: Math.max(1, Math.round(U.num(c.maxDays))) || 30, pinned: !!c.pinned, whatsapp_opt_in: !!c.whatsappOptIn, whatsapp_number: c.whatsappNumber || null });
-const rateToUsd = (e) => (e.originalCurrency === 'USD' ? 1 : U.num(e.rateUsdTry) > 0 ? 1 / U.num(e.rateUsdTry) : null);
+const rateToUsd = (e) => { const k = e.originalCurrency === 'USD' ? 1 : U.num(e.originalCurrency === 'SYP' ? e.rateUsdSyp : e.rateUsdTry); return k > 0 ? 1 / k : null; };
 function txBody(e, c, store, user) {
   const inv = e.invoiceId ? D.ops.invoice(e.invoiceId) : null, usd = U.num(e.usdAmount);
   return { id: e.remoteId, store_id: store, customer_id: c.cloudId, source_key: e.syncKey, kind: kindOut(e.type), description: e.description || null, original_currency: e.originalCurrency, original_amount: U.num(e.originalAmount), usd_amount: usd, rate_to_usd: rateToUsd(e), paid_from_row_usd: e.type === 'payment' ? usd : 0, remaining_usd: e.type === 'payment' ? 0 : usd, recorded_by: user, recorded_by_name: e.createdBy || null, rate_usd_try: U.num(e.rateUsdTry) || null, rate_usd_syp: U.num(e.rateUsdSyp) || null, auth_method: e.authMethod || null, created_at: e.createdAt || U.nowIso(), ...(inv && !inv.syncDirty ? { invoice_id: inv.remoteId } : {}) };
@@ -199,7 +201,7 @@ async function push(p, store, user, opts) {
   /* edits: only the fields a person can change */
   for (const e of S.data.entries.filter((x) => x.syncDirty && x.cloudId)) {
     const token = e.syncDirty; mine(e.cloudId);
-    const r = await call('PATCH', '/rest/v1/transactions?id=eq.' + q(e.cloudId), { description: e.description || null, original_currency: e.originalCurrency, original_amount: U.num(e.originalAmount), usd_amount: U.num(e.usdAmount), rate_to_usd: rateToUsd(e), paid_from_row_usd: U.num(e.paidUsd), remaining_usd: U.num(e.remainingUsd) });
+    const r = await call('PATCH', '/rest/v1/transactions?id=eq.' + q(e.cloudId), { description: e.description || null, original_currency: e.originalCurrency, original_amount: U.num(e.originalAmount), usd_amount: U.num(e.usdAmount), rate_to_usd: rateToUsd(e), rate_usd_try: U.num(e.rateUsdTry) || null, rate_usd_syp: U.num(e.rateUsdSyp) || null, paid_from_row_usd: U.num(e.paidUsd), remaining_usd: U.num(e.remainingUsd) });
     if (e.syncDirty === token) delete e.syncDirty; p.touched.add(e.clientId);
     if (r.refused || !r.rows.length) { const wanted = U.moneyText(e.originalCurrency, e.originalAmount); for (const row of await byIds('transactions', TX, [e.cloudId])) takeTx(p, row, true); issue('لم يُحفظ تعديل شراء ' + (D.ops.client(e.clientId)?.name || '') + ' إلى ' + wanted + (r.refused ? ': ' + why(r.refused) : '') + '. رجع المبلغ الأصلي.'); }
   }
@@ -231,7 +233,7 @@ async function pushCatalog(p, store, user) {
   }
   for (const inv of S.data.invoices.filter((r) => r.syncDirty)) {
     const c = D.ops.client(inv.clientId); if (!c?.cloudId) continue; const t = inv.syncDirty;
-    const r = await call('POST', '/rest/v1/invoices?on_conflict=id', { id: inv.remoteId, store_id: store, customer_id: c.cloudId, invoice_number: inv.number, status: inv.status, note: inv.note || '', total_usd: U.num(inv.totals.USD), total_try: U.num(inv.totals.TRY), recorded_by: user, recorded_by_name: inv.createdBy || '', created_at: inv.createdAt, updated_at: U.nowIso() });
+    const r = await call('POST', '/rest/v1/invoices?on_conflict=id', { id: inv.remoteId, store_id: store, customer_id: c.cloudId, invoice_number: inv.number, status: inv.status, note: inv.note || '', total_usd: U.num(inv.totals.USD), total_try: U.num(inv.totals.TRY), ...(inv.totals.SYP ? { total_syp: U.num(inv.totals.SYP) } : {}), recorded_by: user, recorded_by_name: inv.createdBy || '', created_at: inv.createdAt, updated_at: U.nowIso() });
     if (r.refused) { if (!inv.syncError) issue('لم تُرفع الفاتورة ' + inv.number + ': ' + why(r.refused)); inv.syncError = r.refused; continue; }
     if (inv.status === 'active' && inv.items.length) await call('POST', '/rest/v1/invoice_items?on_conflict=id', inv.items.map((i) => { if (!i.remoteId) i.remoteId = U.uuid(); return { id: i.remoteId, store_id: store, invoice_id: inv.remoteId, product_id: D.ops.product(i.productId)?.remoteId || null, barcode_snapshot: i.barcode || '', product_name_snapshot: i.name || '', unit_price: U.num(i.unitPrice), currency: i.currency, quantity: U.num(i.qty), line_total: U.round2(U.num(i.unitPrice) * U.num(i.qty)), created_at: inv.createdAt }; }));
     delete inv.syncError; if (inv.syncDirty === t) delete inv.syncDirty;
@@ -329,37 +331,60 @@ const payErr = (m) => (/EXCEEDS_DEBT/.test(m) ? 'الدفعة أكبر من ال
 function booked(a, row) {
   let e = S.data.entries.find((x) => x.cloudId === row.id || x.remoteId === row.id || x.operationKey === a.key); const isNew = !e;
   if (isNew) { e = { id: a.localId }; S.data.entries.push(e); }
-  const usd = U.num(row.usd_amount), rt = U.num(row.rate_usd_try);
-  Object.assign(e, { clientId: a.clientId, type: 'payment', date: U.dayKey(row.created_at), createdAt: row.created_at, description: row.description || 'دفعة', originalAmount: U.num(row.original_amount), originalCurrency: row.original_currency, usdAmount: usd, tryAmount: row.original_currency === 'TRY' ? U.num(row.original_amount) : U.round2(usd * rt), sypAmount: 0, rateUsdTry: rt, rateUsdSyp: 0, paidUsd: usd, remainingUsd: 0, allocations: [], cloudId: row.id, remoteId: row.id, syncKey: row.source_key, operationKey: a.key, createdBy: row.recorded_by_name || S.currentAccount()?.name || '', authMethod: row.auth_method || a.authMethod, paymentStatusV195: 'confirmed' });
+  const usd = U.num(row.usd_amount);
+  Object.assign(e, { clientId: a.clientId, type: 'payment', date: U.dayKey(row.created_at), createdAt: row.created_at, description: row.description || 'دفعة', originalAmount: U.num(row.original_amount), originalCurrency: row.original_currency, usdAmount: usd, ...worth(row), paidUsd: usd, remainingUsd: 0, allocations: [], cloudId: row.id, remoteId: row.id, syncKey: row.source_key, operationKey: a.key, createdBy: row.recorded_by_name || S.currentAccount()?.name || '', authMethod: row.auth_method || a.authMethod, paymentStatusV195: 'confirmed' });
   delete e.paymentRejectionReasonV195; a.status = 'confirmed'; a.confirmedId = row.id; mine(row.id); L.changed(a.clientId); L.compat(a.clientId);
   if (a.deferredId) S.data.deferred = S.data.deferred.filter((x) => x.id !== a.deferredId);
   if (isNew) { S.audit('تسجيل دفعة مؤكدة', (D.ops.client(a.clientId)?.name || '') + ' — ' + U.moneyText(a.currency, a.amount)); D.native?.snapshot(); whatsapp(e); }
   S.touch(); return e;
 }
+/* A server that has not been given the new rules answers that it knows no such function. */
+const OLD_SERVER = 'السيرفر لم يُحدّث بعد لهذه الميزة. تواصل مع الإدارة.', missing = (m) => /PGRST202|could not find the function|function not found/i.test(m);
 async function send(a) {
-  const t0 = Date.now(), r = await request('POST', '/rest/v1/rpc/debt_record_payment_v195', { p_store: a.storeId, p_customer: a.customerId, p_operation_id: a.remoteId, p_source_key: a.sourceKey, p_currency: a.currency, p_amount: a.amount, p_rate_usd_try: a.rateUsdTry, p_auth_method: a.authMethod });
+  /* The first of the two asks for a Turkish rate, also for dollars; the second takes pounds, and dollars without any rate. */
+  const old = a.currency === 'TRY' || (a.currency === 'USD' && a.rateUsdTry > 0), t0 = Date.now();
+  const r = await request('POST', '/rest/v1/rpc/debt_record_payment_v19' + (old ? '5' : '6'), { p_store: a.storeId, p_customer: a.customerId, p_operation_id: a.remoteId, p_source_key: a.sourceKey, p_currency: a.currency, p_amount: a.amount, ...(old ? { p_rate_usd_try: a.rateUsdTry } : { p_rate_usd_syp: U.num(a.rateUsdSyp) || null }), p_auth_method: a.authMethod });
   if (r.ok) { const row = Array.isArray(r.data) ? r.data[0] : r.data; if (row?.id && row.customer_id === a.customerId && row.original_currency === a.currency && U.cents(row.original_amount) === U.cents(a.amount)) { if (ms(row.created_at) > t0 - 6e5) clockFrom({ updated_at: row.created_at }, t0); return { ok: true, entry: booked(a, row) }; } }
-  const m = reason(r); if (/PAYMENT_/.test(m)) { a.status = 'rejected'; a.error = m; S.touch(); return { ok: false, error: payErr(m), rejected: true }; }
+  const m = reason(r); if (/PAYMENT_/.test(m) || missing(m)) { a.status = 'rejected'; a.error = m; S.touch(); return { ok: false, error: missing(m) ? OLD_SERVER : payErr(m), rejected: true }; }
   a.error = m || 'NET'; S.touch(); return { ok: false, waiting: true };
 }
 async function pay(p) {
   const c = D.ops.client(p.clientId), amount = U.round2(p.amount), cur = p.currency, no = (error, x) => ({ ok: false, error, ...(x || {}) });
   if (!S.can('payment')) return no('حسابك لا يسمح بتسجيل الدفعات.'); if (!c) return no('اختر العميل.');
-  if (!(amount > 0) || !U.CURS.includes(cur)) return no('اكتب المبلغ.'); if (!S.hasRate()) return no('سجّل سعر الصرف أولًا.', { needRate: true });
+  if (!(amount > 0) || !U.CURS.includes(cur)) return no('اكتب المبلغ.'); if (!S.hasRate(cur)) return no('سجّل سعر الصرف أولًا.', { needRate: cur });
   const dup = S.data.entries.find((e) => e.operationKey === p.opKey); if (dup) return { ok: true, entry: dup, repeated: true };
   if (amount > free(c.id, cur)) return no('الدفعة أكبر من الدين بهذه العملة.');
   if (!S.linked()) {
-    const cv = S.convert(amount, cur), e = { id: U.uid('PAY'), clientId: c.id, type: 'payment', date: U.today(), createdAt: D.ops.stampNow(), description: 'دفعة', originalAmount: amount, originalCurrency: cur, usdAmount: cv.usd, tryAmount: cv.try, sypAmount: 0, rateUsdTry: S.rate(), rateUsdSyp: 0, paidUsd: cv.usd, remainingUsd: 0, allocations: [], createdBy: S.currentAccount()?.name || '', authMethod: p.auth || 'pin', operationKey: p.opKey };
+    const w = D.ops.amounts(amount, cur), e = { id: U.uid('PAY'), clientId: c.id, type: 'payment', date: U.today(), createdAt: D.ops.stampNow(), description: 'دفعة', originalAmount: amount, originalCurrency: cur, ...w, paidUsd: w.usdAmount, remainingUsd: 0, allocations: [], createdBy: S.currentAccount()?.name || '', authMethod: p.auth || 'pin', operationKey: p.opKey };
     if (L.at(e) < L.lastAt(c.id)) e.createdAt = new Date(L.lastAt(c.id) + 1).toISOString();
     S.data.entries.push(e); if (p.deferredId) S.data.deferred = S.data.deferred.filter((x) => x.id !== p.deferredId);
     L.changed(c.id); L.compat(c.id); D.ops.done('تسجيل دفعة', c.name + ' — ' + U.moneyText(cur, amount), 'payment'); return { ok: true, entry: e };
   }
   const s = session(); if (!s.signedIn || !s.userId) return no('انتهى دخول هذا الهاتف إلى المتجر. سجّل الدخول من صفحة المزامنة.', { needLogin: true });
-  const remoteId = U.uuid(), a = { key: p.opKey, localId: U.uid('PAY'), remoteId, sourceKey: 'entry:' + remoteId, clientId: c.id, customerId: c.cloudId || c.remoteId, storeId: cs().storeId || S.data.cloud.storeId, amount, currency: cur, rateUsdTry: S.rate(), authMethod: p.auth || 'pin', accountId: S.account, userId: s.userId, status: 'pending', startedAt: U.nowIso(), deferredId: p.deferredId || '' };
+  const remoteId = U.uuid(), a = { key: p.opKey, localId: U.uid('PAY'), remoteId, sourceKey: 'entry:' + remoteId, clientId: c.id, customerId: c.cloudId || c.remoteId, storeId: cs().storeId || S.data.cloud.storeId, amount, currency: cur, rateUsdTry: S.rate('TRY'), rateUsdSyp: S.rate('SYP'), authMethod: p.auth || 'pin', accountId: S.account, userId: s.userId, status: 'pending', startedAt: U.nowIso(), deferredId: p.deferredId || '' };
   attempts().push(a); S.touch(); S.flush();
   /* Rows of this customer still on the phone go up first, so the server knows the debt the payment settles. */
   if (!c.cloudId || L.rows(c.id).some((e) => !e.cloudId && L.isDebt(e))) { while (running) await running; const ok = await run({ clientId: c.id, pushOnly: true, quiet: true }); if (!ok || !c.cloudId) return { ok: false, waiting: true, attempt: a }; a.customerId = c.cloudId; }
   const r = await send(a); if (r.ok || r.rejected) schedule(400); return { ...r, attempt: a };
+}
+/* A Turkish balance into dollars. In a shared shop the server does it, both rows or neither, and only on the balance the person saw. */
+async function convert(p) {
+  const c = D.ops.client(p.clientId), no = (error, x) => ({ ok: false, error, ...(x || {}) }), moved = () => no('تغيّر رصيده التركي قبل قليل. راجع المبلغ الجديد ثم أكّد.', { moved: true });
+  if (!S.storeOwner()) return no('تحويل الرصيد متاح لصاحب المحل.'); if (!c) return no('العميل غير موجود.');
+  if (waitingPayments(c.id).length) return no('عليه دفعة بانتظار الاتصال. انتظر تأكيدها ثم حوّل الرصيد.');
+  const same = () => { const x = D.ops.fxQuote(c.id, p.rate); return x && x.amount === p.amount ? x : null; };
+  if (!S.linked()) { const q = same(); return q ? D.ops.fxLocal(c.id, q, p.key, p.auth) : moved(); }
+  const s = session(); if (!s.signedIn || !s.userId) return no('انتهى دخول هذا الهاتف إلى المتجر. سجّل الدخول من صفحة المزامنة.', { needLogin: true });
+  const lost = no('لا يوجد اتصال. جرّب مرة ثانية، ولن يتكرر التحويل.', { lost: true }), here = () => S.data.entries.some((e) => e.syncKey === L.FX + p.key + ':USD');
+  while (running) await running; if (!(await run({ quiet: true }))) return lost;
+  /* An earlier try may have reached the server while its answer was lost on the way. */
+  if (!here()) {
+    const q = same(); if (!q) return moved(); if (L.rows(c.id).some((e) => !e.cloudId && e.paymentStatusV195 !== 'rejected' && !e.archived)) return no('لهذا العميل حركة لم تصل للسيرفر بعد. حدّث المزامنة ثم أعد المحاولة.');
+    const r = await request('POST', '/rest/v1/rpc/debt_convert_v196', { p_store: cs().storeId, p_customer: c.cloudId, p_id: p.key, p_amount: q.amount, p_rate: q.rate, p_usd: q.usd });
+    if (!r.ok) { const m = reason(r); if (/FX_STALE/.test(m)) { await run({ quiet: true }); return moved(); } return /FX_UNAUTHORIZED/.test(m) ? no('تحويل الرصيد متاح لصاحب المحل.') : missing(m) ? no(OLD_SERVER) : refused(r) ? no('رفض السيرفر التحويل ولم يتغيّر الرصيد.') : lost; }
+    while (running) await running; await run({ quiet: true });
+  }
+  S.audit('تحويل رصيد', c.name + ' — ' + U.moneyText('TRY', p.amount) + ' ← ' + U.moneyText('USD', p.usd)); D.native?.snapshot(); S.touch(); return { ok: true, usd: p.usd, late: !here() };
 }
 let verifying = false;
 async function verifyPending() {
@@ -433,5 +458,5 @@ window.addEventListener('offline', () => { net.online = false; net.error = net.e
 document.addEventListener('visibilitychange', () => { if (!S.linked()) return; if (document.hidden) { try { S.native()?.cloudRealtimeStop?.(); } catch (_e) {} streaming = ''; } else { rerun = false; schedule(250); } });
 setInterval(() => { if (document.hidden || !S.linked()) return; if (cs().storeId && cs().userId) beat(cs().storeId, cs().userId); if (Date.now() - ms(cs().lastSuccess) > 170000) schedule(0); }, 60000);
 
-D.sync = { net, first, run, schedule, hold, pay, free, waitingPayments, cancelPayment, verifyPending, link, attach, relogin, signIn, setMember, saveWhatsapp, statusView, pendingCount, online, session, request, onChange: (f) => watchers.push(f), dismissIssue: (id) => { cs().issues = (cs().issues || []).filter((x) => x.id !== id); S.touch(); }, issues: () => cs().issues || [], ENGINE };
+D.sync = { net, first, run, schedule, hold, pay, convert, free, waitingPayments, cancelPayment, verifyPending, link, attach, relogin, signIn, setMember, saveWhatsapp, statusView, pendingCount, online, session, request, onChange: (f) => watchers.push(f), dismissIssue: (id) => { cs().issues = (cs().issues || []).filter((x) => x.id !== id); S.touch(); }, issues: () => cs().issues || [], ENGINE };
 })();

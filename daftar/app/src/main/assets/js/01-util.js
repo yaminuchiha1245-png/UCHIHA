@@ -11,7 +11,7 @@ function latin(v) {
 }
 function num(v) {
   if (typeof v === 'number') return Number.isFinite(v) ? v : 0;
-  let s = latin(v).replace(/[₺$]/g, '');
+  let s = latin(v).replace(/[₺$]|ل\.?س\.?/g, '');
   if (s.includes(',')) {
     const parts = s.split(',');
     const grouped = !s.includes('.') ? parts.length > 1 && parts.slice(1).every((p) => /^\d{3}$/.test(p)) && !/^-?0?$/.test(parts[0]) : true;
@@ -29,7 +29,8 @@ const nf2 = new Intl.NumberFormat('en-US', { minimumFractionDigits: 2, maximumFr
 const fmt = (n) => { const v = round2(n); return Number.isInteger(v) ? nf0.format(v) : nf2.format(v); };
 const qty = (n) => nf0.format(round2(n));
 const CUR = { TRY: { sym: '₺', name: 'ليرة تركية', short: 'تركي' }, USD: { sym: '$', name: 'دولار', short: 'دولار' }, SYP: { sym: 'ل.س', name: 'ليرة سورية', short: 'سوري' } };
-const CURS = ['TRY', 'USD'];
+/* The order they are read in: the pound, the dollar, then the Turkish balances left from before. */
+const CURS = ['SYP', 'USD', 'TRY'];
 function moneyText(cur, v) {
   const n = round2(v), a = fmt(Math.abs(n)), s = n < 0 ? '−' : '';
   return cur === 'SYP' ? s + a + ' ل.س' : s + (CUR[cur]?.sym || '') + a;

@@ -20,7 +20,7 @@ const wide = (t) => { let w = 0; for (const x of t) w += x === ',' || x === '.' 
 /* A money column. It is given every amount it will hold, [currency, value], and then draws them one by one. "least" leaves room for its heading. */
 P.col = (all, least) => {
   const dot = {}; let w = least || 2; for (const [c, v] of all) if (!Number.isInteger(U.round2(v))) dot[c] = true;
-  for (const [c, v] of all) { const n = U.round2(v), x = wide(U.fmt(Math.abs(n))) + (c === 'SYP' ? 3.4 : 1.03) + (n < 0 ? 1 : 0) + (dot[c] && Number.isInteger(n) ? 2.5 : 0); if (x > w) w = x; }
+  for (const [c, v] of all) { const n = U.round2(v), x = wide(U.fmt(Math.abs(n))) + (c === 'SYP' ? 2.85 : 1.03) + (n < 0 ? 1 : 0) + (dot[c] && Number.isInteger(n) ? 2.5 : 0); if (x > w) w = x; }
   return { w, put: (c, v, cls) => amt(c, v, cls, dot[c]) };
 };
 /* cols: { t: heading, col: a money column } or { t, px: fixed width }; the one without a width holds the words. */
@@ -34,8 +34,8 @@ P.n = (html) => '<span class="n">' + html + '</span>';
 /* The date column: today and yesterday by name, then day and month, and the year below it when it is not this one. */
 P.date = (d) => { const k = U.daysBetween(d, new Date()); return '<span class="d">' + (k === 0 ? 'اليوم' : k === 1 ? 'أمس' : '<bdi dir="ltr">' + U.dmy(d).slice(0, 5) + '</bdi>' + (d.getFullYear() === new Date().getFullYear() ? '' : '<small>' + d.getFullYear() + '</small>')) + '</span>'; };
 
-/* What was bought and what was paid, side by side: a name, then each currency on a line of its own. rows: [label, { TRY, USD }, class, small print] */
-P.sums = (rows, o) => { o = o || {}; const none = '<span class="no">لا شيء</span>'; return '<div class="two"' + (o.k ? ' data-k="' + o.k + '"' : '') + '>' + rows.map((r) => '<div class="card sum"><small>' + r[0] + (r[3] ? '<em>' + r[3] + '</em>' : '') + '</small><b class="' + (r[2] || '') + '">' + (r[1].TRY || r[1].USD ? pair(r[1]) : none) + '</b></div>').join('') + '</div>'; };
+/* What was bought and what was paid, side by side: a name, then each currency on a line of its own. rows: [label, amounts, class, small print] */
+P.sums = (rows, o) => { o = o || {}; const none = '<span class="no">لا شيء</span>'; return '<div class="two"' + (o.k ? ' data-k="' + o.k + '"' : '') + '>' + rows.map((r) => '<div class="card sum"><small>' + r[0] + (r[3] ? '<em>' + r[3] + '</em>' : '') + '</small><b class="' + (r[2] || '') + '">' + (U.CURS.some((c) => r[1][c]) ? pair(r[1]) : none) + '</b></div>').join('') + '</div>'; };
 /* Records outside their customer's page: whose, what, when and who wrote it, then the amount. */
 P.signed = (e) => (e.type === 'payment' ? -1 : 1) * U.num(e.originalAmount);
 P.opState = (e) => (e.paymentStatusV195 === 'pending' ? '<span class="tag wait">بانتظار التأكيد</span>' : e.paymentStatusV195 === 'rejected' ? '<span class="tag bad">غير محتسبة</span>' : e.syncError ? '<span class="tag bad">لم تُرفع</span>' : '');
@@ -48,8 +48,15 @@ P.ops = (a, o) => strips(a.map((e) => P.opLine(e, o)), o.k);
 
 /* The state of the shared book, as a dot and a few words. */
 P.dot = () => { const v = D.sync.statusView(); return '<i class="dot ' + ({ wait: 'wait', off: 'wait', auth: 'bad', local: 'off' }[v.state] || '') + '"></i>'; };
-/* The two balances side by side, each currency always in its own place and colour. The numbers shrink before they are ever cut. */
-P.balances = (b, cls) => { const n = Math.max(5.6, ...U.CURS.map((c) => wide(U.fmt(Math.abs(b[c] || 0))) + 1.1)).toFixed(1); return '<div class="curs' + (cls ? ' ' + cls : '') + '" style="--n:' + n + '">' + [['USD', 'دولار'], ['TRY', 'ليرة تركية']].map(([c, t]) => '<div class="' + c.toLowerCase() + '"><small>' + t + '</small>' + amt(c, b[c] || 0) + '</div>').join('') + '</div>'; };
+/* The two balances side by side, each currency always in its own place and colour. The numbers shrink before they are ever cut.
+   What is left in Turkish liras stands on a line of its own under them, and only while there is some. o: { cls, name, end } for that line. */
+P.balances = (b, o) => {
+  o = o || {}; const n = Math.max(5.6, wide(U.fmt(Math.abs(b.USD || 0))) + 1.1, wide(U.fmt(Math.abs(b.SYP || 0))) + 3.2).toFixed(1);
+  return '<div class="curs' + (o.cls ? ' ' + o.cls : '') + '" style="--n:' + n + '">' + [['SYP', 'ليرة سورية'], ['USD', 'دولار']].map(([c, t]) => '<div class="' + c.toLowerCase() + '"><small>' + t + '</small>' + amt(c, b[c] || 0) + '</div>').join('') + '</div>' +
+    (b.TRY ? '<div class="oldb" data-k="try"><span class="tx"><small>' + (o.name || 'ليرة تركية') + '</small>' + amt('TRY', b.TRY) + '</span>' + (o.end || '') + '</div>' : '');
+};
+/* The currency switch. A new record offers what the shop writes in, the one it already has, and any currency still owed ("also"). */
+P.curSeg = (act, cur, also) => { const a = U.CURS.filter((c) => c === cur || S.buyCurs().includes(c) || also?.[c] > 0); return UI.seg(act, a.map((c) => [c, U.CUR[c].sym]), cur, { cls: 'cur2' + (a.length > 2 ? ' three' : ''), label: 'العملة' }); };
 P.when = (d) => U.dayName(d) + '، ' + U.time(d);
 /* ---- customers ---- */
 const coll = new Intl.Collator('ar');
@@ -61,11 +68,11 @@ P.match = (c, q) => { const w = Array.isArray(q) ? q : words(q), h = hayOf(c); r
 P.words = words;
 /* What needs attention about a customer, in a few words. */
 P.warn = (f) => (f.over ? '<span class="tag bad">فوق السقف</span>' : '') + (f.late ? '<span class="tag wait">متأخر ' + U.nDays(f.days) + '</span>' : '');
-P.avatar = (c, f, cls) => { const d = L.of(c.id).due; return '<span class="av' + (f?.over ? ' over' : d.TRY || d.USD ? '' : ' none') + (cls ? ' ' + cls : '') + '">' + esc(U.initials(c.name)) + '</span>'; };
+P.avatar = (c, f, cls) => { const d = L.of(c.id).due; return '<span class="av' + (f?.over ? ' over' : L.owes(d) ? '' : ' none') + (cls ? ' ' + cls : '') + '">' + esc(U.initials(c.name)) + '</span>'; };
 /* A customer in a list: his letter, his name, what needs attention or his phone, and what he owes. */
 P.clientLine = (c, o) => {
   o = o || {}; const d = L.of(c.id).due, f = L.flags(c), warn = P.warn(f);
-  return row({ k: c.id, act: o.act || 'go', d: o.act ? { id: c.id } : { to: 'client', id: c.id }, cls: 'cl' + (UI.isFresh(c.id) ? ' fresh' : ''), lead: P.avatar(c, f), t: esc(c.name) + (c.pinned ? ic('pin', 'pin') : ''), s: warn || (c.phone ? '<bdi dir="ltr">' + esc(c.phone) + '</bdi>' : c.area === 'outside' ? 'من خارج القرية' : 'من القرية'), end: '<span class="mn">' + (d.TRY || d.USD ? pair(d) : '<span class="tag">لا دين</span>') + '</span>' + ic('left', 'chev') });
+  return row({ k: c.id, act: o.act || 'go', d: o.act ? { id: c.id } : { to: 'client', id: c.id }, cls: 'cl' + (UI.isFresh(c.id) ? ' fresh' : ''), lead: P.avatar(c, f), t: esc(c.name) + (c.pinned ? ic('pin', 'pin') : ''), s: warn || (c.phone ? '<bdi dir="ltr">' + esc(c.phone) + '</bdi>' : c.area === 'outside' ? 'من خارج القرية' : 'من القرية'), end: '<span class="mn">' + (L.owes(d) ? pair(d) : '<span class="tag">لا دين</span>') + '</span>' + ic('left', 'chev') });
 };
 P.clients = (a, o) => list(a.map((c) => P.clientLine(c, o)), '', o?.k);
 /* The customers served most in the last days come first when picking. */
