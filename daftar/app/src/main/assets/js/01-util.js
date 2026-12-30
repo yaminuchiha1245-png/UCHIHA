@@ -38,6 +38,8 @@ function moneyText(cur, v) {
 const money = (cur, v) => '<bdi class="n" dir="ltr">' + moneyText(cur, v) + '</bdi>';
 
 const esc = (s) => String(s ?? '').replace(/[&<>'"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', "'": '&#39;', '"': '&quot;' }[c]));
+/* Names of goods: a number and its unit stay on one line, and a line that is cut short is never cut inside a number. */
+const words = (s) => esc(s).replace(/(^|[\s(×x*])(\d[\d.,/]*(?:\s?(?:كغ|كيلو|غرام|غ|ليتر|لتر|مل|ل|سم|م|حبة|حبات|قطعة|قطع|kg|gr?|ml|l|cm))?)(?=[\s،)]|$)/gi, '$1<span class="nu">$2</span>');
 const nowIso = () => new Date().toISOString();
 const uid = (p) => (p || 'ID') + '-' + Date.now().toString(36).toUpperCase() + '-' + Math.random().toString(36).slice(2, 6).toUpperCase();
 function uuid() {
@@ -95,5 +97,5 @@ function phoneIntl(v) {
 const debounce = (fn, ms) => { let t; return (...a) => { clearTimeout(t); t = setTimeout(() => fn(...a), ms); }; };
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
-D.util = { latin, num, cents, round2, fmt, qty, money, moneyText, CUR, CURS, esc, nowIso, uid, uuid, MONTHS, DAYS, toDate, dayKey, today, entryDate, entryDay, dmy, time, stamp, dayName, daysBetween, ago, count, nClients, nOps, nDays, fold, initials, phoneIntl, debounce, wait };
+D.util = { latin, num, cents, round2, fmt, qty, money, moneyText, CUR, CURS, esc, words, nowIso, uid, uuid, MONTHS, DAYS, toDate, dayKey, today, entryDate, entryDay, dmy, time, stamp, dayName, daysBetween, ago, count, nClients, nOps, nDays, fold, initials, phoneIntl, debounce, wait };
 })();

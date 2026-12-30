@@ -34,7 +34,7 @@ P.col = (all, least) => {
 P.room = () => UI.col || Math.min(UI.w, 560);
 /* cols: { t: heading, col: a money column } or { t, px: fixed width }; the one without a width holds the words. */
 P.table = (o) => {
-  const room = P.room() - 56 - (o.cols.length - 1) * 12 - o.cols.reduce((s, c) => s + (c.px || 0) * UI.zoom, 0) - (o.words || 100), ch = o.cols.reduce((s, c) => s + (c.col ? c.col.w : 0), 0), fs = Math.max(11, Math.min(o.size || 15.5, room / (ch * .6 * UI.zoom || 1)));
+  const room = P.room() - 56 - (o.cols.length - 1) * 12 - o.cols.reduce((s, c) => s + (c.px || 0) * UI.zoom, 0) - (o.words || 100), ch = o.cols.reduce((s, c) => s + (c.col ? c.col.w : 0), 0), fs = Math.max(11, Math.min(o.size || 15, room / (ch * .6 * UI.zoom || 1)));
   return '<div class="card tb' + (o.cls ? ' ' + o.cls : '') + '"' + (o.k ? ' data-k="' + o.k + '"' : '') + ' style="--c1:' + o.cols.map((c) => (c.col ? (c.col.w + .1).toFixed(2) + 'ch' : c.px ? Math.ceil(c.px * UI.zoom) + 'px' : 'minmax(0,1fr)')).join(' ') + ';--fs:' + fs.toFixed(1) + 'px">' + (o.head === false ? '' : '<div class="th" data-k="th">' + o.cols.map((c) => '<span' + (c.col ? ' class="n"' : '') + '>' + c.t + '</span>').join('') + '</div>') + o.rows.join('') + '</div>';
 };
 P.tr = (o) => { const b = o.act ? 'button' : 'div'; return '<' + b + (o.act ? ' type="button" data-act="' + o.act + '"' : '') + ' class="tr' + (o.cls ? ' ' + o.cls : '') + '"' + UI.data(o.d) + (o.k ? ' data-k="' + esc(o.k) + '"' : '') + '>' + o.cells.join('') + '</' + b + '>'; };
@@ -49,9 +49,11 @@ P.sums = (rows, o) => { o = o || {}; const none = '<span class="no">لا شيء<
 P.signed = (e) => (e.type === 'payment' ? -1 : 1) * U.num(e.originalAmount);
 P.opState = (e) => (e.paymentStatusV195 === 'pending' ? '<span class="tag wait">بانتظار التأكيد</span>' : e.paymentStatusV195 === 'rejected' ? '<span class="tag bad">غير محتسبة</span>' : e.syncError ? '<span class="tag bad">لم تُرفع</span>' : '');
 P.opIcon = (e, s) => ico(e.type === 'payment' ? 'wallet' : e.invoiceId ? 'receipt' : 'debt', (e.invoiceId && e.type !== 'payment' ? 'b' : '') + (s ? ' s' : ''));
+/* The hour inside a line of words. */
+P.at = (d) => '<span class="nu">' + U.time(d) + '</span>';
 P.opLine = (e, o) => {
   o = o || {}; const d = U.entryDate(e), pay = e.type === 'payment', me = S.currentAccount()?.name, who = S.linked() && e.createdBy && e.createdBy !== me ? '، ' + esc(e.createdBy) : '';
-  return row({ k: e.id, act: 'entry', d: { id: e.id }, cls: UI.isFresh(e.id) ? 'fresh' : '', lead: P.opIcon(e), t: esc(O.client(e.clientId)?.name || 'عميل محذوف'), s: P.opState(e) + (pay ? 'دفعة' : e.invoiceId ? 'فاتورة منتجات' : esc(L.describe(e))) + '، ' + (o.date ? P.when(d) : U.time(d)) + who, m: amt(e.originalCurrency, e.originalAmount, (pay ? 'go' : '') + (o.off?.(e) ? ' dimm' : '')) });
+  return row({ k: e.id, act: 'entry', d: { id: e.id }, cls: UI.isFresh(e.id) ? 'fresh' : '', lead: P.opIcon(e), t: esc(O.client(e.clientId)?.name || 'عميل محذوف'), s: P.opState(e) + (pay ? 'دفعة' : e.invoiceId ? 'فاتورة منتجات' : U.words(L.describe(e))) + '، ' + (o.date ? U.dayName(d) + '، ' + P.at(d) : P.at(d)) + who, m: amt(e.originalCurrency, e.originalAmount, (pay ? 'go' : '') + (o.off?.(e) ? ' dimm' : '')) });
 };
 P.ops = (a, o) => strips(a.map((e) => P.opLine(e, o)), o.k);
 

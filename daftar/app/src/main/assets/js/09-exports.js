@@ -5,7 +5,7 @@
 const D = window.Daftar, U = D.util, S = D.state, L = D.ledger, O = D.ops, N = D.native;
 const W = 595, H = 842, K = 2.6, M = 34;
 /* Black on white. Green is a payment, amber is a record that does not count, red is a cancelled invoice. */
-const C = { ink: '#10151F', soft: '#4F5968', rule: '#C6CCD6', head: '#E8EBF0', white: '#FFFFFF', green: '#0F6B3C', red: '#A3242F', amber: '#7F5200' };
+const C = { ink: '#10151F', soft: '#4F5968', rule: '#C6CCD6', head: '#E8EBF0', white: '#FFFFFF', green: '#0F6B3C', red: '#A3242F', amber: '#7F5200', margin: '#E3A2A4' };
 /* A phone number inside an Arabic line keeps its own direction. */
 const tel = (p) => (p ? '\u2066' + p + '\u2069' : '');
 
@@ -25,9 +25,11 @@ class Doc {
   }
   /* Table with its header repeated on every page. cols: {t, x (right edge), w, k, num} */
   table(cols, rows, o) {
-    o = o || {}; const rh = o.rh || 23, headRow = () => { this.fill(this.y, 24, C.head); for (const c of cols) this.text(c.t, c.x, this.y + 16, { size: 10, w: 600 }); this.y += 24; this.rule(M, this.y, W - M, C.ink, 0.8); }; if (this.y > H - 130) this.add(); headRow();
+    /* The red margin line of the ledger runs down the table: dates or numbers on one side of it, words on the other. */
+    let top = 0; const line = () => { if (!o.margin) return; const g = this.g; g.strokeStyle = C.margin; g.lineWidth = 0.8; g.beginPath(); g.moveTo(o.margin, top); g.lineTo(o.margin, this.y); g.stroke(); };
+    o = o || {}; const rh = o.rh || 23, headRow = () => { top = this.y; this.fill(this.y, 24, C.head); for (const c of cols) this.text(c.t, c.x, this.y + 16, { size: 10, w: 600 }); this.y += 24; this.rule(M, this.y, W - M, C.ink, 0.8); }; if (this.y > H - 130) this.add(); headRow();
     /* The totals never sit alone on a last page: a few rows go with them. */
-    rows.forEach((r, i) => { const left = rows.length - i; if (this.y + rh > H - 58 || (o.tail && left === 4 && i > 6 && this.y + 4 * rh + o.tail > H - 50)) { this.add(); headRow(); } for (const c of cols) { const v = r[c.k], cell = v && typeof v === 'object' ? v : { t: v }; if (cell.t === '' || cell.t === undefined || cell.t === null) continue; this.text(cell.t, c.x, this.y + rh / 2 + 3.6, { size: cell.size || c.size || 10, w: cell.w || c.weight, color: cell.color || c.color, ltr: c.num, max: c.w - 6 }); } this.y += rh; this.rule(M, this.y, W - M); });
+    rows.forEach((r, i) => { const left = rows.length - i; if (this.y + rh > H - 58 || (o.tail && left === 4 && i > 6 && this.y + 4 * rh + o.tail > H - 50)) { line(); this.add(); headRow(); } for (const c of cols) { const v = r[c.k], cell = v && typeof v === 'object' ? v : { t: v }; if (cell.t === '' || cell.t === undefined || cell.t === null) continue; this.text(cell.t, c.x, this.y + rh / 2 + 3.6, { size: cell.size || c.size || 10, w: cell.w || c.weight, color: cell.color || c.color, ltr: c.num, max: c.w - 6 }); } this.y += rh; this.rule(M, this.y, W - M); }); line();
   }
   finish() { this.pages.forEach((c, i) => { const g = (this.g = c.getContext('2d')); this.rule(M, H - 42, W - M); this.text(this.foot || '', W - M, H - 25, { size: 9.5, color: C.soft, max: 380 }); this.text((this.pages.length > 1 ? 'صفحة ' + (i + 1) + ' من ' + this.pages.length + '، ' : '') + 'دفتر الديون من UCHIHA', M, H - 25, { size: 8.5, color: C.soft, align: 'left' }); void g; }); return this.pages; }
 }
@@ -64,11 +66,11 @@ async function make(name, title, build) {
   catch (e) { console.error(e); D.ui.toast('تعذر تجهيز الملف. حاول مرة أخرى.', { bad: true }); return null; }
 }
 const m = (c, v) => U.moneyText(c, v);
-/* Totals between two rules. list: [label, value, colour]; a value in several currencies is a list, one under the other. */
-function totals(d, list) {
+/* Totals between two rules; the last ones of a page stand on a double rule, as an accountant closes a page. list: [label, value, colour]; a value in several currencies is a list, one under the other. */
+function totals(d, list, last) {
   const w = (W - 2 * M) / list.length, more = (Math.max(...list.map((b) => (Array.isArray(b[1]) ? b[1].length : 1))) - 1) * 21; d.rule(M, d.y, W - M, C.ink, 0.8);
   list.forEach((b, i) => { const x = W - M - i * w - (i ? 12 : 0); if (i) { const g = d.g; g.strokeStyle = C.rule; g.lineWidth = 0.7; g.beginPath(); g.moveTo(x + 12, d.y + 8); g.lineTo(x + 12, d.y + 42 + more); g.stroke(); } d.text(b[0], x, d.y + 18, { size: 10, color: C.soft, max: w - 20 }); [].concat(b[1]).forEach((v, n) => d.text(v, x, d.y + 38 + n * 21, { size: 16, w: 600, color: b[2], ltr: true, max: w - 20 })); });
-  d.y += 50 + more; d.rule(M, d.y, W - M, C.ink, 0.8); d.y += 16;
+  d.y += 50 + more; d.rule(M, d.y, W - M, C.ink, 0.8); if (last) { d.y += 2.6; d.rule(M, d.y, W - M, C.ink, 0.8); } d.y += 16;
 }
 /* The two halves of a conversion in the order they are read: out of liras, then into dollars. */
 const inOrder = (a) => { a = a.slice(); for (let i = 1; i < a.length; i++) if (L.isFx(a[i].e) && a[i].cur === 'TRY' && L.fxKey(a[i - 1].e) === L.fxKey(a[i].e)) [a[i - 1], a[i]] = [a[i], a[i - 1]]; return a; };
@@ -91,8 +93,8 @@ function draw(c, lines, rate, partial) {
     totals(d, [['الرصيد بالسوري', m('SYP', l.due.SYP)], ['الرصيد بالدولار', m('USD', l.due.USD)], ...(l.due.TRY ? [['الرصيد بالتركي', m('TRY', l.due.TRY)]] : []), ...(all ? [['المجموع التقريبي بالدولار', m('USD', all)]] : [])]);
     if (all) { d.text('المجموع على سعر ' + other.map((k) => U.qty(rate[k]) + (k === 'SYP' ? ' ليرة سورية' : ' ليرة تركية')).join(' و') + ' للدولار. كل رصيد يبقى بعملته.', W - M, d.y, { size: 9.5, color: C.soft }); d.y += 12; }
     const R = W - M; d.table([{ t: 'التاريخ', k: 'd', x: R - 10, w: 66, size: 9.5 }, { t: 'العملية', k: 'k', x: R - 78, w: 78, weight: 600 }, { t: 'البيان', k: 'n', x: R - 158, w: 142, size: 9.5, color: C.soft }, { t: 'المبلغ', k: 'a', x: R - 306, w: 82, num: 1, weight: 600 }, { t: 'الرصيد بعدها', k: 'b', x: R - 392, w: 82, num: 1 }, { t: 'سجّلها', k: 'w', x: R - 470, w: 52, size: 9, color: C.soft }],
-      inOrder(lines).map((x) => { const e = x.e, fx = L.isFx(e), pay = e.type === 'payment', t = fx ? 'السعر ' + U.fmt(e.rateUsdTry) + ' تركي للدولار' : L.describe(e), k = fx ? 'تحويل رصيد' : pay ? 'دفعة' : e.invoiceId ? 'فاتورة' : e.type === 'opening' ? 'رصيد سابق' : 'شراء', inv = e.invoiceId ? O.invoice(e.invoiceId) : null; return { d: U.dmy(U.entryDate(e)), k: { t: x.status === 'review' ? 'غير محتسبة' : x.status === 'pending' ? 'بانتظار التأكيد' : k, color: x.status === 'ok' ? (pay && !fx ? C.green : C.ink) : C.amber }, n: inv ? inv.items.map((i) => i.name).join('، ') : t === k ? '' : t, a: { t: (pay ? '−' : '') + m(x.cur, x.amt / 100), color: x.status !== 'ok' ? C.amber : pay && !fx ? C.green : C.ink }, b: x.status === 'ok' ? m(x.cur, x.after) : '—', w: e.createdBy || '' }; }), { tail: 104 + more });
-    if (d.y > H - 150 - more) d.add(); d.y += 16; totals(d, [['مجموع المشتريات', two(buy)], ['مجموع الدفعات', two(paid), C.green], ['الرصيد المطلوب', two(l.due)]]);
+      inOrder(lines).map((x) => { const e = x.e, fx = L.isFx(e), pay = e.type === 'payment', t = fx ? 'السعر ' + U.fmt(e.rateUsdTry) + ' تركي للدولار' : L.describe(e), k = fx ? 'تحويل رصيد' : pay ? 'دفعة' : e.invoiceId ? 'فاتورة' : e.type === 'opening' ? 'رصيد سابق' : 'شراء', inv = e.invoiceId ? O.invoice(e.invoiceId) : null; return { d: U.dmy(U.entryDate(e)), k: { t: x.status === 'review' ? 'غير محتسبة' : x.status === 'pending' ? 'بانتظار التأكيد' : k, color: x.status === 'ok' ? (pay && !fx ? C.green : C.ink) : C.amber }, n: inv ? inv.items.map((i) => i.name).join('، ') : t === k ? '' : t, a: { t: (pay ? '−' : '') + m(x.cur, x.amt / 100), color: x.status !== 'ok' ? C.amber : pay && !fx ? C.green : C.ink }, b: x.status === 'ok' ? m(x.cur, x.after) : '—', w: e.createdBy || '' }; }), { tail: 104 + more, margin: R - 70 });
+    if (d.y > H - 150 - more) d.add(); d.y += 16; totals(d, [['مجموع المشتريات', two(buy)], ['مجموع الدفعات', two(paid), C.green], ['الرصيد المطلوب', two(l.due)]], true);
     if (skipped) d.text(U.count(skipped, 'دفعة واحدة غير محتسبة في الرصيد', 'دفعتان غير محتسبتين في الرصيد', 'دفعات غير محتسبة في الرصيد', 'دفعة غير محتسبة في الرصيد') + '.', W - M, d.y, { size: 9.5, color: C.amber });
   });
 }
@@ -107,8 +109,8 @@ X.invoice = (id) => {
   const v = O.invoice(id), c = O.client(v.clientId), t = v.totals || O.totalsOf(v.items);
   return make('فاتورة ' + (c?.name || '') + ' ' + U.dayKey(v.createdAt), 'فاتورة ' + v.number, (d) => {
     d.head('فاتورة', U.dmy(v.createdAt) + '، ' + U.time(v.createdAt)); d.text('إلى ' + (c?.name || ''), W - M, d.y + 6, { size: 16, w: 600, max: 330 }); d.text(tel(c?.phone), W - M, d.y + 25, { size: 10.5, color: C.soft }); d.text(v.number, M, d.y + 6, { size: 10.5, w: 600, align: 'left', ltr: true }); d.text(v.createdBy ? 'سجّلها ' + v.createdBy : '', M, d.y + 25, { size: 10, color: C.soft, align: 'left' }); d.y += 44; if (v.status === 'void') { d.text('فاتورة ملغاة، لا تدخل في الحساب', W - M, d.y + 8, { size: 12, w: 600, color: C.red }); d.y += 26; }
-    const R = W - M; d.table([{ t: '#', k: 'i', x: R - 10, w: 22, color: C.soft }, { t: 'المنتج', k: 'n', x: R - 36, w: 214, weight: 600 }, { t: 'الكمية', k: 'q', x: R - 262, w: 52, num: 1 }, { t: 'سعر الوحدة', k: 'p', x: R - 330, w: 92, num: 1 }, { t: 'المجموع', k: 's', x: R - 430, w: 94, num: 1, weight: 600 }], v.items.map((i, n) => ({ i: n + 1, n: i.name, q: U.qty(i.qty), p: m(i.currency, i.unitPrice), s: m(i.currency, U.num(i.qty) * U.num(i.unitPrice)) })), { rh: 26, tail: 110 });
-    if (d.y > H - 160) d.add(); d.y += 16; totals(d, U.CURS.filter((k) => t[k]).map((k) => ['الإجمالي ' + { SYP: 'بالسوري', USD: 'بالدولار', TRY: 'بالتركي' }[k], m(k, t[k])])); if (v.note) for (const q of d.wrap('ملاحظة: ' + v.note, W - 2 * M, 10.5)) { d.text(q, W - M, d.y, { size: 10.5, color: C.soft }); d.y += 17; }
+    const R = W - M; d.table([{ t: '#', k: 'i', x: R - 10, w: 22, color: C.soft }, { t: 'المنتج', k: 'n', x: R - 36, w: 214, weight: 600 }, { t: 'الكمية', k: 'q', x: R - 262, w: 52, num: 1 }, { t: 'سعر الوحدة', k: 'p', x: R - 330, w: 92, num: 1 }, { t: 'المجموع', k: 's', x: R - 430, w: 94, num: 1, weight: 600 }], v.items.map((i, n) => ({ i: n + 1, n: i.name, q: U.qty(i.qty), p: m(i.currency, i.unitPrice), s: m(i.currency, U.num(i.qty) * U.num(i.unitPrice)) })), { rh: 26, tail: 110, margin: R - 30 });
+    if (d.y > H - 160) d.add(); d.y += 16; totals(d, U.CURS.filter((k) => t[k]).map((k) => ['الإجمالي ' + { SYP: 'بالسوري', USD: 'بالدولار', TRY: 'بالتركي' }[k], m(k, t[k])]), true); if (v.note) for (const q of d.wrap('ملاحظة: ' + v.note, W - 2 * M, 10.5)) { d.text(q, W - M, d.y, { size: 10.5, color: C.soft }); d.y += 17; }
   });
 };
 /* ---- every customer's balance ---- */
@@ -116,13 +118,13 @@ X.summary = () => {
   const a = S.data.clients.map((c) => ({ c, d: L.of(c.id).due })).filter((x) => L.owes(x.d)).sort((x, y) => D.parts.byName(x.c, y.c)), t = L.totals(), tr = t.TRY > 0, one = (x, k) => (x.d[k] ? m(k, x.d[k]) : '');
   return make('ملخص الديون ' + U.today(), 'ملخص الديون', (d) => {
     d.head('ملخص الديون'); totals(d, [['مجموع السوري', m('SYP', t.SYP)], ['مجموع الدولار', m('USD', t.USD)], ...(tr ? [['مجموع التركي', m('TRY', t.TRY)]] : []), ['عملاء عليهم دين', String(a.length)]]); const R = W - M, g = tr ? 0 : 1;
-    d.table([{ t: '#', k: 'i', x: R - 10, w: 24, color: C.soft }, { t: 'العميل', k: 'n', x: R - 36, w: tr ? 146 : 190, weight: 600 }, { t: 'الهاتف', k: 'p', x: R - (g ? 232 : 186), w: 88, size: 9.5, color: C.soft, num: 1 }, { t: 'سوري', k: 's', x: R - (g ? 330 : 278), w: 100, num: 1, weight: 600 }, { t: 'دولار', k: 'u', x: R - (g ? 440 : 382), w: 72, num: 1, weight: 600 }, ...(tr ? [{ t: 'تركي', k: 't', x: R - 456, w: 70, num: 1, weight: 600 }] : [])], a.map((x, i) => ({ i: i + 1, n: x.c.name, p: x.c.phone || '', s: one(x, 'SYP'), u: one(x, 'USD'), t: one(x, 'TRY') })));
+    d.table([{ t: '#', k: 'i', x: R - 10, w: 24, color: C.soft }, { t: 'العميل', k: 'n', x: R - 36, w: tr ? 146 : 190, weight: 600 }, { t: 'الهاتف', k: 'p', x: R - (g ? 232 : 186), w: 88, size: 9.5, color: C.soft, num: 1 }, { t: 'سوري', k: 's', x: R - (g ? 330 : 278), w: 100, num: 1, weight: 600 }, { t: 'دولار', k: 'u', x: R - (g ? 440 : 382), w: 72, num: 1, weight: 600 }, ...(tr ? [{ t: 'تركي', k: 't', x: R - 456, w: 70, num: 1, weight: 600 }] : [])], a.map((x, i) => ({ i: i + 1, n: x.c.name, p: x.c.phone || '', s: one(x, 'SYP'), u: one(x, 'USD'), t: one(x, 'TRY') })), { margin: R - 30 });
   });
 };
 /* ---- shortages ---- */
 X.shortages = (all) => {
   const a = S.data.shortages.filter((x) => all || x.status !== 'bought'), T = { needed: ['ناقص', C.red], ordered: ['تم الطلب', C.amber], bought: ['تم الشراء', C.green] }; if (!a.length) { D.ui.toast('لا توجد نواقص لتصديرها'); return null; } const n = (k) => a.filter((x) => x.status === k).length;
-  return make('نواقص ' + S.data.shop.name + ' ' + U.today(), 'نواقص المحل', (d) => { d.head('نواقص المحل'); totals(d, [['ناقص', String(n('needed'))], ['تم الطلب', String(n('ordered'))], ...(all ? [['تم الشراء', String(n('bought'))]] : [])]); const R = W - M; d.table([{ t: '#', k: 'i', x: R - 10, w: 26, color: C.soft }, { t: 'البضاعة', k: 'n', x: R - 42, w: 210, weight: 600 }, { t: 'الكمية', k: 'q', x: R - 258, w: 110 }, { t: 'الحالة', k: 's', x: R - 372, w: 70 }, { t: 'أضافها', k: 'w', x: R - 446, w: 76, size: 9.5, color: C.soft }], a.map((x, i) => ({ i: i + 1, n: x.name, q: x.qty || '', s: { t: T[x.status][0], color: T[x.status][1], w: 600 }, w: x.createdBy || '' })), { rh: 26 }); });
+  return make('نواقص ' + S.data.shop.name + ' ' + U.today(), 'نواقص المحل', (d) => { d.head('نواقص المحل'); totals(d, [['ناقص', String(n('needed'))], ['تم الطلب', String(n('ordered'))], ...(all ? [['تم الشراء', String(n('bought'))]] : [])]); const R = W - M; d.table([{ t: '#', k: 'i', x: R - 10, w: 26, color: C.soft }, { t: 'البضاعة', k: 'n', x: R - 42, w: 210, weight: 600 }, { t: 'الكمية', k: 'q', x: R - 258, w: 110 }, { t: 'الحالة', k: 's', x: R - 372, w: 70 }, { t: 'أضافها', k: 'w', x: R - 446, w: 76, size: 9.5, color: C.soft }], a.map((x, i) => ({ i: i + 1, n: x.name, q: x.qty || '', s: { t: T[x.status][0], color: T[x.status][1], w: 600 }, w: x.createdBy || '' })), { rh: 26, margin: R - 35 }); });
 };
 /* ---- a slip for the small printer: black on white, as wide as its paper and only as long as it needs ----
    These printers draw 203 dots to the inch: 576 across 80 mm paper, 384 across 58 mm. The picture is made dot for dot, without grey. */

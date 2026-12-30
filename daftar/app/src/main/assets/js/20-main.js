@@ -31,7 +31,7 @@ UI.view('home', {
         '<div class="card quick" data-k="quick">' + corner('sales', 'receipt', 'المبيعات', 'red') + corner('deferred', 'clock', 'المؤجل', 'violet', held) + corner('shortages', 'clip', 'النواقص', 'amber', need) + corner('stats', 'chart', 'التقارير', 'cyan') + '</div>' +
         (w.n || low.length ? '<div class="card list" data-k="asks">' +
           (w.n ? ask('follow', 'show-clients', { f: 'follow' }, 'alert', w.over ? 'r' : 'a', U.nClients(w.n) + ' للمتابعة', [w.over ? '<span class="badt">' + U.fmt(w.over) + ' فوق السقف</span>' : '', w.late ? '<span class="waitt">' + U.fmt(w.late) + ' تأخر سدادهم</span>' : ''].filter(Boolean).join('، ')) : '') +
-          (low.length ? ask('low', 'goods-low', null, 'goods', '', U.count(low.length, 'صنف واحد قارب يخلص', 'صنفان قاربا يخلصان', 'أصناف قاربت تخلص', 'صنفًا قارب يخلص'), low.slice(0, 3).map((p) => esc(p.name)).join('، ')) : '') + '</div>' : '') +
+          (low.length ? ask('low', 'goods-low', null, 'goods', '', U.count(low.length, 'صنف واحد قارب يخلص', 'صنفان قاربا يخلصان', 'أصناف قاربت تخلص', 'صنفًا قارب يخلص'), low.slice(0, 3).map((p) => U.words(p.name)).join('، ')) : '') + '</div>' : '') +
         sec('حركات اليوم', feed.length ? '<small>' + U.nOps(feed.length) + '</small>' : '') +
         (feed.length ? list(shown.map((x) => P.saleLine(x)), '', 'today') + (feed.length > shown.length ? btn('عرض كل حركات اليوم، ' + U.fmt(feed.length), 'today-all') : '') : v.first ? UI.skeleton(4) : '<div class="card">' + UI.empty('receipt', 'لا توجد حركات اليوم', 'أول بيع أو دين أو دفعة تسجلها اليوم تظهر هنا مباشرة.') + '</div>'));
   }
@@ -100,7 +100,7 @@ function statement(rows, n) {
     rows: rows.slice(0, n).map((x) => {
       const e = x.e, pay = e.type === 'payment', parts = x.parts || [x], t = L.describe(e), plain = t === 'شراء' || t === 'دفعة';
       const state = x.status === 'review' ? '<span class="badt">غير محتسبة</span>' : x.status === 'pending' ? '<span class="waitt">بانتظار التأكيد</span>' : x.status === 'archive' ? 'أرشيف' : e.syncError ? '<span class="badt">لم تُرفع</span>' : S.linked() && !e.cloudId && e.paymentStatusV195 !== 'rejected' ? '<span class="waitt">تُرفع عند الاتصال</span>' : '';
-      const what = state || (x.fx ? 'على ' + amt('TRY', e.rateUsdTry) : x.parts ? (x.invoice ? U.count(x.invoice.items.length, 'منتج واحد', 'منتجان', 'منتجات', 'منتجًا') : '') : plain || e.type === 'opening' ? '' : esc(t));
+      const what = state || (x.fx ? 'على ' + amt('TRY', e.rateUsdTry) : x.parts ? (x.invoice ? U.count(x.invoice.items.length, 'منتج واحد', 'منتجان', 'منتجات', 'منتجًا') : '') : plain || e.type === 'opening' ? '' : U.words(t));
       return P.tr({ k: e.id, act: x.invoice || (x.parts && !x.fx) ? 'go' : 'entry', d: x.parts && !x.fx ? { to: 'invoice', id: e.invoiceId } : { id: e.id }, cls: (UI.isFresh(e.id) ? 'fresh' : '') + (x.status === 'ok' ? '' : ' off'), cells: [P.date(U.entryDate(e)), '<span class="tx">' + kindTag(e, x) + (what ? '<small' + (x.fx ? ' class="w"' : '') + '>' + what + '</small>' : '') + '</span>', P.n(parts.map((q) => A.put(q.cur, val(q, x.fx), pay && !x.fx ? 'go' : '')).join('')), P.n(x.status === 'ok' ? parts.map((q) => B.put(q.cur, q.after)).join('') : '<span class="no">—</span>')] });
     })
   });
