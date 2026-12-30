@@ -16,8 +16,8 @@ import java.util.EnumMap;
 import java.util.Map;
 
 /**
- * Finds a code in one frame of the camera. The light of the picture is read where it lies, line by line and only the lines
- * that are looked at, so most frames cost a millisecond or two. Harder looks are spread over the frames that follow.
+ * Finds a code in one frame of the camera. The light of the picture is taken over in one piece, and then only the lines that are
+ * looked at are read, so most frames cost a millisecond or two. Harder looks are spread over the frames that follow.
  */
 final class Reader {
     private static final Map<DecodeHintType, Object> LINES = hints(false), SLOW = hints(true), SQUARES = new EnumMap<>(DecodeHintType.class);
@@ -35,6 +35,7 @@ final class Reader {
     private volatile float across = .4f, along = 1f;
     private volatile boolean upright = true;
     private int turn;
+    private byte[] plane = new byte[0];
 
     Reader() {
         lines.setHints(LINES);
@@ -50,8 +51,13 @@ final class Reader {
     }
 
     /** The code in this frame, or an empty text. */
-    String read(ByteBuffer light, int row, int step, int w, int h) {
+    String read(ByteBuffer picture, int row, int step, int w, int h) {
         int n = turn++;
+        ByteBuffer all = picture.duplicate();
+        all.rewind();
+        if (plane.length < all.remaining()) plane = new byte[all.remaining()];
+        all.get(plane, 0, all.remaining());
+        byte[] light = plane;
         /* The strip on the screen is a band across the frame; its lines run along the frame's short side when the phone is upright. */
         int bw = Math.max(64, Math.round((upright ? across : along) * w)), bh = Math.max(64, Math.round((upright ? along : across) * h));
         int x = (w - bw) / 2, y = (h - bh) / 2;
@@ -79,14 +85,14 @@ final class Reader {
         finally { with.reset(); }
     }
 
-    /** A window of the camera's light plane, read in place, as it lies or turned by a quarter. Each line may be the middle of several. */
+    /** A window of the camera's light plane, as it lies or turned by a quarter. Each line may be the middle of several. */
     static final class Frame extends LuminanceSource {
-        private final ByteBuffer light;
+        private final byte[] light;
         private final int row, step, x, y, thick;
         private final boolean turned;
         private int[] sum;
 
-        Frame(ByteBuffer light, int row, int step, int x, int y, int w, int h, boolean turned, int thick) {
+        Frame(byte[] light, int row, int step, int x, int y, int w, int h, boolean turned, int thick) {
             super(turned ? h : w, turned ? w : h);
             this.light = light;
             this.row = row;
@@ -102,13 +108,13 @@ final class Reader {
             byte[] out = into == null || into.length < n ? new byte[n] : into;
             int next = turned ? row : step;
             if (thick == 1) {
-                for (int i = 0, at = start(line); i < n; i++, at += next) out[i] = light.get(at);
+                for (int i = 0, at = start(line); i < n; i++, at += next) out[i] = light[at];
                 return out;
             }
             if (sum == null) sum = new int[n]; else Arrays.fill(sum, 0);
             for (int k = 0; k < thick; k++) {
                 int beside = Math.max(0, Math.min(getHeight() - 1, line + k - thick / 2));
-                for (int i = 0, at = start(beside); i < n; i++, at += next) sum[i] += light.get(at) & 255;
+                for (int i = 0, at = start(beside); i < n; i++, at += next) sum[i] += light[at] & 255;
             }
             for (int i = 0; i < n; i++) out[i] = (byte) (sum[i] / thick);
             return out;
