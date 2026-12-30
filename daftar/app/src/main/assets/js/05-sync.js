@@ -4,7 +4,7 @@
 (function () {
 'use strict';
 const D = window.Daftar, U = D.util, S = D.state, L = D.ledger;
-const ENGINE = '2.0.0', DAY = 864e5, OVERLAP = 26 * 36e5, FULL_EVERY = 20 * 36e5;
+const ENGINE = '2.1.0', DAY = 864e5, OVERLAP = 26 * 36e5, FULL_EVERY = 20 * 36e5;
 const TX = 'id,source_key,customer_id,kind,description,original_currency,original_amount,usd_amount,rate_usd_try,rate_usd_syp,recorded_by_name,auth_method,invoice_id,created_at,updated_at,is_deleted';
 const net = { online: true, realtime: false, busy: false, progress: null, error: '', got: 0 };
 const cs = () => (S.data.cloudSync = S.data.cloudSync || {});
@@ -105,14 +105,15 @@ function takeTx(p, r, force) {
   if (put(e, v) || isNew || fresh) { p.touched.add(c.id); if (was && was !== c.id) p.touched.add(was); }
   if (r.invoice_id) { const inv = D.ops.invoiceByRemote(r.invoice_id); put(e, { invoiceRemoteId: r.invoice_id, ...(inv ? { invoiceId: inv.id } : {}) }); if (!inv) p.invoices.add(r.invoice_id); }
 }
-function takeProduct(r) {
-  let p = S.data.products.find((x) => x.remoteId === r.id) || S.data.products.find((x) => String(x.barcode) === String(r.barcode));
-  if (!p) { p = { id: U.uid('PRD') }; S.data.products.push(p); }
-  p.remoteId = r.id; if (p.syncDirty) return false;
-  return put(p, { barcode: r.barcode || '', name: r.name || '', price: U.num(r.price), currency: U.CURS.includes(r.currency) ? r.currency : 'TRY', active: r.active !== false, createdAt: r.created_at, createdBy: r.created_by_name || '' });
+const shelfIndex = () => { const m = { id: new Map(), code: new Map() }; for (const x of S.data.products) { if (x.remoteId) m.id.set(x.remoteId, x); if (!m.code.has(String(x.barcode))) m.code.set(String(x.barcode), x); } return m; };
+function takeProduct(r, at) {
+  let p = at.id.get(r.id) || at.code.get(String(r.barcode));
+  if (!p) { p = { id: U.uid('PRD') }; S.data.products.push(p); at.id.set(r.id, p); at.code.set(String(r.barcode), p); }
+  p.remoteId = r.id; if (p.syncDirty) return false; const more = 'track_quantity' in r ? { cat: r.category || '', cost: U.num(r.cost), costCur: r.cost_currency || r.currency, min: U.num(r.min_quantity), track: !!r.track_quantity } : {};
+  return put(p, { ...more, barcode: r.barcode || '', name: r.name || '', price: U.num(r.price), currency: U.CURS.includes(r.currency) ? r.currency : 'TRY', active: r.active !== false, createdAt: r.created_at, createdBy: r.created_by_name || '' });
 }
 async function takeInvoices(p, rows) {
-  if (!rows.length) return; const items = await byIds('invoice_items', '*', rows.map((r) => r.id), 'invoice_id');
+  if (!rows.length) return; p.deep = true; const items = await byIds('invoice_items', '*', rows.map((r) => r.id), 'invoice_id');
   for (const r of rows) {
     let inv = D.ops.invoiceByRemote(r.id); const c = p.byId.get(r.customer_id) || p.c.get(r.customer_id);
     if (inv?.syncDirty) continue; if (!inv) { inv = { id: U.uid('INV') }; S.data.invoices.push(inv); }
@@ -122,6 +123,7 @@ async function takeInvoices(p, rows) {
 }
 
 /* ---- pull ---- */
+let stale = true; /* this device was closed or without a live line */
 function advance(kind, rows) { let top = U.num(cs()[kind]); for (const r of rows) top = Math.max(top, ms(r.updated_at)); cs()[kind] = Math.min(top, Date.now() + 3e5) || Date.now(); }
 async function pull(p, store, full) {
   const base = '&store_id=eq.' + q(store), since = (k) => (full ? '&is_deleted=eq.false&order=created_at.asc,id.asc' : '&updated_at=gt.' + q(new Date(U.num(cs()[k]) - OVERLAP).toISOString()) + '&order=updated_at.asc,id.asc');
@@ -143,9 +145,14 @@ async function pull(p, store, full) {
   }
   const gone = S.data.clients.filter((c) => c.goneFromServer); if (gone.length) { refreshLedger(p); S.data.clients = S.data.clients.filter((c) => !(c.goneFromServer && !L.rows(c.id).length)); p.clients = true; }
   advance('curC', customers); advance('curT', rows);
-  if (full || cs().wantProducts) { let ch = false; for (const r of await getAll('/rest/v1/products?select=*' + base + '&order=name.asc')) ch = takeProduct(r) || ch; if (ch) p.clients = true; cs().wantProducts = false; }
-  if (full || cs().wantInvoices) { const have = await getAll('/rest/v1/invoices?select=*' + base + '&order=created_at.asc'); await takeInvoices(p, have); cs().wantInvoices = false; }
-  else if (p.invoices.size) await takeInvoices(p, await byIds('invoices', '*', [...p.invoices]));
+  /* Goods and invoices: all of them now and then, otherwise what changed while this device was away or when one was announced. */
+  const c = cs(), lap = (k) => (full || !U.num(c[k]) ? '' : '&updated_at=gt.' + q(new Date(U.num(c[k]) - OVERLAP).toISOString())) + '&order=updated_at.asc,id.asc';
+  if (full || stale || c.wantProducts || !c.curP) {
+    let ch = false; const n0 = S.data.products.length, all = await getAll('/rest/v1/products?select=*' + base + lap('curP')), at = shelfIndex(); for (const r of all) ch = takeProduct(r, at) || ch;
+    if (ch || S.data.products.length !== n0) { p.clients = true; D.goods?.changed(); } advance('curP', all); c.wantProducts = false;
+  }
+  if (full || stale || c.wantInvoices || !c.curI) { const have = await getAll('/rest/v1/invoices?select=*' + base + lap('curI')); await takeInvoices(p, have); advance('curI', have); c.wantInvoices = false; }
+  if (p.invoices.size) { const miss = [...p.invoices].filter((id) => !D.ops.invoiceByRemote(id)); if (miss.length) await takeInvoices(p, await byIds('invoices', '*', miss)); } stale = false;
 }
 function refreshLedger(p) { if (p.touched.size) p.dirty = true; if (p.touched.size > 25) { L.changed(); for (const id of p.touched) L.compat(id); } else for (const id of p.touched) { L.changed(id); L.compat(id); } p.touched.clear(); }
 
@@ -154,7 +161,7 @@ const WHY = [['FX_IMMUTABLE', 'هذا رصيد حُوّل من التركي ول
 const why = (m) => (WHY.find(([k]) => String(m).includes(k)) || [0, 'رفض السيرفر العملية'])[1];
 function issue(text) { const a = (cs().issues = cs().issues || []); a.unshift({ id: U.uid('ISS'), at: U.nowIso(), text }); a.length = Math.min(a.length, 30); D.ui?.toast?.(text, { bad: true, long: true }); }
 const held = new Map(); /* purchases still inside their "undo" seconds */
-const isHeld = (id) => (held.get(id) || 0) > Date.now();
+const heldLeft = (id) => Math.max(0, (held.get(id) || 0) - Date.now()), isHeld = (id) => heldLeft(id) > 0;
 function clockFrom(row, t0) { const srv = ms(row?.updated_at || row?.created_at); if (!srv) return; const off = srv - (t0 + Date.now()) / 2, old = U.num(cs().clockOffset); cs().clockOffset = Math.abs(off) < 4000 ? 0 : Math.abs(off - old) < 1500 ? old : Math.round(off); }
 
 const customerBody = (c, store, user, isNew) => ({ ...(isNew ? { id: c.remoteId, store_id: store, source_key: c.syncKey, created_by: user, created_by_name: c.createdBy || null, created_at: c.createdAt || undefined } : {}), name: c.name || 'عميل', phone: c.phone || null, address: c.address || null, location_type: c.area === 'outside' ? 'outside' : 'inside', debt_limit_usd: U.num(c.debtLimit) || null, due_days: Math.max(1, Math.round(U.num(c.maxDays))) || 30, pinned: !!c.pinned, whatsapp_opt_in: !!c.whatsappOptIn, whatsapp_number: c.whatsappNumber || null });
@@ -218,20 +225,27 @@ function refuseEntry(p, e, msg) {
   p.touched.add(e.clientId); const c = D.ops.client(e.clientId);
   if (e.type === 'payment') { e.paymentStatusV195 = 'rejected'; e.paymentRejectionReasonV195 = msg; issue('دفعة ' + U.moneyText(e.originalCurrency, e.originalAmount) + ' من ' + (c?.name || '') + ' لم تُحتسب: ' + why(msg)); return; }
   if (/CUSTOMER_MISMATCH/.test(msg) && c) { const id = U.uuid(); Object.assign(c, { cloudId: '', remoteId: id, syncKey: 'client:' + id }); rerun = true; return; }
-  if (e.syncError !== msg) issue('لم يُرفع شراء ' + U.moneyText(e.originalCurrency, e.originalAmount) + ' (' + (c?.name || '') + '): ' + why(msg) + '. باقٍ على هذا الهاتف.');
+  if (e.syncError !== msg) issue('لم يُرفع شراء ' + U.moneyText(e.originalCurrency, e.originalAmount) + ' (' + (c?.name || '') + '): ' + why(msg) + '. باقٍ على هذا الجهاز.');
   e.syncError = msg; e.syncRetry = Date.now() + 36e5;
 }
+const productBody = (x, store) => ({ name: x.name, price: U.num(x.price), currency: x.currency, active: x.active !== false, updated_at: U.nowIso(), ...(cs().pos ? { category: String(x.cat || '').slice(0, 60), cost: U.num(x.cost) > 0 ? U.num(x.cost) : null, cost_currency: U.num(x.cost) > 0 ? x.costCur || x.currency : null, min_quantity: U.num(x.min) > 0 ? U.num(x.min) : null, track_quantity: !!x.track } : {}), store_id: store, barcode: String(x.barcode || ''), created_by_name: x.createdBy || '' });
 async function pushCatalog(p, store, user) {
   const owner = cs().member?.role === 'owner';
   if (cs().storeDirty && owner) { const t = cs().storeDirty, s = S.data.shop; await call('PATCH', '/rest/v1/stores?id=eq.' + q(store), { name: s.name, phone: s.phone || null, village: s.village || null, pdf_footer: s.pdfFooter || null, updated_at: U.nowIso() }); if (cs().storeDirty === t) delete cs().storeDirty; }
-  for (const x of S.data.products.filter((r) => r.syncDirty)) {
-    if (!owner) { delete x.syncDirty; continue; } const t = x.syncDirty;
-    const body = { name: x.name, price: U.num(x.price), currency: x.currency, active: x.active !== false, updated_at: U.nowIso() };
-    /* The barcode is unique per shop, so it decides whether this is a new row. */
-    const r = await call('POST', '/rest/v1/products?on_conflict=store_id,barcode', { ...body, store_id: store, barcode: String(x.barcode || ''), created_by_name: x.createdBy || '' });
-    if (x.syncDirty === t) delete x.syncDirty; if (r.refused) issue('لم يُحفظ المنتج ' + x.name + ': ' + why(r.refused)); else if (r.rows[0]) x.remoteId = r.rows[0].id;
+  /* The barcode is unique per shop, so it decides whether this is a new row. */
+  const goods = S.data.products.filter((r) => r.syncDirty), url = '/rest/v1/products?on_conflict=store_id,barcode'; if (!owner) for (const x of goods.splice(0)) delete x.syncDirty;
+  for (const part of chunk(goods, 100)) {
+    const a = part.map((x) => ({ x, t: x.syncDirty, body: productBody(x, store) }));
+    const r = await call('POST', url, a.length === 1 ? a[0].body : a.map((i) => i.body)), by = new Map(r.rows.map((w) => [String(w.barcode), w]));
+    for (const i of a) {
+      const one = !r.refused || a.length === 1 ? r : await call('POST', url, i.body), row = one === r ? by.get(i.body.barcode) : one.rows[0]; if (i.x.syncDirty === i.t) delete i.x.syncDirty;
+      if (one.refused) issue('لم يُحفظ المنتج ' + i.x.name + ': ' + why(one.refused)); else if (row) i.x.remoteId = row.id;
+    }
   }
-  for (const inv of S.data.invoices.filter((r) => r.syncDirty)) {
+  if (goods.length) D.goods?.changed();
+  /* Goods that left with an invoice are written before the invoice, so whoever sees it can also take it back. */
+  await D.share?.push(store, 3);
+  for (const inv of S.data.invoices.filter((r) => r.syncDirty && !isHeld(r.id))) {
     const c = D.ops.client(inv.clientId); if (!c?.cloudId) continue; const t = inv.syncDirty;
     const r = await call('POST', '/rest/v1/invoices?on_conflict=id', { id: inv.remoteId, store_id: store, customer_id: c.cloudId, invoice_number: inv.number, status: inv.status, note: inv.note || '', total_usd: U.num(inv.totals.USD), total_try: U.num(inv.totals.TRY), ...(inv.totals.SYP ? { total_syp: U.num(inv.totals.SYP) } : {}), recorded_by: user, recorded_by_name: inv.createdBy || '', created_at: inv.createdAt, updated_at: U.nowIso() });
     if (r.refused) { if (!inv.syncError) issue('لم تُرفع الفاتورة ' + inv.number + ': ' + why(r.refused)); inv.syncError = r.refused; continue; }
@@ -269,7 +283,7 @@ function adoptOldQueue() {
 const first = () => S.linked() && !cs().lastSuccess && !S.data.clients.length && !S.data.entries.length;
 
 /* ---- one pass ---- */
-let running = null, rerun = false, timer = null, streaming = '';
+let running = null, short = false, rerun = false, timer = null, streaming = '';
 async function membership(user) {
   const c = cs(), store = c.storeId || S.data.cloud.storeId;
   if (store) {
@@ -286,23 +300,32 @@ async function onePass(opts) {
   try {
     const m = await membership(s.userId); if (!m) return false;
     Object.assign(c, { storeId: m.store, userId: s.userId, linked: true }); Object.assign(S.data.cloud, { linked: true, storeId: m.store, userId: s.userId, role: m.me.role, displayName: m.me.display_name });
-    adoptOldQueue();
+    adoptOldQueue(); if (!opts.clientId) await D.share?.open(m.store, !!opts.full);
     const p = pass(), full = !!opts.full || !c.curT || !c.curC || c.engine !== ENGINE || c.needFull || Date.now() - U.num(c.lastFull) > FULL_EVERY || p.oldC.length > 0 || p.oldE.length > 0;
     if (!opts.pushOnly || full) await pull(p, m.store, full);
     refreshLedger(p); const n0 = pendingCount(); await push(p, m.store, s.userId, opts); refreshLedger(p); if (pendingCount() !== n0) p.dirty = true;
+    if (!opts.clientId) await D.share?.pass(m.store, { full, deep: p.deep });
     if (full || Date.now() - U.num(c.lastStore) > 6e5) await storeInfo(m.store);
     if (full) { c.engine = ENGINE; delete c.needFull; }
     const at = U.nowIso(); Object.assign(c, { lastSuccess: at, lastError: '', version: ENGINE }); Object.assign(S.data.cloud, { online: true, lastSyncAt: at, lastError: '' });
     net.online = true; net.error = ''; if (p.added && !opts.quiet) D.native?.snapshot();
     /* Nothing is written to the phone when nothing changed. */
     const changed = p.clients || p.added || p.dirty || before !== JSON.stringify([S.data.shop, c.member, S.data.cloud.members?.length]) || full;
-    if (changed || opts.clientId) S.touch(); if (!opts.clientId) await verifyPending(); beat(m.store, s.userId); stream(m.store); return true;
+    if (changed || opts.clientId) S.touch(); if (!opts.clientId) await verifyPending(); beat(m.store, s.userId); stream(m.store + (c.pos ? '+pos' : '')); return true;
   } catch (e) { if (!(e instanceof Stop)) console.error(e); net.online = false; net.error = e.code || 'NET'; c.lastError = net.error; S.data.cloud.online = false; return false; }
 }
 function run(opts) {
-  opts = opts || {}; if (running) { rerun = true; return running; }
+  opts = opts || {}; if (running) { if (short) return running.then(() => run(opts)); rerun = true; return running; }
   const fresh = first(); net.busy = true; net.got = 0; tell();
   running = onePass(opts).then((ok) => { running = null; net.busy = false; if (fresh && ok && S.data.entries.length) D.ui?.toast?.('وصل دفتر المتجر: ' + U.nClients(S.data.clients.length) + ' و' + U.nOps(S.data.entries.length), { good: true }); if (rerun) { rerun = false; schedule(500); } tell(); S.rev++; D.ui?.refresh?.(); return ok; });
+  return running;
+}
+/* Products that the day book speaks of and this device has not seen yet. */
+async function newGoods(ids) { const at = shelfIndex(), miss = ids.filter((id) => id && !at.id.has(id)); if (miss.length) { for (const r of await byIds('products', '*', [...new Set(miss)])) takeProduct(r, at); D.goods?.changed(); S.touch(); } }
+/* A short turn on the same line for the day book alone, so that a busy shop does not read the whole ledger again after every sale. */
+async function turn(work) {
+  while (running) await running; const s = session(); if (!S.linked() || !s.signedIn || !cs().storeId) return false;
+  short = true; running = work(cs().storeId).then(() => { net.online = true; net.error = ''; return true; }, (e) => { if (!(e instanceof Stop)) console.error(e); net.online = false; net.error = e.code || 'NET'; return false; }).then((ok) => { running = null; short = false; if (rerun) { rerun = false; schedule(500); } tell(); return ok; });
   return running;
 }
 /* Waits for a quiet moment: network work never competes with a tap or typing. */
@@ -360,7 +383,7 @@ async function pay(p) {
     S.data.entries.push(e); if (p.deferredId) S.data.deferred = S.data.deferred.filter((x) => x.id !== p.deferredId);
     L.changed(c.id); L.compat(c.id); D.ops.done('تسجيل دفعة', c.name + ' — ' + U.moneyText(cur, amount), 'payment'); return { ok: true, entry: e };
   }
-  const s = session(); if (!s.signedIn || !s.userId) return no('انتهى دخول هذا الهاتف إلى المتجر. سجّل الدخول من صفحة المزامنة.', { needLogin: true });
+  const s = session(); if (!s.signedIn || !s.userId) return no('انتهى دخول هذا الجهاز إلى المتجر. سجّل الدخول من صفحة المزامنة.', { needLogin: true });
   const remoteId = U.uuid(), a = { key: p.opKey, localId: U.uid('PAY'), remoteId, sourceKey: 'entry:' + remoteId, clientId: c.id, customerId: c.cloudId || c.remoteId, storeId: cs().storeId || S.data.cloud.storeId, amount, currency: cur, rateUsdTry: S.rate('TRY'), rateUsdSyp: S.rate('SYP'), authMethod: p.auth || 'pin', accountId: S.account, userId: s.userId, status: 'pending', startedAt: U.nowIso(), deferredId: p.deferredId || '' };
   attempts().push(a); S.touch(); S.flush();
   /* Rows of this customer still on the phone go up first, so the server knows the debt the payment settles. */
@@ -374,7 +397,7 @@ async function convert(p) {
   if (waitingPayments(c.id).length) return no('عليه دفعة بانتظار الاتصال. انتظر تأكيدها ثم حوّل الرصيد.');
   const same = () => { const x = D.ops.fxQuote(c.id, p.rate); return x && x.amount === p.amount ? x : null; };
   if (!S.linked()) { const q = same(); return q ? D.ops.fxLocal(c.id, q, p.key, p.auth) : moved(); }
-  const s = session(); if (!s.signedIn || !s.userId) return no('انتهى دخول هذا الهاتف إلى المتجر. سجّل الدخول من صفحة المزامنة.', { needLogin: true });
+  const s = session(); if (!s.signedIn || !s.userId) return no('انتهى دخول هذا الجهاز إلى المتجر. سجّل الدخول من صفحة المزامنة.', { needLogin: true });
   const lost = no('لا يوجد اتصال. جرّب مرة ثانية، ولن يتكرر التحويل.', { lost: true }), here = () => S.data.entries.some((e) => e.syncKey === L.FX + p.key + ':USD');
   while (running) await running; if (!(await run({ quiet: true }))) return lost;
   /* An earlier try may have reached the server while its answer was lost on the way. */
@@ -402,13 +425,16 @@ async function cancelPayment(key) { const a = attempts().find((x) => x.key === k
 
 /* ---- live updates and presence ---- */
 const own = new Map(); const mine = (id) => { own.set(id, Date.now()); if (own.size > 300) own.delete(own.keys().next().value); };
-function stream(store) { if (streaming === store || !S.native()?.cloudRealtimeStart) return; streaming = store; try { S.native().cloudRealtimeStart(store); } catch (_e) { streaming = ''; } }
+function stream(store) { if (streaming === store || !S.native()?.cloudRealtimeStart) return; streaming = store; try { S.native().cloudRealtimeStart(store.split('+')[0], store.split('+')[1] || ''); } catch (_e) { streaming = ''; } }
 window.onCloudRealtimeEvent = function (type, payload) {
-  if (type === 'connected' || type === 'disconnected' || type === 'error') { const on = type === 'connected'; if (net.realtime !== on) { net.realtime = on; tell(); if (on && Date.now() - ms(cs().lastSuccess) > 15000) schedule(400); } return; }
+  if (type === 'connected' || type === 'disconnected' || type === 'error') { const on = type === 'connected'; if (net.realtime !== on) { net.realtime = on; stale = true; D.share?.missed(); tell(); if (on && Date.now() - ms(cs().lastSuccess) > 15000) schedule(400); } return; }
   let d = {}; try { const m = JSON.parse(payload || '{}'); d = m.payload?.data || m; } catch (_e) {}
   const row = d.record || {}, id = row.id || d.id;
   if (d.table === 'store_members') { const a = S.data.cloud.members, i = a.findIndex((m) => m.id === id); if (i >= 0 && row.user_id) { a[i] = { ...a[i], ...row }; if (row.user_id === cs().userId) cs().member = { ...cs().member, ...row }; tell(); } return; }
+  if (/^pos_/.test(d.table || '')) { D.share?.heard(d.table, row); return; }
   if (id && Date.now() - (own.get(id) || 0) < 20000) return;
+  /* A product that came whole with the news needs no question. */
+  if (d.table === 'products' && row.id && row.name && row.currency && row.price !== undefined) { const n = S.data.products.length; if (takeProduct(row, shelfIndex()) || S.data.products.length !== n) { D.goods?.changed(); S.touch(); D.ui?.refresh?.(); } return; }
   if (d.table === 'products') cs().wantProducts = true; if (d.table === 'invoices' || d.table === 'invoice_items') cs().wantInvoices = true;
   if (!document.hidden) schedule(350); else rerun = true;
 };
@@ -440,23 +466,23 @@ async function saveWhatsapp(v) { const r = await request('PATCH', '/rest/v1/stor
 /* ---- what the screens show ---- */
 function pendingCount() {
   if (!S.linked()) return 0; const n = (a, f) => a.reduce((s, x) => s + (f(x) ? 1 : 0), 0), d = S.data;
-  return n(d.entries, (e) => (!e.cloudId && e.paymentStatusV195 !== 'rejected') || e.syncDirty) + n(d.clients, (c) => !c.cloudId || c.syncDirty) + n(d.products, (x) => x.syncDirty) + n(d.invoices, (x) => x.syncDirty) + d.tombstones.length + waitingPayments().length;
+  return n(d.entries, (e) => (!e.cloudId && e.paymentStatusV195 !== 'rejected') || e.syncDirty) + n(d.clients, (c) => !c.cloudId || c.syncDirty) + n(d.products, (x) => x.syncDirty) + n(d.invoices, (x) => x.syncDirty) + d.tombstones.length + waitingPayments().length + (D.share?.pending() || 0);
 }
 function statusView() {
-  if (!S.linked()) return { state: 'local', title: 'الدفتر على هذا الهاتف فقط', sub: 'اربطه ليعمل عليه شريكك من هاتفه' };
+  if (!S.linked()) return { state: 'local', title: 'الدفتر على هذا الجهاز فقط', sub: 'اربطه ليعمل عليه شريكك من جهازه' };
   const n = pendingCount(), last = cs().lastSuccess ? 'آخر مزامنة ' + U.ago(cs().lastSuccess) : 'لم تكتمل أول مزامنة بعد';
-  if (net.error === 'AUTH') return { state: 'auth', title: 'سجّل الدخول من جديد', sub: 'انتهى دخول هذا الهاتف إلى المتجر', n };
+  if (net.error === 'AUTH') return { state: 'auth', title: 'سجّل الدخول من جديد', sub: 'انتهى دخول هذا الجهاز إلى المتجر', n };
   if (net.error === 'OUT') return { state: 'auth', title: 'هذا الحساب خارج المتجر', sub: 'اطلب من صاحب المحل إضافتك من جديد', n };
   if (first()) return net.online ? { state: 'busy', first: true, title: 'نجلب دفتر المتجر', sub: net.got ? 'وصل ' + U.nOps(net.got) : 'أول مرة فقط، وقد تأخذ دقيقة', n: 0 } : { state: 'off', first: true, title: 'لا يوجد اتصال', sub: 'نجلب دفتر المتجر عند عودة الإنترنت', n: 0 };
   if (net.progress) return { state: 'busy', title: 'جاري رفع الدفتر', sub: U.fmt(net.progress.done) + ' من ' + U.fmt(net.progress.total), n };
-  if (!net.online) return { state: 'off', title: n ? U.count(n, 'تغيير واحد بانتظار الاتصال', 'تغييران بانتظار الاتصال', 'تغييرات بانتظار الاتصال', 'تغييرًا بانتظار الاتصال') : 'لا يوجد اتصال', sub: 'العمل محفوظ على الهاتف ويُرفع تلقائيًا', n };
+  if (!net.online) return { state: 'off', title: n ? U.count(n, 'تغيير واحد بانتظار الاتصال', 'تغييران بانتظار الاتصال', 'تغييرات بانتظار الاتصال', 'تغييرًا بانتظار الاتصال') : 'لا يوجد اتصال', sub: 'العمل محفوظ على الجهاز ويُرفع تلقائيًا', n };
   if (n) return { state: 'wait', title: U.count(n, 'تغيير واحد يُرفع الآن', 'تغييران يُرفعان الآن', 'تغييرات تُرفع الآن', 'تغييرًا يُرفع الآن'), sub: last, n };
   return { state: 'ok', title: 'كل شيء مزامن', sub: last, n };
 }
 window.addEventListener('online', () => { net.online = true; schedule(300); });
 window.addEventListener('offline', () => { net.online = false; net.error = net.error || 'NET'; tell(); });
-document.addEventListener('visibilitychange', () => { if (!S.linked()) return; if (document.hidden) { try { S.native()?.cloudRealtimeStop?.(); } catch (_e) {} streaming = ''; } else { rerun = false; schedule(250); } });
+document.addEventListener('visibilitychange', () => { if (!S.linked()) return; if (document.hidden) { try { S.native()?.cloudRealtimeStop?.(); } catch (_e) {} streaming = ''; } else { rerun = false; stale = true; D.share?.missed(); schedule(250); } });
 setInterval(() => { if (document.hidden || !S.linked()) return; if (cs().storeId && cs().userId) beat(cs().storeId, cs().userId); if (Date.now() - ms(cs().lastSuccess) > 170000) schedule(0); }, 60000);
 
-D.sync = { net, first, run, schedule, hold, pay, convert, free, waitingPayments, cancelPayment, verifyPending, link, attach, relogin, signIn, setMember, saveWhatsapp, statusView, pendingCount, online, session, request, onChange: (f) => watchers.push(f), dismissIssue: (id) => { cs().issues = (cs().issues || []).filter((x) => x.id !== id); S.touch(); }, issues: () => cs().issues || [], ENGINE };
+D.sync = { call, turn, newGoods, heldLeft, issue, why, stream: () => { streaming = ''; }, net, first, run, schedule, hold, isHeld, pay, convert, free, waitingPayments, cancelPayment, verifyPending, link, attach, relogin, signIn, setMember, saveWhatsapp, statusView, pendingCount, online, session, request, onChange: (f) => watchers.push(f), dismissIssue: (id) => { cs().issues = (cs().issues || []).filter((x) => x.id !== id); S.touch(); }, issues: () => cs().issues || [], ENGINE };
 })();

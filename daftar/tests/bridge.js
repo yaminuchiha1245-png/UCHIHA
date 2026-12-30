@@ -34,8 +34,8 @@
       post('/sim/cloud', { user: session && session.userId, method, path, body: body ? JSON.parse(body) : null }).then((r) => defer(() => cloudDone(id, r)));
     },
     cloudSignOut: (id) => { session = null; defer(() => cloudDone(id, { ok: true })); },
-    cloudRealtimeStart: (sid) => {
-      if (stream === sid && es) return; stream = sid; if (es) es.close();
+    cloudRealtimeStart: (sid, more) => {
+      if (stream === sid + more && es) return; stream = sid + more; if (es) es.close();
       es = new EventSource(base + '/sim/events?store=' + encodeURIComponent(sid));
       es.onopen = () => window.onCloudRealtimeEvent && window.onCloudRealtimeEvent('connected', '{}');
       es.onmessage = (e) => window.onCloudRealtimeEvent && window.onCloudRealtimeEvent('change', e.data);
@@ -58,6 +58,14 @@
     window.Android.shareFile = (b64, name, mime) => { note('shareFile', name, mime, b64.length); (window.__files = window.__files || {})[name] = b64; };
     window.Android.insets = () => JSON.stringify(cfg.insets || { top: 0, bottom: 0 });
     window.Android.haptic = (k) => note('haptic', k);
+    /* The small files beside the book. */
+    const B = 'blk_'; if (cfg.blocks && !cfg.memBlocks && !store.getItem('sim_blocks')) { for (const [k, v] of Object.entries(cfg.blocks)) store.setItem(B + k, v); store.setItem('sim_blocks', '1'); }
+    window.Android.blockSave = (k, v) => { if (cfg.failSave || window.__failBlocks) return false; store.setItem(B + k, v); calls.blocks = (calls.blocks || 0) + 1; return true; }; window.Android.blockLoad = (k) => store.getItem(B + k) || '';
+    window.Android.blockList = () => JSON.stringify(Object.keys(store).filter((k) => k.startsWith(B)).map((k) => k.slice(B.length))); window.Android.blockClear = () => { for (const k of Object.keys(store)) if (k.startsWith(B)) store.removeItem(k); return true; };
+    if (cfg.memBlocks) { const M = new Map(Object.entries(cfg.blocks || {})); window.Android.blockSave = (k, v) => { M.set(k, v); calls.blocks = (calls.blocks || 0) + 1; return true; }; window.Android.blockLoad = (k) => M.get(k) || ''; window.Android.blockList = () => JSON.stringify([...M.keys()]); } /* a shop too big for this browser's own store */
+    window.Android.scanShow = (...a) => note('scanShow', ...a); window.Android.scanHide = () => note('scanHide'); window.Android.scanTorch = (on) => note('scanTorch', on); if (cfg.wide !== false) window.Android.wide = (on) => note('wide', on);
+    /* A computer with printers. */
+    if (cfg.printers) { window.Android.printers = () => JSON.stringify({ list: cfg.printers, now: cfg.printers[0] }); window.Android.printImage = (b64, name, mm) => { note('printImage', name, mm); window.__slip = b64; defer(() => window.onPrinted && window.onPrinted(!cfg.noPaper, cfg.noPaper || '')); }; }
   }
   window.__bridgeCfg = cfg;
 })();

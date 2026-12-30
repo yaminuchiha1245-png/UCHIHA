@@ -12,6 +12,7 @@ import android.content.ClipboardManager;
 import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
+import android.content.pm.ActivityInfo;
 import android.content.pm.ApplicationInfo;
 import android.content.pm.PackageManager;
 import android.graphics.Color;
@@ -60,13 +61,15 @@ public class MainActivity extends Activity {
     private static final String RATES = "https://lirascope.syria-cloud.sy/api/v1/rates/";
     private static final String CHANNEL = "debt_alerts";
     private static final int PICK_BACKUP = 4107, PICK_COPY = 4112, PHOTO = 4312;
-    private static final int NIGHT = Color.rgb(7, 16, 25);
+    private static final int NIGHT = Color.rgb(11, 14, 19);
 
     private final Keys keys = new Keys();
     /** Shop requests may overlap, so a slow one does not hold up the others. The service and files are handled one at a time, in order. */
     private final ExecutorService net = Executors.newFixedThreadPool(4), desk = Executors.newSingleThreadExecutor(), disk = Executors.newSingleThreadExecutor();
     private WebView web;
     private Vault book;
+    private Blocks blocks;
+    private Scanner scanner;
     private Cloud cloud;
     private Live live;
     private DebtService service;
@@ -80,6 +83,8 @@ public class MainActivity extends Activity {
     @Override protected void onCreate(Bundle saved) {
         super.onCreate(saved);
         book = new Vault(new File(getFilesDir(), "book"), keys);
+        blocks = new Blocks(new File(getFilesDir(), "days"), keys);
+        turn(false);
         files = new Files(this);
         barcode = new Barcode(this);
         service = new DebtService(this, keys, SERVER + "/functions/v1/debt-service", SERVER_KEY);
@@ -117,6 +122,10 @@ public class MainActivity extends Activity {
         root.setBackgroundColor(NIGHT);
         web = pages();
         root.addView(web, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
+        scanner = new Scanner(this, root, new Scanner.Out() {
+            @Override public void code(String code) { call("onScanCode", code); }
+            @Override public void state(String state, String why) { call("onScanState", state, why); }
+        });
         root.setOnApplyWindowInsetsListener((view, insets) -> {
             int left, right, up, down, keyboard;
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
@@ -142,6 +151,23 @@ public class MainActivity extends Activity {
         });
         setContentView(root);
         root.requestApplyInsets();
+    }
+
+    /** Upright on a phone, on its side for the laptop view. A tablet turns as it is held. */
+    private void turn(boolean wide) {
+        boolean tablet = getResources().getConfiguration().smallestScreenWidthDp >= 600;
+        setRequestedOrientation(tablet ? ActivityInfo.SCREEN_ORIENTATION_FULL_USER : wide ? ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE : ActivityInfo.SCREEN_ORIENTATION_PORTRAIT);
+    }
+
+    /** The camera belongs to whoever is in front. */
+    @Override protected void onPause() {
+        super.onPause();
+        if (scanner != null && scanner.shown()) { scanner.hide(); call("onScanState", "off", ""); }
+    }
+
+    @Override public void onRequestPermissionsResult(int code, String[] what, int[] answers) {
+        super.onRequestPermissionsResult(code, what, answers);
+        if (code == Scanner.ASK) scanner.answered(answers.length > 0 && answers[0] == PackageManager.PERMISSION_GRANTED);
     }
 
     /** The test app: its own name, its own empty book, open to a computer that looks into it. */
@@ -188,6 +214,7 @@ public class MainActivity extends Activity {
     }
 
     @Override protected void onDestroy() {
+        scanner.hide();
         if (watcher != null) try { getSystemService(ConnectivityManager.class).unregisterNetworkCallback(watcher); } catch (RuntimeException ignored) { }
         cloud.renewed = null;
         live.close();
@@ -337,7 +364,7 @@ public class MainActivity extends Activity {
     private void notice(String title, String body) {
         PendingIntent open = PendingIntent.getActivity(this, 0, new Intent(this, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP), PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
         getSystemService(NotificationManager.class).notify((int) (System.currentTimeMillis() & 0xFFFFFFF), new Notification.Builder(this, CHANNEL)
-                .setSmallIcon(R.drawable.ic_notice).setColor(Color.rgb(31, 116, 194)).setContentTitle(title).setContentText(body)
+                .setSmallIcon(R.drawable.ic_notice).setColor(Color.rgb(225, 59, 77)).setContentTitle(title).setContentText(body)
                 .setStyle(new Notification.BigTextStyle().bigText(body)).setAutoCancel(true).setContentIntent(open).build());
     }
 
@@ -378,6 +405,12 @@ public class MainActivity extends Activity {
         @JavascriptInterface public boolean restoreSecureState(String text) { return replaceBook(text); }
         @JavascriptInterface public String hashPin(String pin) { return Keys.pin(pin); }
 
+        /* the small files beside it: a day of sales each */
+        @JavascriptInterface public boolean blockSave(String name, String text) { return blocks.save(name, text); }
+        @JavascriptInterface public String blockLoad(String name) { return blocks.load(name); }
+        @JavascriptInterface public String blockList() { return blocks.list(); }
+        @JavascriptInterface public boolean blockClear() { return blocks.clear(); }
+
         /** The very first versions kept the book inside the page. A sealed copy is set aside before it moves. */
         @JavascriptInterface public boolean preserveLegacyState(String text) {
             File file = new File(new File(getFilesDir(), "debt_recovery"), "legacy-before-v145.enc");
@@ -406,7 +439,7 @@ public class MainActivity extends Activity {
                 call("onCloudNativeResult", id, answer);
             });
         }
-        @JavascriptInterface public void cloudRealtimeStart(String shop) { live.start(shop); }
+        @JavascriptInterface public void cloudRealtimeStart(String shop, String more) { live.start(shop, "pos".equals(more)); }
         @JavascriptInterface public void cloudRealtimeStop() { live.stop(); }
 
         /* activation and the company's service */
@@ -467,6 +500,14 @@ public class MainActivity extends Activity {
                     : HapticFeedbackConstants.KEYBOARD_TAP;
             runOnUiThread(() -> { if (web != null) web.performHapticFeedback(feel); });
         }
+        /* the camera inside the page; places come in the page's own points */
+        @JavascriptInterface public void scanShow(int x, int y, int w, int h) {
+            float dp = getResources().getDisplayMetrics().density;
+            runOnUiThread(() -> { if (web != null) scanner.show(web.getLeft() + Math.round(x * dp), web.getTop() + Math.round(y * dp), Math.round(w * dp), Math.round(h * dp)); });
+        }
+        @JavascriptInterface public void scanHide() { runOnUiThread(() -> scanner.hide()); }
+        @JavascriptInterface public void scanTorch(boolean on) { runOnUiThread(() -> scanner.light(on)); }
+        @JavascriptInterface public void wide(boolean on) { runOnUiThread(() -> turn(on)); }
         @JavascriptInterface public void scanBarcode() {
             runOnUiThread(() -> {
                 try { open(barcode.camera(), PHOTO, "لا يوجد تطبيق كاميرا على هذا الهاتف"); }

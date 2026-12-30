@@ -11,17 +11,23 @@ P.nv = nv;
 const alertAt = (c) => (c === 'TRY' ? U.num(S.data.settings.rateAlertTry) || 0.25 : U.num(S.data.settings.rateAlertSyp) || U.round2(S.rate('SYP') / 100) || 1);
 const LOCK = [[1, 'دقيقة واحدة'], [5, '5 دقائق'], [15, '15 دقيقة'], [30, '30 دقيقة'], [0, 'لا يُقفل تلقائيًا']];
 UI.view('settings', {
+  tone: 'slate',
   render() {
     const s = S.data.settings, h = S.data.shop, own = S.storeOwner(), lock = U.num(s.lockMinutes), lt = (LOCK.find((x) => x[0] === lock) || [0, U.count(lock, 'دقيقة', 'دقيقتان', 'دقائق', 'دقيقة')])[1];
     return P.bar('الإعدادات والأمان') + P.sc(
       sec('المحل') + list([nv('store', esc(h.name), [h.phone ? '<bdi dir="ltr">' + esc(h.phone) + '</bdi>' : '', esc(h.village || '')].filter(Boolean).join('، ') || 'الهاتف والقرية وتذييل الكشوف', 'set-shop')]) + (own ? '' : '<p class="hint">بيانات المتجر المشترك يعدلها صاحب المحل.</p>') +
-      sec('الأمان') + list([UI.toggle('set-flag', s.requireBiometricPayment, 'تأكيد عند تسجيل دفعة', 'بالبصمة أو برمز القفل', { k: 'requireBiometricPayment' }, 'wallet'), UI.toggle('set-flag', s.requireBiometricPurchase, 'تأكيد عند تسجيل شراء', 'اختياري، والتسجيل أسرع بدونه', { k: 'requireBiometricPurchase' }, 'receipt'), N.has('requestBiometric') ? UI.toggle('set-flag', s.fingerUnlock, 'طلب البصمة عند فتح التطبيق', '', { k: 'fingerUnlock' }, 'finger') : '', nv('lock', 'القفل التلقائي', '', 'set-lock', lt), nv('key', 'تغيير رمز القفل', '', 'set-pin')]) +
+      sec('البيع والشاشة') + list([UI.toggle('set-flag', s.sound !== false, 'صوت عند قراءة الباركود', '', { k: 'sound' }, 'barcode'), UI.toggle(UI.desk ? 'desk-off' : 'desk-on', UI.desk, 'وضع اللابتوب', 'لوحة تحكم كبيرة بكل الأقسام والجداول', null, 'laptop')]) +
+      (N.canPrint() ? sec('الطباعة') + list([nv('print', 'الطابعة', 'لوصل الزبون', 'set-printer', esc(s.printer || N.printers().now || 'الافتراضية')), UI.toggle('set-flag', !!s.autoSlip, 'طباعة وصل بعد كل بيع', 'أو اضغط F10 لطباعة آخر بيع', { k: 'autoSlip' }, 'receipt'), nv('sheet', 'عرض الورق', '', 'set-paper', (U.num(s.paper) || 80) + ' مم')]) + btn('طباعة وصل تجريبي', 'print-test', { ic: 'print' }) : '') +
+      sec('الأمان') + list([UI.toggle('set-flag', s.requireBiometricPayment, 'تأكيد عند تسجيل دفعة', 'بالبصمة أو برمز القفل', { k: 'requireBiometricPayment' }, 'wallet'), UI.toggle('set-flag', s.requireBiometricPurchase, 'تأكيد عند تسجيل دين', 'اختياري، والتسجيل أسرع بدونه', { k: 'requireBiometricPurchase' }, 'users'), N.has('requestBiometric') ? UI.toggle('set-flag', s.fingerUnlock, 'طلب البصمة عند فتح التطبيق', '', { k: 'fingerUnlock' }, 'finger') : '', nv('lock', 'القفل التلقائي', '', 'set-lock', lt), nv('key', 'تغيير رمز القفل', '', 'set-pin')]) +
       sec('سعر الصرف') + list([UI.toggle('set-auto', s.autoRates && !S.data.rates.manual, 'تحديث السعر تلقائيًا', S.data.rates.manual ? 'السعر مثبّت الآن' : 'كل ' + U.count(U.num(s.rateRefreshHours) || 8, 'ساعة', 'ساعتين', 'ساعات', 'ساعة'), null, 'refresh'), nv('bell', 'تنبيه تغيّر السعر', '', 'set-alert', UI.amt('SYP', alertAt('SYP'))), nv('chat', 'نص رسالة السعر', '', 'set-template')]) +
       sec('السجل') + list([nv('history', 'سجل النشاط', 'من سجّل ومن عدّل ومتى', 'go', '', { to: 'audit' })]) + btn('قفل التطبيق الآن', 'lock-now', { ic: 'lock' }));
   }
 });
 UI.on({
-  'set-flag': async (d) => { const s = S.data.settings, v = !s[d.k]; if (!v && d.k !== 'fingerUnlock' && !(await P.askPin('أكّد برمز القفل'))) return; s[d.k] = v; S.audit('تعديل إعدادات الأمان', ''); S.touch(); N.haptic('tick'); UI.now(); },
+  'set-flag': async (d) => { const s = S.data.settings, v = d.k === 'sound' ? s.sound === false : !s[d.k]; if (d.k === 'sound') { s.sound = v; S.touch(); UI.now(); if (v) D.scan.ding('ok'); return; } if (d.k === 'autoSlip') { s.autoSlip = v; S.touch(); UI.now(); return; } if (!v && d.k !== 'fingerUnlock' && !(await P.askPin('أكّد برمز القفل'))) return; s[d.k] = v; S.audit('تعديل إعدادات الأمان', ''); S.touch(); N.haptic('tick'); UI.now(); },
+  'set-printer': async () => { const p = N.printers(), a = p.list || []; if (!a.length) { UI.toast('لا توجد طابعة معرّفة على هذا الجهاز.', { bad: true }); return; } const v = await UI.choose({ title: 'الطابعة', cur: S.data.settings.printer || p.now || '', list: a.map((t) => ({ v: t, t: esc(t), s: t === p.now ? 'الافتراضية' : '' })) }); if (v === undefined) return; S.data.settings.printer = v; S.touch(); UI.now(); },
+  'set-paper': async () => { const v = await UI.choose({ title: 'عرض ورق الطابعة', cur: String(U.num(S.data.settings.paper) || 80), list: [{ v: '80', t: '80 مم', s: 'الأكثر استعمالًا' }, { v: '58', t: '58 مم', s: 'الطابعات الصغيرة' }] }); if (v === undefined) return; S.data.settings.paper = Number(v); S.touch(); UI.now(); },
+  'print-test': () => D.exports.slip({ no: 1, at: U.nowIso(), by: '', cur: 'SYP', amount: 475, person: '', note: 'وصل تجريبي', items: [{ name: 'سكر 1 كغ', qty: 1, price: 130, cur: 'SYP' }, { name: 'محارم 550', qty: 2, price: 95, cur: 'SYP' }, { name: 'سائل جلي 1 ل', qty: 1, price: 155, cur: 'SYP' }] }),
   'set-lock': async () => { const v = await UI.choose({ title: 'القفل التلقائي بعد', cur: String(U.num(S.data.settings.lockMinutes)), list: LOCK.map(([k, t]) => ({ v: String(k), t })) }); if (v === undefined) return; S.data.settings.lockMinutes = Number(v); S.touch(); UI.now(); },
   'set-pin': () => P.changePin(),
   'set-auto': () => { const s = S.data.settings; if (S.data.rates.manual) { UI.go('rates'); return; } s.autoRates = !s.autoRates; S.touch(); UI.now(); if (s.autoRates) N.refreshRate(false); },
@@ -38,24 +44,26 @@ UI.form({
 
 /* ---- who did what ---- */
 UI.view('audit', {
+  tone: 'slate',
   state: () => ({ n: 60 }),
   render(_p, s, pg) {
     const a = S.data.audit; pg.more = a.length > s.n ? () => { s.n += 80; UI.now(); } : null;
-    return P.bar('سجل النشاط', { sub: 'آخر 500 عملية على هذا الهاتف' }) + P.sc(a.length ? P.table({ k: 'log', head: false, cols: [{ t: '', px: 46 }, { t: '' }], rows: a.slice(0, s.n).map((x) => P.tr({ k: x.id, cells: [P.date(U.toDate(x.at)), P.cell(esc(x.action), [x.details, x.by, U.time(x.at)].filter(Boolean).map(esc).join('، '))] })) }) : '<div class="card">' + UI.empty('history', 'لا يوجد نشاط مسجل بعد') + '</div>');
+    return P.bar('سجل النشاط', { sub: 'آخر 500 عملية على هذا الجهاز' }) + P.sc(a.length ? P.table({ k: 'log', head: false, cols: [{ t: '', px: 46 }, { t: '' }], rows: a.slice(0, s.n).map((x) => P.tr({ k: x.id, cells: [P.date(U.toDate(x.at)), P.cell(esc(x.action), [x.details, x.by, U.time(x.at)].filter(Boolean).map(esc).join('، '))] })) }) : '<div class="card">' + UI.empty('history', 'لا يوجد نشاط مسجل بعد') + '</div>');
   }
 });
 
 /* ---- backups ---- */
 UI.view('backup', {
+  tone: 'violet',
   render() {
     const d = N.drive(), m = SV.meta(), on = SV.active(), at = d.connected && d.place !== 'phone';
     const card = (i, tone, title, text, body) => '<section class="card pad stackv"><div class="hh">' + ico(i, tone) + '<div class="tx"><b>' + title + '</b><small class="wrap">' + text + '</small></div></div>' + body + '</section>';
     return P.bar('النسخ الاحتياطي') + P.sc(
-      (S.linked() || at || (on && m.backup_consent) ? '' : note('wait', 'لا توجد نسخة احتياطية تلقائية. إذا ضاع الهاتف أو تعطل يضيع الدفتر معه.')) +
-      sec('Google Drive', '<span class="tag ' + (!d.connected ? '' : at ? 'good' : 'wait') + '">' + (!d.connected ? 'غير مربوط' : at ? 'مربوط' : 'على الهاتف فقط') + '</span>') +
-        card('drive', at ? 'g' : d.connected ? 'a' : '', 'نسخة تتحدث وحدها', d.connected && !at ? 'النسخة تُحفظ على هذا الهاتف نفسه، فإذا ضاع ضاعت معه. اختر Google Drive لتبقى في مكان آمن.' : d.connected ? (d.last_at ? 'آخر نسخة ' + P.when(d.last_at) : 'تُنشأ أول نسخة بعد أول تسجيل') : 'اضغط ربط، ثم اختر Google Drive من القائمة واضغط حفظ.',
+      (S.linked() || at || (on && m.backup_consent) ? '' : note('wait', 'لا توجد نسخة احتياطية تلقائية. إذا ضاع الجهاز أو تعطل يضيع الدفتر معه.')) +
+      sec('Google Drive', '<span class="tag ' + (!d.connected ? '' : at ? 'good' : 'wait') + '">' + (!d.connected ? 'غير مربوط' : at ? 'مربوط' : 'على الجهاز فقط') + '</span>') +
+        card('drive', at ? 'g' : d.connected ? 'a' : '', 'نسخة تتحدث وحدها', d.connected && !at ? 'النسخة تُحفظ على هذا الجهاز نفسه، فإذا ضاع ضاعت معه. اختر Google Drive لتبقى في مكان آمن.' : d.connected ? (d.last_at ? 'آخر نسخة ' + P.when(d.last_at) : 'تُنشأ أول نسخة بعد أول تسجيل') : 'اضغط ربط، ثم اختر Google Drive من القائمة واضغط حفظ.',
           (d.last_error ? note('bad', 'آخر محاولة لم تنجح: ' + esc(d.last_error)) : '') + (!d.connected ? btn('ربط Google Drive', 'drive-pick', { cls: 'ink', ic: 'link' }) : !at ? btn('اختيار Google Drive', 'drive-pick', { cls: 'ink', ic: 'link' }) : '<div class="two">' + btn('نسخة الآن', 'drive-now', { cls: 'ink', ic: 'cloudUp' }) + btn('تغيير المكان', 'drive-pick', { ic: 'drive' }) + '</div>') + (d.connected ? btn('إيقاف النسخة التلقائية', 'drive-drop', { cls: 'text' }) : '')) +
-      sec('ملف على الهاتف') + list([nv('download', 'حفظ نسخة كاملة', 'ملف تحتفظ به أو ترسله لنفسك', 'file-save'), nv('upload', 'استعادة من ملف', 'نعرض محتواه قبل أي تغيير', 'gate-file'), nv('file', 'ملخص الديون PDF', 'رصيد كل عميل بكل عملة', 'summary-pdf')]) +
+      sec('ملف على الجهاز') + list([nv('download', 'حفظ نسخة كاملة', 'ملف تحتفظ به أو ترسله لنفسك', 'file-save'), nv('upload', 'استعادة من ملف', 'نعرض محتواه قبل أي تغيير', 'gate-file'), nv('file', 'ملخص الديون PDF', 'رصيد كل عميل بكل عملة', 'summary-pdf')]) +
       sec('خدمة أوتشيها', '<span class="tag ' + (on && m.backup_consent ? 'good' : '') + '">' + (!on ? 'غير مفعّلة' : m.backup_consent ? 'مفعّلة' : 'متوقفة') + '</span>') + (on ? list([UI.toggle('consent', m.backup_consent, 'نسخ مشفّرة ومساعدة عند المشاكل', 'توافق على حفظ نسخ من دفترك، وأن تستخرجها الإدارة لمساعدتك فقط', null, 'shield')]) + (m.backup_consent ? '<div class="two">' + btn('نسخة الآن', 'svc-now', { ic: 'cloudUp' }) + btn('النسخ المحفوظة', 'go', { ic: 'history', d: { to: 'svcbackups' } }) + '</div>' : btn('النسخ المحفوظة سابقًا', 'go', { ic: 'history', d: { to: 'svcbackups' } })) + '<p class="hint">' + (m.last_backup_at ? 'آخر نسخة مؤكدة ' + P.when(m.last_backup_at) + '. ' : '') + 'نحتفظ بآخر 20 نسخة ناجحة. إيقاف الموافقة يمنع الرفع ووصول الدعم، وتبقى نسخك لك.</p>' : '<p class="hint">فعّل التطبيق لتُحفظ نسخ مشفّرة من دفترك تلقائيًا.</p>' + btn('تفعيل التطبيق', 'gate-activate', { ic: 'key' })));
   }
 });

@@ -13,9 +13,9 @@ const page = `<!DOCTYPE html>
 <head>
 <meta charset="utf-8">
 <title>دفتر الديون</title>
-<meta name="claude:search" content="Working phone preview of an Arabic debt-book app for small shops, filled with invented sample data. A person unlocks it with a PIN, browses customers, records purchases and payments in dollars and Turkish lira, builds product invoices, reads statistics and makes PDF statements. Dark blue interface with cards, a side menu and five tabs at the bottom. Also: customer credit ledger, shop debt tracker, app prototype.">
+<meta name="claude:search" content="Working phone and laptop preview of an Arabic shop app: quick sale by barcode paid at once or written on a customer, goods with quantities and costs, a cash box, reports, and a customer debt book in Syrian pounds and dollars, filled with invented sample data. A person unlocks it with a PIN. Dark interface with one colour for each section, five buttons at the bottom on a phone, and a control page with a side menu and wide tables on a laptop. Also: point of sale, POS, grocery till, customer credit ledger, app prototype.">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<meta name="theme-color" content="#071019">
+<meta name="theme-color" content="#0B0E13">
 <style>
 ${css}
 ${read(path.join(__dirname, 'phone.css'))}

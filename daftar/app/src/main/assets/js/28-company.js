@@ -8,6 +8,7 @@ const st = (l) => (!l.active ? ['موقوف', 'badt', 'bad'] : l.expires_at && D
 async function load(pg, more) { const s = pg.s, q = s.q; s.err = ''; s.busy = true; const r = await SV.call('owner_list', { search: q.slice(0, 120), offset: more ? s.a.length : 0 }); if (s.q !== q) return; s.busy = false; if (r.ok) { s.a = more ? [...s.a, ...(r.licenses || [])] : r.licenses || []; s.full = (r.licenses || []).length < 100; } else s.err = SV.errorText(r); UI.refresh(); }
 const later = U.debounce((pg) => load(pg), 350);
 UI.view('company', {
+  tone: 'red',
   state: () => ({ a: null, q: '', err: '', full: true }), enter: (pg) => { if (!pg.s.a) load(pg); },
   render(_p, s) {
     if (!SV.company()) return P.bar('لوحة الشركة') + P.sc(note('bad', 'هذه الصفحة لإدارة الشركة فقط.'));
@@ -48,11 +49,13 @@ UI.form({
 function reasonForm(o) { const h = UI.sheet({ title: o.title, focus: 'textarea', state: { err: '' }, render: (s) => '<form class="form" data-form="reason" id="rsform"><p class="hint">' + o.text + '</p>' + fld('reason', { area: true, rows: 3, ph: o.ph, v: '', max: 300 }) + (s.err ? '<p class="err" role="alert">' + s.err + '</p>' : '') + '</form>', foot: () => btn(o.ok, '', { submit: true, form: 'rsform', cls: 'ink', ic: 'check' }) }); h.run = o.run; h.done2 = o.done; }
 const fetchList = async (pg, action, args, key) => { pg.s.err = ''; const r = await SV.call(action, args); if (r.ok) pg.s.a = r[key] || []; else pg.s.err = SV.errorText(r); UI.refresh(); };
 UI.view('codecopies', {
+  tone: 'red',
   state: () => ({ a: null, err: '' }), enter: (pg) => { if (!pg.s.a) fetchList(pg, 'owner_backups', { license_id: pg.p.id }, 'backups'); },
   render(p, s) { return P.bar('نسخ العميل', { sub: esc(p.label) }) + P.sc(s.err ? UI.empty('cloudOff', s.err) : !s.a ? UI.skeleton(5) : s.a.length ? note('', 'يُسجّل كل استخراج في سجل الإدارة مع سببه.') + P.backupLines(s.a, 'copy-support') : UI.empty('history', 'لا توجد نسخ لهذا العميل')); }
 });
 const EV = { activated: 'تفعيل جهاز', code_created: 'إنشاء كود', backup_consent: 'تغيير موافقة النسخ', owner_download: 'استخراج نسخة للدعم', download: 'استرجاع نسخة', owner_set_active: 'تغيير حالة كود', owner_reset_device: 'نقل التفعيل' };
 UI.view('companylog', {
+  tone: 'red',
   state: () => ({ a: null, err: '' }), enter: (pg) => { if (!pg.s.a) fetchList(pg, 'owner_audit', {}, 'events'); },
   render(_p, s) { return P.bar('سجل الإدارة') + P.sc(s.err ? UI.empty('cloudOff', s.err) : !s.a ? UI.skeleton(7) : s.a.length ? P.table({ k: 'log', head: false, cols: [{ t: '', px: 46 }, { t: '' }], rows: s.a.map((e, i) => P.tr({ k: 'e' + i, cells: [P.date(U.toDate(e.created_at)), P.cell(esc(EV[e.action] || e.action), [e.label, U.time(e.created_at), e.detail?.reason].filter(Boolean).map(esc).join('، '))] })) }) : UI.empty('history', 'لا توجد عمليات بعد')); }
 });

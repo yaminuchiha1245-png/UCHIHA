@@ -1,4 +1,4 @@
-/* Daftar 2.0 — the one chart of the book: purchases and payments side by side, slot by slot.
+/* Daftar 2.1 — the one chart of the book: what was written on people and what was taken in, side by side, slot by slot.
    A tap or a finger drawn across it picks a slot, and its records are listed under it. */
 (function () {
 'use strict';
@@ -7,19 +7,19 @@ const C = (D.chart = {});
 const n1 = (x) => Math.round(x * 10) / 10;
 /* rows come from D.periods.fill with a short "label"; the first slot stands on the right, where reading starts. */
 C.bars = (rows, o) => {
-  const w = o.w, h = o.h, foot = 22, slot = w / rows.length, gap = slot > 16 ? 2 : 1, bw = Math.max(2, Math.min(o.max || 14, (slot - gap - (slot > 16 ? 6 : 2.5)) / 2)), top = Math.max(1, ...rows.map((r) => Math.max(r.b, r.p))), base = h - foot, room = base - 10, now = Date.now(), n = rows.length;
+  const w = o.w, h = o.h, foot = 22, slot = w / rows.length, gap = slot > 16 ? 2 : 1, bw = Math.max(2, Math.min(o.max || 14, (slot - gap - (slot > 16 ? 6 : 2.5)) / 2)), val = o.val || ((r) => [r.b, r.p]), top = Math.max(1, ...rows.map((r) => Math.max(...val(r)))), base = h - foot, room = base - 10, now = Date.now(), n = rows.length;
   const bar = (x, v, cls) => { if (!(v > 0)) return ''; const y = base - Math.max(3, v / top * room), r = Math.min(4, bw / 2, base - y); return '<path class="' + cls + '" d="M' + n1(x) + ' ' + base + 'V' + n1(y + r) + 'q0-' + r + ' ' + r + '-' + r + 'h' + n1(bw - 2 * r) + 'q' + r + ' 0 ' + r + ' ' + r + 'V' + base + 'z"/>'; };
-  /* With many days only every fifth is named, so the names never touch. */
-  const named = (i) => n <= 12 || i === 0 || (i + 1) % 5 === 0 || (i === n - 1 && n % 5 > 2);
+  /* With many narrow days only every fifth is named, so the names never touch. */
+  const named = (i) => n <= 12 || slot > 30 || i === 0 || (i + 1) % 5 === 0 || (i === n - 1 && n % 5 > 2);
   let grid = '', bars = '', names = ''; for (const k of [.5, 1]) grid += '<path class="grid" d="M0 ' + n1(base - room * k + .5) + 'H' + n1(w) + '"/>';
   rows.forEach((r, i) => {
     const x = w - (i + 1) * slot, mid = x + slot / 2, on = o.sel === i;
-    bars += '<g data-k="b' + i + '" class="' + (o.sel >= 0 && !on ? 'off' : '') + '">' + (on ? '<rect class="pick" x="' + n1(x + .5) + '" y="0" width="' + n1(slot - 1) + '" height="' + base + '" rx="6"/>' : '') + bar(mid + gap / 2, r.b, 'cb') + bar(mid - gap / 2 - bw, r.p, 'cp') + '</g>';
+    bars += '<g data-k="b' + i + '" class="' + (o.sel >= 0 && !on ? 'off' : '') + '">' + (on ? '<rect class="pick" x="' + n1(x + .5) + '" y="0" width="' + n1(slot - 1) + '" height="' + base + '" rx="6"/>' : '') + bar(mid + gap / 2, val(r)[0], 'cb') + bar(mid - gap / 2 - bw, val(r)[1], 'cp') + (o.tip ? '<rect class="hot" data-tip="' + i + '" x="' + n1(x) + '" y="0" width="' + n1(slot) + '" height="' + base + '"/>' : '') + '</g>';
     if (named(i) || on) names += '<text data-k="t' + i + '" x="' + n1(Math.min(w - 5, Math.max(5, mid))) + '" y="' + (h - 5) + '" class="' + (on ? 'on' : r.from > now ? 'late' : '') + (on && !named(i) ? ' lone' : '') + '">' + r.label + '</text>';
   });
   return '<svg class="chart" data-scrub="' + o.name + '" data-n="' + n + '" viewBox="0 0 ' + n1(w) + ' ' + h + '" width="' + n1(w) + '" height="' + h + '" role="img" aria-label="' + U.esc(o.alt || '') + '">' + grid + '<path class="axis" d="M0 ' + (base + .5) + 'H' + n1(w) + '"/>' + bars + names + '</svg>';
 };
-C.room = (less) => Math.min(window.innerWidth, 560) - less;
+C.room = (less) => D.parts.room() - less;
 const reads = {}; C.on = (name, f) => { reads[name] = f; };
 /* A tap picks the slot under it. A finger drawn sideways moves from slot to slot; drawn up or down it scrolls the page and picks nothing. */
 let el = null, last = -1, x0 = 0, y0 = 0, way = 0;

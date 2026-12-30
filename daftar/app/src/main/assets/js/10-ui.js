@@ -1,4 +1,4 @@
-/* Daftar 2.0 — interface engine: pages that stay alive, sheets you can pull down, messages with undo.
+/* Daftar 2.1 — interface engine: pages that stay alive, sheets you can pull down, messages with undo.
    Screens return HTML text; only the parts that differ are changed, so typing, scroll and focus are never lost. */
 (function () {
 'use strict';
@@ -10,15 +10,20 @@ const tpl = document.createElement('template');
 
 /* ---- small building blocks ---- */
 const ic = (n, c) => '<svg class="ic' + (c ? ' ' + c : '') + '" viewBox="0 0 24 24" aria-hidden="true">' + (window.DaftarIcons[n] || '') + '</svg>';
+/* The solid picture of a section, in two strengths of its colour; a thin line icon where there is none. */
+const mk = (n) => { const m = window.DaftarMarks[n]; return m ? '<svg class="mk" viewBox="0 0 24 24" aria-hidden="true"><g>' + m[0] + '</g><g>' + m[1] + '</g></svg>' : ic(n); };
 const data = (d) => Object.entries(d || {}).map(([k, v]) => (v === undefined || v === null || v === false ? '' : ' data-' + k + '="' + esc(v) + '"')).join('');
 /* An amount. In a column that has cents, whole amounts carry a dim ".00", so the units stand under each other. */
 const amt = (cur, v, c, dot) => { const n = U.round2(v), a = U.fmt(Math.abs(n)) + (dot && Number.isInteger(n) ? '<s>.00</s>' : ''), sg = n < 0 ? '−' : ''; return '<bdi class="amt' + (c ? ' ' + c : '') + '" data-c="' + cur + '" dir="' + (cur === 'SYP' ? 'rtl"><span dir="ltr">' + sg + a + '</span> <i>ل.س</i>' : 'ltr">' + sg + '<i>' + U.CUR[cur].sym + '</i>' + a) + '</bdi>'; };
 /* Every currency there is something of; with none at all, a zero. Those after the first are quieter. */
 function pair(b, o) { o = o || {}; const show = U.CURS.filter((c) => b[c]); return (show.length ? show : [o.zero || 'SYP']).map((c, i) => amt(c, b[c] || 0, (o.cls || '') + (i && !o.sep ? ' second' : ''))).join(o.sep || ''); }
-const btn = (label, act, o) => { o = o || {}; return '<button type="' + (o.submit ? 'submit' : 'button') + '" class="btn' + (o.cls ? ' ' + o.cls : '') + '"' + (act ? ' data-act="' + act + '"' : '') + data(o.d) + (o.form ? ' form="' + o.form + '"' : '') + (o.off ? ' disabled' : '') + (o.k ? ' data-k="' + o.k + '"' : '') + '>' + (o.ic ? ic(o.ic) : '') + '<span>' + label + '</span></button>'; };
-const ib = (icon, act, label, o) => { o = o || {}; return '<button type="button" class="sq' + (o.cls ? ' ' + o.cls : '') + '" data-act="' + act + '"' + data(o.d) + ' aria-label="' + esc(label) + '"' + (o.off ? ' disabled' : '') + '>' + ic(icon) + (o.dot ? '<em></em>' : '') + '</button>'; };
-/* A picture in its tile. Tones: g payment, r warning, a attention, v violet, q quiet; s is the small size. A currency sign stands as a letter. */
-const ico = (name, tone) => '<span class="ico' + (tone ? ' ' + tone : '') + (window.DaftarIcons[name] ? '' : ' sym') + '">' + (window.DaftarIcons[name] ? ic(name) : esc(name)) + '</span>';
+const THINGS = new Set(['sell', 'cash', 'users', 'goods', 'truck', 'tally', 'pad', 'barcode', 'receipt', 'laptop', 'mobile', 'lock', 'cashIn', 'cashOut', 'clock']);
+const btn = (label, act, o) => { o = o || {}; return '<button type="' + (o.submit ? 'submit' : 'button') + '" class="btn' + (o.cls ? ' ' + o.cls : '') + '"' + (act ? ' data-act="' + act + '"' : '') + data(o.d) + (o.form ? ' form="' + o.form + '"' : '') + (o.off ? ' disabled' : '') + (o.k ? ' data-k="' + o.k + '"' : '') + '>' + (o.ic ? (THINGS.has(o.ic) ? mk : ic)(o.ic) : '') + '<span>' + label + '</span>' + (o.kbd ? '<kbd>' + o.kbd + '</kbd>' : '') + '</button>'; };
+const ib = (icon, act, label, o) => { o = o || {}; return '<button type="button" class="sq' + (o.cls ? ' ' + o.cls : '') + '" data-act="' + act + '"' + data(o.d) + ' aria-label="' + esc(label) + '" title="' + esc(label) + '"' + (o.off ? ' disabled' : '') + '>' + (o.mk ? mk(icon) : ic(icon)) + (o.n ? '<em class="n">' + o.n + '</em>' : o.dot ? '<em></em>' : '') + '</button>'; };
+/* A picture in its tile, in the colour of the page unless a tone is given: r red, b blue, g green, a amber, v violet, c cyan, q quiet; s is the small size.
+   A currency sign stands as a letter. */
+const known = (n) => !!(window.DaftarMarks[n] || window.DaftarIcons[n]);
+const ico = (name, tone) => '<span class="ico' + (tone ? ' ' + tone : '') + (known(name) ? '' : ' sym') + '">' + (known(name) ? mk(name) : esc(name)) + '</span>';
 /* One line per field, its name inside it. "pre" keeps the name in view at the start once a value is typed, "after" is a unit at the end. */
 function fld(name, o) {
   o = o || {}; const id = o.id || 'f-' + name;
@@ -41,7 +46,7 @@ const list = (rows, cls, k) => '<div class="card list' + (cls ? ' ' + cls : '') 
 const strips = (rows, k) => '<div class="strips"' + (k ? ' data-k="' + k + '"' : '') + '>' + rows.join('') + '</div>';
 const sec = (title, end) => '<div class="sec"><h2>' + title + '</h2>' + (end || '') + '</div>';
 const skeleton = (n) => list(Array.from({ length: n || 6 }, (_x, i) => '<div class="row sk" data-k="sk' + i + '"><span class="ico"></span><span class="tx"><b></b><small></small></span></div>'));
-Object.assign(UI, { ic, ico, data, amt, pair, btn, ib, fld, seg, toggle, empty, note, row, list, strips, sec, skeleton });
+Object.assign(UI, { ic, mk, ico, data, amt, pair, btn, ib, fld, seg, toggle, empty, note, row, list, strips, sec, skeleton });
 
 /* ---- patching ---- */
 const keyOf = (n) => (n.nodeType === 1 ? n.getAttribute('data-k') : null);
@@ -91,12 +96,15 @@ const views = {}, tabs = {}; let stack = [], tab = ''; UI.views = views;
 UI.view = (name, v) => { views[name] = v; };
 const top = () => stack[stack.length - 1] || tabs[tab] || null;
 function makePage(name, p, main) {
-  const v = views[name], el = document.createElement('section'); el.className = 'page' + (v.cls ? ' ' + v.cls : '') + (main ? ' tabpage' : ''); el.dataset.page = name;
+  const v = views[name], el = document.createElement('section'); el.className = 'page k-' + (v.tone || 'violet') + (v.cls ? ' ' + v.cls : '') + (main ? ' tabpage' : ''); el.dataset.page = name;
   const pg = { name, p: p || {}, s: v.state ? v.state(p || {}) : {}, el, v, scroll: 0 }; $('#pages').append(el); return pg;
 }
 function drawPage(pg) {
-  if (!pg) return; pg.rev = S.rev; draw(pg, pg.v.render(pg.p, pg.s, pg)); if (!pg.bound) { pg.bound = true; watchScroll(pg); } pg.v.after?.(pg);
+  if (!pg) return; pg.rev = S.rev; const wide = UI.desk && !!pg.v.wide; if (pg.wide !== wide) { pg.wide = wide; pg.html = undefined; pg.bound = false; pg.el.classList.toggle('wide', wide); }
+  UI.col = UI.desk && !wide ? (pg.v.dialog ? 460 : 760) : 0; let html = (wide ? pg.v.wide : pg.v.render)(pg.p, pg.s, pg); if (UI.desk && UI.hub) html = UI.hub(pg, html); draw(pg, html); UI.col = 0; if (!pg.bound) { pg.bound = true; watchScroll(pg); } pg.v.after?.(pg);
 }
+/* Panels of the laptop view that scroll by themselves ask for more the same way: data-more names what to call on the page. */
+document.addEventListener('scroll', (e) => { const el = e.target, k = el.dataset?.more, pg = k && top(); if (!pg || !pg.mores?.[k] || el.scrollTop + el.clientHeight < el.scrollHeight - 700) return; const f = pg.mores[k]; pg.mores[k] = null; f(); }, { capture: true, passive: true });
 /* A thin line appears under the bar once the content moves beneath it; long lists load as they are reached. */
 function watchScroll(pg) {
   const sc = $('.sc', pg.el); if (!sc) return;
@@ -106,18 +114,19 @@ function hide(pg) { if (!pg) return; const sc = $('.sc', pg.el); pg.scroll = sc 
 function show(pg) { pg.el.hidden = false; if (pg.rev !== S.rev || pg.html === undefined) drawPage(pg); const sc = $('.sc', pg.el); if (sc && pg.scroll) sc.scrollTop = pg.scroll; pg.v.enter?.(pg); }
 function motion(el, cls, done) { if (calm()) { done?.(); return; } el.classList.add(cls); const end = () => { el.classList.remove(cls); el.removeEventListener('animationend', end); clearTimeout(t); done?.(); }; const t = setTimeout(end, 420); el.addEventListener('animationend', end); }
 function go(name, p, o) {
+  if (UI.desk && !o?.stay && UI.route?.(name, p || {}, o)) return top();
   const from = top(), pg = makePage(name, p); blur(); if (views[name].quiet) hideToast(); if (o?.replace && stack.length) { const old = stack.pop(); old.el.remove(); }
-  stack.push(pg); show(pg); UI.frame(); motion(pg.el, 'push', () => { if (from && from !== top()) hide(from); }); return pg;
+  stack.push(pg); show(pg); UI.frame(); motion(pg.el, UI.desk ? 'fade' : 'push', () => { if (from && from !== top() && !(UI.desk && top()?.v.dialog)) hide(from); }); return pg;
 }
 function back(n) {
-  if (!stack.length) { if (tab !== 'home') { setTab('home'); return true; } return false; }
+  if (!stack.length) { if (tab !== 'home' && !UI.desk) { setTab('home'); return true; } return false; }
   blur(); const old = stack.pop(); for (let i = 1; i < (n || 1) && stack.length; i++) stack.pop().el.remove();
-  const to = top(); show(to); UI.frame(); old.el.classList.add('leaving'); motion(old.el, 'pop', () => old.el.remove()); return true;
+  const to = top(); show(to); UI.frame(); old.el.classList.add('leaving'); if (UI.desk) old.el.remove(); else motion(old.el, 'pop', () => old.el.remove()); return true;
 }
 /* Goes back to an open page by name, or to the tab under the stack. */
 function backTo(name) { let i = stack.length - 1; while (i >= 0 && stack[i].name !== name) i--; const n = stack.length - 1 - i; if (n > 0) back(n); }
 function setTab(name, o) {
-  const from = top(); if (from && from === tabs[name] && !stack.length) { const sc = $('.sc', from.el); sc?.scrollTo({ top: 0, behavior: calm() ? 'auto' : 'smooth' }); return from; }
+  const from = top(); if (from && from === tabs[name] && !stack.length) { if (o?.s) { Object.assign(from.s, o.s); drawPage(from); } if (o?.keep) return from; const sc = $('.sc', from.el); sc?.scrollTo({ top: 0, behavior: calm() ? 'auto' : 'smooth' }); return from; }
   blur(); for (const p of stack) if (p !== from) p.el.remove(); const pushed = stack.length > 0; stack = []; tab = name; if (!tabs[name]) tabs[name] = makePage(name, {}, true);
   const pg = tabs[name]; if (o?.s) { Object.assign(pg.s, o.s); pg.rev = -1; pg.scroll = 0; }
   pg.el.classList.add('over'); show(pg); if (o?.s) { const sc = $('.sc', pg.el); if (sc) sc.scrollTop = 0; } UI.frame();
@@ -126,15 +135,18 @@ function setTab(name, o) {
 function resetPages() { for (const p of [...stack, ...Object.values(tabs)]) p.el.remove(); stack = []; tab = ''; for (const k in tabs) delete tabs[k]; closeSheets(); }
 const blur = () => { const a = document.activeElement; if (a && a !== document.body && !a.closest?.('#sheets')) a.blur(); };
 
-/* ---- the bottom bar: shown on the main pages, its light slides to the open one ---- */
-const NAV = [['home', 'home', 'الرئيسية'], ['clients', 'users', 'العملاء'], ['products', 'barcode', 'المنتجات'], ['stats', 'chart', 'الإحصائيات'], ['sync', 'handshake', 'الشركاء']];
+/* ---- the bottom bar: five sections, each in its own colour. Selling stands raised in the middle and opens over any of them ---- */
+const NAV = [['home', 'home', 'الرئيسية', 'violet'], ['clients', 'users', 'العملاء', 'blue'], ['sell', 'sell', 'بيع', 'red'], ['goods', 'goods', 'البضاعة', 'amber'], ['cash', 'cash', 'الصندوق', 'green']];
 UI.nav = () => {
-  const n = $('#nav'), main = !stack.length && !!tab && !D.gate?.open, at = NAV.findIndex((x) => x[0] === tab); if (!n) return;
-  if (!n.firstChild) n.innerHTML = '<div style="--tabs:' + NAV.length + '"><i></i>' + NAV.map(([k, i, t]) => '<button type="button" data-act="tab" data-v="' + k + '">' + ic(i) + '<span>' + t + '</span></button>').join('') + '</div>';
-  n.classList.toggle('away', !main); if (at >= 0) $('i', n).style.transform = 'translateX(-' + at * 100 + '%)'; const issue = D.sync.issues().length > 0;
-  for (const b of n.querySelectorAll('button')) { if (b.dataset.v === tab) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); if (b.dataset.v === 'sync') b.classList.toggle('issue', issue); }
+  const n = $('#nav'), main = !stack.length && !!tab && !D.gate?.open && !UI.desk; if (!n) return;
+  if (!n.firstChild) n.innerHTML = '<div>' + NAV.map(([k, i, t, c]) => '<button type="button" class="k-' + c + (k === 'sell' ? ' mid' : '') + '" data-act="' + (k === 'sell' ? 'sell' : 'tab') + '" data-v="' + k + '">' + (k === 'sell' ? '<i>' + mk(i) + '</i>' : mk(i)) + '<span>' + t + '</span></button>').join('') + '</div>';
+  n.classList.toggle('away', !main); const badge = UI.badges?.() || {};
+  for (const b of n.querySelectorAll('button')) { const k = b.dataset.v, e = b.querySelector('em'), v = badge[k] || ''; if (k === tab) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); if (!v) e?.remove(); else if (e) { if (e.textContent !== v) e.textContent = v; } else b.insertAdjacentHTML('beforeend', '<em>' + v + '</em>'); }
+  UI.side?.();
 };
-UI.isTab = (name) => NAV.some((x) => x[0] === name);
+UI.isTab = (name) => UI.desk || NAV.some((x) => x[0] === name && name !== 'sell');
+/* The colour a sheet opened from here takes. */
+const toneNow = () => (D.gate?.open ? 'red' : top()?.v.tone || 'violet');
 
 /* ---- refresh: one redraw per frame, however many changes arrive ---- */
 let queued = 0;
@@ -148,7 +160,7 @@ UI.follow = () => { if (behind) return; behind = requestAnimationFrame(() => { b
 /* ---- sheets ---- */
 const sheets = [];
 function sheet(o) {
-  blur(); hideToast(); const wrap = document.createElement('div'); wrap.className = 'shw' + (o.side ? ' side' : ''); wrap.innerHTML = '<div class="dim" data-act="sheet-close"></div><section class="sh ' + (o.cls || '') + '" role="dialog" aria-modal="true" aria-label="' + esc(o.label || o.title || '') + '" tabindex="-1"></section>'; $('#sheets').append(wrap);
+  blur(); hideToast(); const wrap = document.createElement('div'); wrap.className = 'shw k-' + (o.tone || toneNow()) + (o.side ? ' side' : ''); wrap.innerHTML = '<div class="dim" data-act="sheet-close"></div><section class="sh ' + (o.cls || '') + '" role="dialog" aria-modal="true" aria-label="' + esc(o.label || o.title || '') + '" tabindex="-1"></section>'; $('#sheets').append(wrap);
   const box = wrap.lastChild, h = { s: o.state || {}, el: box, wrap, o, closed: false };
   h.update = () => { if (h.closed) return; const body = o.render(h.s, h); draw(h, '<header class="shh" data-k="h">' + (o.head ? o.head(h.s) : '<i class="grab"></i><div class="sht"><h2>' + (o.title || '') + (o.sub ? '<small>' + o.sub + '</small>' : '') + '</h2>' + (o.ask ? '' : ib('x', 'sheet-close', 'إغلاق')) + '</div>') + (o.bar ? o.bar(h.s) : '') + '</header><div class="shb sc" data-k="b">' + body + '</div>' + (o.foot ? '<footer class="shf" data-k="f">' + o.foot(h.s) + '</footer>' : '')); };
   h.close = (value) => { if (h.closed) return; h.closed = true; sheets.splice(sheets.indexOf(h), 1); wrap.classList.add('out'); UI.frame(); const end = () => wrap.remove(); if (calm()) end(); else setTimeout(end, 260); blurIn(wrap); o.onClose?.(value); h.done?.(value); if (!sheets.length && tab) drawPage(top()); };
@@ -160,7 +172,7 @@ function closeSheets() { while (sheets.length) sheets[sheets.length - 1].close()
    A drag is ours from its first move, by preventDefault: once the browser takes it for a scroll it reports the finger only
    now and then. The CSS way (touch-action: pan-y or none) is not used: after a flick it swallows the next tap. */
 function drag(h) {
-  const el = h.el; let y0 = 0, dy = 0, t0 = 0, on = false, ok = false; if (h.o.side) { dragSide(h); return; }
+  const el = h.el; let y0 = 0, dy = 0, t0 = 0, on = false, ok = false; if (UI.desk) return; if (h.o.side) { dragSide(h); return; }
   el.addEventListener('touchstart', (e) => { if (e.touches.length > 1) return; const sc = e.target.closest('.sc'); ok = !e.target.closest('[data-nodrag]') && (!sc || sc.scrollTop <= 0); y0 = e.touches[0].clientY; t0 = e.timeStamp; dy = 0; on = false; }, { passive: true });
   el.addEventListener('touchmove', (e) => { if (!ok) return; dy = e.touches[0].clientY - y0; if (!on) { if (dy < -4) { ok = false; return; } if (dy > 0 && e.cancelable) e.preventDefault(); if (dy < 9) return; on = true; el.style.transition = 'none'; blurIn(el); } if (e.cancelable) e.preventDefault(); el.style.transform = 'translateY(' + Math.max(0, dy - 9) + 'px)'; }, { passive: false });
   const end = (e) => { if (!on) return; on = false; el.style.transition = ''; if (e.type === 'touchend') dy = e.changedTouches[0].clientY - y0; const fast = dy > 40 && dy / Math.max(1, e.timeStamp - t0) > 0.55; if (e.type === 'touchend' && (dy > el.offsetHeight * 0.34 || fast)) { el.style.transform = 'translateY(100%)'; h.close(); } else el.style.transform = ''; };
@@ -178,7 +190,7 @@ function dragSide(h) {
    for "back" take the first 24 to 40 points for themselves, so it answers from further in as well. */
 (function pullMenu() {
   let x0 = 0, y0 = 0, t0 = 0, dx = 0, ok = false, h = null; const w = () => document.querySelector('#app').getBoundingClientRect().right;
-  document.addEventListener('touchstart', (e) => { ok = e.touches.length === 1 && !sheets.length && !stack.length && !!tab && !D.gate?.open && !!acts.drawer && e.touches[0].clientX > w() - 60 && !e.target.closest('[data-scrub]'); x0 = e.touches[0].clientX; y0 = e.touches[0].clientY; t0 = e.timeStamp; h = null; dx = 0; }, { passive: true });
+  document.addEventListener('touchstart', (e) => { ok = e.touches.length === 1 && !UI.desk && !sheets.length && !stack.length && !!tab && !D.gate?.open && !!acts.drawer && e.touches[0].clientX > w() - 60 && !e.target.closest('[data-scrub]'); x0 = e.touches[0].clientX; y0 = e.touches[0].clientY; t0 = e.timeStamp; h = null; dx = 0; }, { passive: true });
   document.addEventListener('touchmove', (e) => { if (!ok) return; dx = x0 - e.touches[0].clientX; if (!h) { const v = Math.abs(e.touches[0].clientY - y0); if (v > 14) { ok = false; return; } if (dx > v && e.cancelable) e.preventDefault(); if (dx < 12) return; h = acts.drawer(); h.el.style.animation = 'none'; h.el.style.transition = 'none'; } else if (e.cancelable) e.preventDefault(); h.el.style.transform = 'translateX(' + Math.max(0, h.el.offsetWidth - dx) + 'px)'; }, { passive: false });
   const end = (e) => { if (!ok) return; ok = false; if (!h) return; const q = h; h = null; q.el.style.transition = ''; if (e.type === 'touchend') dx = x0 - e.changedTouches[0].clientX; if (e.type === 'touchend' && (dx > q.el.offsetWidth * 0.4 || dx / Math.max(1, e.timeStamp - t0) > 0.4)) requestAnimationFrame(() => { q.el.style.transform = ''; }); else { q.el.style.transform = 'translateX(100%)'; q.close(); } };
   document.addEventListener('touchend', end, { passive: true }); document.addEventListener('touchcancel', end, { passive: true });
@@ -191,7 +203,7 @@ const choose = (o) => sheet({ title: o.title, sub: o.sub, render: () => (o.top |
 /* ---- toast ---- */
 let toastTimer = null, toastRun = null;
 function toast(text, o) {
-  o = o || {}; const t = $('#toast'); clearTimeout(toastTimer); toastRun = o.run || null;
+  o = o || {}; const t = $('#toast'), ft = !sheets.length && !UI.desk && $('.foot', top()?.el); clearTimeout(toastTimer); toastRun = o.run || null; t.style.bottom = ft ? ft.offsetHeight + 12 + 'px' : top()?.v.quiet ? '20px' : '';
   t.innerHTML = '<div class="toast ' + (o.bad ? 'bad' : o.good ? 'good' : '') + '">' + (o.bad ? ic('alert') : o.good ? ic('check') : '') + '<p>' + esc(text) + '</p>' + (o.action ? '<button type="button" data-act="toast-run">' + esc(o.action) + '</button>' : '') + '</div>';
   if (o.bad) D.native?.haptic('bad'); toastTimer = setTimeout(hideToast, o.ms || (o.action ? 6200 : o.long ? 6500 : 3200));
 }
@@ -236,34 +248,53 @@ window.appBack = () => { live2(); return UI.back(); };
    it would be lost. As soon as the finger goes up or down enough, the page scrolls as always. */
 (function sideways() {
   let x0 = 0, y0 = 0, way = 0; const FREE = 2;
-  document.addEventListener('touchstart', (e) => { way = e.touches.length === 1 && !e.target.closest?.('input,textarea,.pan') ? 0 : FREE; x0 = e.touches[0].clientX; y0 = e.touches[0].clientY; }, { passive: true });
+  document.addEventListener('touchstart', (e) => { way = e.touches.length === 1 && !UI.desk && !e.target.closest?.('input,textarea,.pan,.chips') ? 0 : FREE; x0 = e.touches[0].clientX; y0 = e.touches[0].clientY; }, { passive: true });
   document.addEventListener('touchmove', (e) => { if (way === FREE || !e.cancelable) return; if (!way) { const dx = Math.abs(e.touches[0].clientX - x0), dy = Math.abs(e.touches[0].clientY - y0); if (dx < 3 && dy < 3) return; if (dy > dx * 0.6) { way = FREE; return; } if (dx > 30) way = 1; } e.preventDefault(); }, { passive: false });
 })();
 
 /* ---- pull down to sync ---- */
 (function pull() {
   let y0 = 0, on = false, ok = false, dy = 0, pg = null; const host = () => $('#pages'), mark = () => $('#pull');
-  document.addEventListener('touchstart', (e) => { ok = false; if (sheets.length || D.gate?.open || !S.linked()) return; pg = top(); const sc = pg && $('.sc', pg.el); if (!pg?.v.pull || !sc || sc.scrollTop > 0 || !sc.contains(e.target) || !host().contains(e.target)) return; ok = true; on = false; dy = 0; y0 = e.touches[0].clientY; }, { passive: true });
+  document.addEventListener('touchstart', (e) => { ok = false; if (UI.desk || sheets.length || D.gate?.open || !S.linked()) return; pg = top(); const sc = pg && $('.sc', pg.el); if (!pg?.v.pull || !sc || sc.scrollTop > 0 || !sc.contains(e.target) || !host().contains(e.target)) return; ok = true; on = false; dy = 0; y0 = e.touches[0].clientY; }, { passive: true });
   document.addEventListener('touchmove', (e) => { if (!ok) return; dy = e.touches[0].clientY - y0; if (!on) { if (dy < 0) { ok = false; return; } if (dy > 0 && e.cancelable) e.preventDefault(); if (dy < 14) return; on = true; } else if (e.cancelable) e.preventDefault(); const k = Math.min(1, dy / 130); mark().style.transform = 'translate(-50%,' + (k * 74 - 52) + 'px) rotate(' + k * 270 + 'deg)'; mark().style.opacity = k; }, { passive: false });
   const end = (e) => { if (!ok || !on) return; ok = on = false; const m = mark(); if (e.type === 'touchend') dy = e.changedTouches[0].clientY - y0; if (dy > 105 && e.type === 'touchend') { D.native?.haptic('tick'); m.classList.add('spin'); D.sync.run({}).then((r) => { m.classList.remove('spin'); m.style.opacity = 0; m.style.transform = ''; toast(r ? 'كل شيء مزامن' : D.sync.statusView().title, r ? { good: true } : {}); }); } else { m.style.opacity = 0; m.style.transform = ''; } };
   document.addEventListener('touchend', end, { passive: true }); document.addEventListener('touchcancel', end, { passive: true });
 })();
 
 /* ---- around the pages: bottom navigation, the phone's own bars, and the room left for content ---- */
-UI.frame = () => { UI.nav(); const pull = $('#pull'); if (pull && !pull.firstChild) pull.innerHTML = ic('refresh'); };
+UI.frame = () => { UI.nav(); D.scan?.place(); const pull = $('#pull'); if (pull && !pull.firstChild) pull.innerHTML = ic('refresh'); };
+/* ---- the stage: the phone view, or the laptop view ----
+   A wide window opens in the laptop view by itself, and either view can be asked for anywhere. On a phone the long side of the screen
+   becomes the width and everything is drawn a little smaller; an app that can turn its own screen turns it, a web page turns the picture. */
+const WIDE = 1000, ROOM = 1180; UI.desk = false; UI.w = window.innerWidth; UI.h = window.innerHeight; UI.col = 0;
+let above = 0, below = 0, small = false, base = 0;
+/* On a phone the keyboard covers half of the laptop view. The view keeps its size then, and moves up until the box being written in is seen. */
+const lift = () => { const st = $('#stage'), was = parseFloat(st.style.top) || 0, b = document.activeElement.getBoundingClientRect().bottom - was; st.style.top = Math.min(base, Math.round(window.innerHeight - 14 - b)) + 'px'; };
+UI.stage = () => {
+  const r = document.documentElement, W = window.innerWidth, H = window.innerHeight, want = S.data.settings?.desk, on = want === undefined || want === null ? W >= WIDE : !!want, st = $('#stage'); if (!st) return;
+  /* The laptop view stands between the phone's bars, not under them. */
+  let w = W, h = on ? H - above - below : H, t = '';
+  if (on && W < WIDE) { const turn = H > W && !S.native()?.wide, long = turn ? H : W, k = Math.min(1, long / ROOM); w = Math.round(long / k); h = Math.round((turn ? W : h) / k); t = turn ? 'translate(' + W + 'px,0) rotate(90deg) scale(' + k + ')' : k < 1 ? 'scale(' + k + ')' : ''; }
+  base = on && !/rotate/.test(t) ? above : 0; st.style.cssText = t || (on && above + below) ? 'inset:auto;left:0;top:' + base + 'px;width:' + w + 'px;height:' + h + 'px;' + (t ? 'transform-origin:0 0;transform:' + t : '') : ''; UI.w = w; UI.h = h; small = !!t; r.classList.toggle('d-s', on && w < 1320); r.classList.toggle('d-l', on && w >= 1700); r.classList.toggle('d-low', on && h < 720);
+  if (on !== UI.desk) { UI.desk = on; r.classList.toggle('desk', on); closeSheets(); UI.moved?.(on); }
+  r.style.setProperty('--sat', (on ? 0 : above) + 'px'); r.style.setProperty('--sab', (on ? 0 : below) + 'px');
+};
 /* The app draws behind the status bar and the phone's navigation; the phone tells how much they cover. */
-let above = 0, below = 0;
 UI.fit = (top, bottom) => {
-  const r = document.documentElement; if (typeof top === 'number') { above = top; below = bottom; r.style.setProperty('--sat', top + 'px'); r.style.setProperty('--sab', bottom + 'px'); }
-  if (/^(input|textarea)$/.test(document.activeElement?.localName || '')) return; /* the keyboard is up; keep the layout as it is */
-  const h = window.innerHeight - above - below; r.classList.toggle('h-short', h <= 620); r.classList.toggle('h-mid', h <= 700); r.classList.toggle('h-tall', h >= 800);
+  const r = document.documentElement; if (typeof top === 'number') { above = top; below = bottom; }
+  const typing = /^(input|textarea)$/.test(document.activeElement?.localName || ''); if (typing && UI.desk && small) { lift(); return; }
+  if (typing && !UI.desk) { r.style.setProperty('--sat', above + 'px'); r.style.setProperty('--sab', below + 'px'); return; } /* the keyboard is up; keep the layout as it is */
+  UI.stage(); const h = UI.h - above - below; r.classList.toggle('h-short', !UI.desk && h <= 620); r.classList.toggle('h-mid', !UI.desk && h <= 700); r.classList.toggle('h-tall', !UI.desk && h >= 800);
 };
 /* How much the phone enlarges text (100% to 115%); columns of numbers are measured with it. */
 UI.zoom = 1; UI.measure = () => { const x = document.createElement('div'); x.style.cssText = 'position:absolute;visibility:hidden;font-size:100px;line-height:1'; x.textContent = '0'; document.body.append(x); UI.zoom = Math.max(1, x.offsetHeight / 100 || 1); x.remove(); document.documentElement.style.setProperty('--zoom', UI.zoom); };
 UI.measure();
 window.onInsets = (top, bottom) => UI.fit(Number(top) || 0, Number(bottom) || 0);
+/* From one view to the other. The page that is open stays open; what was on top of it is put away. */
+UI.view2 = (on) => { S.data.settings.desk = on; S.touch(); try { S.native()?.wide?.(on); } catch (_e) {} UI.stage(); UI.fit(); };
+UI.moved = (on) => { const name = tab; if (!name) return; for (const p of stack) p.el.remove(); stack = []; for (const k in tabs) { tabs[k].el.remove(); delete tabs[k]; } tab = ''; setTab(on || NAV.some((x) => x[0] === name && name !== 'sell') ? name : 'home'); };
 window.addEventListener('resize', () => UI.fit());
-{ let i = null; try { i = JSON.parse(window.Android?.insets?.() || 'null'); } catch (_e) {} if (i) window.onInsets(i.top, i.bottom); else UI.fit(); }
+UI.start = () => { if (S.data.settings?.desk) try { S.native()?.wide?.(true); } catch (_e) {} let i = null; try { i = JSON.parse(window.Android?.insets?.() || 'null'); } catch (_e) {} if (i) window.onInsets(i.top, i.bottom); else UI.fit(); };
 
 /* A row that was just written is marked for a moment, so the eye finds it. */
 UI.glow = (id) => { UI.fresh.set(id, Date.now()); if (UI.fresh.size > 40) UI.fresh.delete(UI.fresh.keys().next().value); };

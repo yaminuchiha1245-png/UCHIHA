@@ -43,9 +43,12 @@ final class Vault {
     private final Lock lock;
     private final SecureRandom random = new SecureRandom();
     private byte[] key, lockedKey;
-    private boolean older;
+    private boolean older, one;
 
     Vault(File dir, Lock lock) { this.dir = dir; this.lock = lock; }
+
+    /** For many small files: they all share the key of the first one that is opened, so the slow key store is asked once and not for each. */
+    Vault oneKey() { one = true; return this; }
 
     private File slot(int n) { return new File(dir, n == 0 ? "book" : "book-" + n); }
     private File fresh() { return new File(dir, "book-new"); }
@@ -96,7 +99,7 @@ final class Vault {
     }
 
     /* mark | length of the locked key | locked key | iv | encrypted, compressed text */
-    private byte[] pack(String text) throws Exception {
+    byte[] pack(String text) throws Exception {
         if (key == null) {
             byte[] made = new byte[32];
             random.nextBytes(made);
@@ -115,16 +118,18 @@ final class Vault {
         return out.toByteArray();
     }
 
-    private String unpack(byte[] data) throws Exception {
+    String unpack(byte[] data) throws Exception {
         int at = MARK.length + 2;
         if (data.length < at || !Arrays.equals(Arrays.copyOf(data, MARK.length), MARK)) throw new IOException("not a book");
         int size = (data[MARK.length] & 255) << 8 | (data[MARK.length + 1] & 255);
         if (data.length < at + size + IV + 16) throw new IOException("cut short");
-        byte[] opened = lock.open(Arrays.copyOfRange(data, at, at + size)), iv = Arrays.copyOfRange(data, at + size, at + size + IV);
+        byte[] locked = Arrays.copyOfRange(data, at, at + size), iv = Arrays.copyOfRange(data, at + size, at + size + IV);
+        byte[] opened = one && key != null && Arrays.equals(locked, lockedKey) ? key : lock.open(locked);
         int body = at + size + IV;
         byte[] packed = cipher(Cipher.DECRYPT_MODE, opened, iv).doFinal(data, body, data.length - body);
         ByteArrayOutputStream out = new ByteArrayOutputStream(packed.length * 6);
         copy(new InflaterInputStream(new ByteArrayInputStream(packed)), out);
+        if (one && key == null) { key = opened; lockedKey = locked; }
         return new String(out.toByteArray(), StandardCharsets.UTF_8);
     }
 
@@ -145,11 +150,11 @@ final class Vault {
         } finally { deflater.end(); }
     }
 
-    private static void write(File file, byte[] data) throws IOException {
+    static void write(File file, byte[] data) throws IOException {
         try (FileOutputStream out = new FileOutputStream(file)) { out.write(data); out.getFD().sync(); }
     }
 
-    private static byte[] read(File file) throws IOException {
+    static byte[] read(File file) throws IOException {
         try (InputStream in = new FileInputStream(file)) {
             ByteArrayOutputStream out = new ByteArrayOutputStream((int) file.length() + 16);
             copy(in, out);

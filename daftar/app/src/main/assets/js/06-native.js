@@ -21,7 +21,8 @@ window.onDaftarBiometric = (ok) => { const f = bioDone; bioDone = null; if (f) f
 function biometric() { return new Promise((done) => { if (!has('requestBiometric')) { done(false); return; } bioDone = done; safe(() => A().requestBiometric('onDaftarBiometric')); }); }
 
 let scanDone = null;
-function scan() { return new Promise((done) => { if (!has('scanBarcode')) { toast('ماسح الباركود يعمل داخل التطبيق.'); done(''); return; } scanDone = done; safe(() => A().scanBarcode()); }); }
+/* One code for a form: read live where the camera can be shown, from a photo on anything older. */
+function scan() { if (has('scanShow') && D.scan) return D.scan.once(); return new Promise((done) => { if (!has('scanBarcode')) { toast('ماسح الباركود يعمل داخل التطبيق.'); done(''); return; } scanDone = done; safe(() => A().scanBarcode()); }); }
 window.onNativeBarcodeScanned = (c) => { const f = scanDone; scanDone = null; f?.(U.latin(c).trim()); };
 window.onNativeBarcodeCancelled = () => { const f = scanDone; scanDone = null; f?.(''); };
 
@@ -57,33 +58,43 @@ function shareBytes(bytes, name, mime) {
 }
 function csv(rows, name) { const cell = (v) => '"' + String(v ?? '').replace(/"/g, '""') + '"', t = rows.map((r) => r.map(cell).join(',')).join('\n'); if (has('exportCsv')) safe(() => A().exportCsv(t, name)); else saveBlob(new Blob(['\ufeff' + t], { type: 'text/csv' }), name); }
 function exportText(t, n) { if (has('exportBackup')) safe(() => A().exportBackup(t, n)); else saveBlob(new Blob([t], { type: 'application/json' }), n); }
-function exportBackup(name) { S.flush(); exportText(JSON.stringify(S.data), name || 'UCHIHA-backup-' + U.today() + '.json'); }
+/* What goes into a copy: the debts, and the day book of the last days with them. A shared shop has the older days on its server. */
+const J = () => D.journal, since = (n) => U.dayKey(new Date(Date.now() - n * 864e5)), reach = () => since(D.share?.on() ? 40 : 200);
+const whole = (from) => ({ ...S.data, ...(J() ? { journal: J().export(from) } : {}) });
+async function exportBackup(name) { S.flush(); await J()?.fold(''); exportText(JSON.stringify(whole('')), name || 'UCHIHA-backup-' + U.today() + '.json'); }
+/* The same, no bigger than a place accepts: fewer days until it fits. */
+async function copyUpTo(max) { S.flush(); let v = null; for (const n of [200, 60, 14, 2]) { await J()?.fold(since(n)); v = whole(since(n)); if (new Blob([JSON.stringify(v)]).size <= max) return v; } return { ...S.data }; }
 let pickDone = null;
 function pickBackup() { return new Promise((done) => { if (has('pickBackup')) { pickDone = done; safe(() => A().pickBackup()); return; } const i = document.createElement('input'); i.type = 'file'; i.accept = '.json,application/json'; i.onchange = async () => done(i.files[0] ? await i.files[0].text() : ''); i.click(); }); }
 window.onNativeBackupPicked = (t) => { const f = pickDone; pickDone = null; f?.(t); }; window.onNativeBackupCancelled = () => { const f = pickDone; pickDone = null; f?.(''); };
 /* Restoring keeps a copy of the current book on the phone first. A linked shop then lines up with the server again. */
-function restore(incoming) {
-  if (!S.valid(incoming) || !incoming.setupDone) return { ok: false, error: 'هذا الملف ليس نسخة صالحة من الدفتر.' };
+async function restore(copy1) {
+  if (!S.valid(copy1) || !copy1.setupDone) return { ok: false, error: 'هذا الملف ليس نسخة صالحة من الدفتر.' }; const { journal, ...incoming } = copy1;
   const next = S.normalize(JSON.parse(JSON.stringify(incoming))); const keep = S.linked() ? { sync: S.data.cloudSync, cloud: S.data.cloud } : null;
-  if (keep && next.cloudSync?.storeId && next.cloudSync.storeId !== keep.sync.storeId) return { ok: false, error: 'هذه النسخة من متجر آخر غير المتجر المرتبط بهذا الهاتف.' };
+  if (keep && next.cloudSync?.storeId && next.cloudSync.storeId !== keep.sync.storeId) return { ok: false, error: 'هذه النسخة من متجر آخر غير المتجر المرتبط بهذا الجهاز.' };
   if (keep) { next.cloudSync = { storeId: keep.sync.storeId, userId: keep.sync.userId, linked: true, needFull: true }; next.cloud = { ...keep.cloud, pending: [] }; } else { next.cloudSync = {}; next.cloud = { ...next.cloud, linked: false, storeId: '', pending: [] }; }
   next.tombstones = []; for (const c of next.clients) if (!c.cloudId && !c.remoteId && !c.syncKey) c.restoreLegacy = true; for (const e of next.entries) if (!e.cloudId && !e.remoteId && !e.syncKey) e.restoreLegacy = true;
-  const raw = JSON.stringify(next);
-  if (has('restoreSecureState')) { if (!safe(() => A().restoreSecureState(raw), false)) return { ok: false, error: 'تعذر حفظ نسخة من الدفتر الحالي، لذلك لم نغيّر شيئًا.' }; }
+  /* A copy from before the day book was kept leaves the one on this device as it is. */
+  const raw = JSON.stringify(next), lost = { ok: false, error: 'تعذر حفظ نسخة من الدفتر الحالي، لذلك لم نغيّر شيئًا.' }, back = journal && J() ? await J().import(journal) : () => true; if (!back) return lost;
+  if (has('restoreSecureState')) { if (!safe(() => A().restoreSecureState(raw), false)) { back(); return lost; } }
   else { try { localStorage.setItem(S.STORAGE_KEY + '_before_restore', JSON.stringify(S.data)); } catch (_e) {} }
-  S.readFailed = false; S.data = next; S.account = null; D.ledger.changed(); S.touch(); S.flush(); return { ok: true };
+  S.readFailed = false; S.data = next; S.account = null; D.ledger.changed(); S.touch(); S.flush(); D.sale?.reload(); D.goods?.changed(); return { ok: true };
 }
 
 /* The automatic copy: one file in Google Drive whose content each new copy replaces. Soon after the first record, then at most every 10 minutes, and when leaving the app. */
-let snapDue = false, snapAt = 0, snapTimer = null;
+let snapDue = false, snapAt = 0, snapTimer = null, snapGap = 6e5;
 const drive = () => safe(() => JSON.parse(A().driveBackupStatus?.() || '{}'), {});
-function writeSnapshot() { snapDue = false; clearTimeout(snapTimer); snapTimer = null; if (!has('driveBackup') || !drive().connected) return false; snapAt = Date.now(); S.flush(); safe(() => A().driveBackup(JSON.stringify(S.data))); return true; }
-function snapshot() { D.service?.autoBackup?.(); if (!has('driveBackup')) return; snapDue = true; if (snapTimer) return; snapTimer = setTimeout(writeSnapshot, Math.max(20000, 6e5 - (Date.now() - snapAt))); }
+function writeSnapshot() { snapDue = false; clearTimeout(snapTimer); snapTimer = null; if (!has('driveBackup') || !drive().connected) return false; snapAt = Date.now(); S.flush(); const text = JSON.stringify(whole(reach())); snapGap = 6e5 * Math.max(1, text.length / 1e6); safe(() => A().driveBackup(text)); return true; }
+/* The days that are over are made ready while nobody waits for them, so that leaving the program never has to. */
+const ready = () => (J() && drive().connected ? J().fold(reach()) : Promise.resolve());
+function snapshot() { D.service?.autoBackup?.(); if (!has('driveBackup')) return; snapDue = true; if (snapTimer) return; if (!snapAt) setTimeout(ready, 3000); snapTimer = setTimeout(() => ready().then(writeSnapshot), Math.max(20000, snapGap - (Date.now() - snapAt))); }
 document.addEventListener('visibilitychange', () => { if (document.hidden && snapDue) writeSnapshot(); });
 function pickDrive() { if (!has('pickDriveBackup')) { toast('Google Drive يعمل داخل التطبيق.'); return; } safe(() => A().pickDriveBackup()); }
 function dropDrive() { safe(() => A().disconnectDriveBackup?.()); D.ui?.refresh?.(); }
-window.onNativeDriveFolderSelected = (ok) => { if (!ok) toast('لم يُختر مكان للنسخة'); else { writeSnapshot(); if (drive().place === 'phone') toast('هذا المكان على الهاتف نفسه. الأفضل اختيار Google Drive.', { bad: true }); else toast('رُبط Google Drive وبدأت أول نسخة', { good: true }); } D.ui?.refresh?.(); };
+window.onNativeDriveFolderSelected = (ok) => { if (!ok) toast('لم يُختر مكان للنسخة'); else { writeSnapshot(); if (drive().place === 'phone') toast('هذا المكان على الجهاز نفسه. الأفضل اختيار Google Drive.', { bad: true }); else toast('رُبط Google Drive وبدأت أول نسخة', { good: true }); } D.ui?.refresh?.(); };
 window.onNativeDriveBackupResult = (r) => { if (r && !r.ok && r.error !== 'NOT_CONNECTED') toast('تعذر رفع النسخة. نعيد المحاولة مع التسجيل التالي.', { bad: true }); D.ui?.refresh?.(); };
 
-D.native = { has, copy, share, notify, haptic, open, whatsapp, dial, biometric, scan, refreshRate, rateAge, shareBytes, cleanName, csv, exportText, exportBackup, pickBackup, restore, drive, snapshot, writeSnapshot, pickDrive, dropDrive };
+/* A computer with printers: which ones it knows, and which it takes by itself. */
+const printers = () => safe(() => JSON.parse(A().printers?.() || '{}'), {});
+D.native = { canPrint: () => has('printImage'), printers, canScan: () => has('scanShow') || has('scanBarcode'), has, copy, share, notify, haptic, open, whatsapp, dial, biometric, scan, refreshRate, rateAge, shareBytes, cleanName, csv, exportText, exportBackup, copyUpTo, pickBackup, restore, drive, snapshot, writeSnapshot, pickDrive, dropDrive };
 })();

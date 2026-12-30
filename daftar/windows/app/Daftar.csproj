@@ -1,0 +1,40 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- The same pages as the phone, in a window of their own. Built on Windows:  dotnet build -c Release   (add -p:Try=true for the trial version) -->
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net462</TargetFramework>
+    <UseWindowsForms>true</UseWindowsForms>
+    <LangVersion>7.3</LangVersion>
+    <AssemblyName>Daftar</AssemblyName>
+    <RootNamespace>Uchiha.Daftar</RootNamespace>
+    <PlatformTarget>AnyCPU</PlatformTarget>
+    <Prefer32Bit>false</Prefer32Bit>
+    <ApplicationIcon>daftar.ico</ApplicationIcon>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <Version>2.1.0</Version>
+    <Company>UCHIHA</Company>
+    <Product>دفتر الديون</Product>
+    <AssemblyTitle>دفتر الديون</AssemblyTitle>
+    <NeutralLanguage>ar</NeutralLanguage>
+    <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
+    <GenerateDocumentationFile>false</GenerateDocumentationFile>
+    <DebugType>none</DebugType>
+    <TreatWarningsAsErrors>false</TreatWarningsAsErrors>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(Try)' == 'true'">
+    <DefineConstants>$(DefineConstants);TRY</DefineConstants>
+    <Product>دفتر تجريبي</Product>
+    <AssemblyTitle>دفتر تجريبي</AssemblyTitle>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Web.WebView2" Version="1.0.2903.40" />
+    <Reference Include="System.Net.Http" />
+    <Reference Include="System.Security" />
+    <Reference Include="System.Web.Extensions" />
+  </ItemGroup>
+  <ItemGroup>
+    <EmbeddedResource Include="..\..\app\src\main\assets\**\*" LogicalName="pages/%(RecursiveDir)%(Filename)%(Extension)" />
+    <EmbeddedResource Include="bridge.js" LogicalName="bridge.js" />
+    <EmbeddedResource Include="daftar.ico" LogicalName="daftar.ico" />
+  </ItemGroup>
+</Project>

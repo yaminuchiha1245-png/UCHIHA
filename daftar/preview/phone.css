@@ -1,9 +1,16 @@
 /* Preview only: the side tab, the hint above the lock, the notification, and the pages of a made file. */
-#pv{position:fixed;z-index:35;right:0;top:36%;writing-mode:vertical-rl;padding:10px 0;width:14px;display:grid;place-items:center;border-radius:5px 0 0 5px;background:#FFC66B;color:#2B1D00;font-size:11px;font-weight:600;line-height:14px;overflow:hidden}
-#pvh{position:fixed;z-index:31;top:12px;left:0;right:0;text-align:center;font-size:14px;color:var(--gold);pointer-events:none}
+#pv{position:fixed;z-index:35;right:0;top:44%;writing-mode:vertical-rl;padding:10px 0;width:14px;display:grid;place-items:center;border-radius:5px 0 0 5px;background:#F5A623;color:#1D1300;font-size:11px;font-weight:600;line-height:14px;overflow:hidden}
+#pvh{position:fixed;z-index:31;top:12px;left:0;right:0;text-align:center;font-size:14px;color:#FFC45C;pointer-events:none}
 #pvh:empty{display:none}
-#pvn{position:fixed;z-index:70;top:10px;left:12px;right:12px;max-width:520px;margin:auto;padding:12px 16px;border-radius:var(--r2);background:#17334A;border:1px solid var(--line2);box-shadow:0 10px 26px -6px rgba(0,0,0,.7);display:grid;gap:2px;font-size:14px;line-height:1.7;transform:translateY(-140%);transition:transform .22s var(--out)}
+#pvn{position:fixed;z-index:70;top:10px;left:12px;right:12px;max-width:520px;margin:auto;padding:12px 16px;border-radius:var(--r2);background:#28323F;border:1px solid var(--line2);box-shadow:0 10px 26px -6px rgba(0,0,0,.7);display:grid;gap:2px;font-size:14px;line-height:1.7;transform:translateY(-140%);transition:transform .22s var(--out)}
 #pvn.on{transform:none}#pvn b{font-size:15px}#pvn span{color:var(--t2)}
 .pvp{display:grid;gap:12px;padding-bottom:6px}.pvp img{display:block;width:100%;background:#fff;border-radius:6px}.pvp.big{overflow-x:auto;touch-action:pan-x pan-y}.pvp.big img{width:230%;max-width:none}
 .pvt{white-space:pre-wrap;overflow-wrap:anywhere;padding:14px 16px;border-radius:var(--r3);background:var(--well);border:1px solid var(--line2);font-size:15px;line-height:1.8}
 #pvn:not(.on){box-shadow:none}
+
+.pvp img[src^="data:image/png"]{width:auto;max-width:100%;margin:auto}
+/* The pretended camera. */
+.pvc{position:absolute;inset:0;width:100%;display:grid;place-items:center;background:radial-gradient(120% 120% at 30% 0,#4A4F55,#23272C 60%,#14171B);overflow:hidden}
+.pvc .lab{background:#F4F1EA;color:#111;border-radius:5px;padding:7px 12px 4px;display:grid;justify-items:center;gap:1px;transform:rotate(-2deg);box-shadow:0 10px 24px -6px #000;transition:transform .12s;width:62%;max-width:230px}.pvc .lab b{font-size:13px;line-height:1.5}.pvc .lab svg{width:100%;height:42px;display:block}.pvc .lab small{font-size:11px;letter-spacing:.14em;line-height:1.5;color:#111}
+.pvc i{position:absolute;left:8%;right:8%;top:50%;height:2px;background:#FF4D5E;box-shadow:0 0 10px 1px #FF4D5E}.pvc em{position:absolute;text-align:center;bottom:0;left:0;right:0;font-style:normal;font-size:11.5px;line-height:20px;background:rgba(0,0,0,.55);color:#E9EEF4}
+.pvc.hit .lab{transform:scale(1.06)}.pvc.hit i{background:#2ECC8A;box-shadow:0 0 14px 2px #2ECC8A}

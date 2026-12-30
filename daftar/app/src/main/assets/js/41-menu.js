@@ -1,27 +1,40 @@
-/* Daftar 2.0 — the side menu, the account, activation, and changing the PIN. */
+/* Daftar 2.1 — the side menu, the account, activation, and changing the PIN. */
 (function () {
 'use strict';
 const D = window.Daftar, U = D.util, S = D.state, UI = D.ui, P = D.parts, SV = D.service, esc = U.esc;
 const { ic, ib, btn } = UI;
-/* Everything that has no place of its own on the bottom bar. Drawn in from the right edge, or opened from the corner. */
+/* Everything that has no place of its own on the bottom bar: [page, picture, name, colour]. The laptop view lists the same places. */
+const PLACES = (D.places = {
+  sales: ['receipt', 'سجل المبيعات', 'red'], stats: ['chart', 'التقارير', 'cyan'], deferred: ['clock', 'المؤجل', 'violet'], shortages: ['clip', 'نواقص المحل', 'amber'], paylog: ['wallet', 'سجل الدفعات', 'green'], rates: ['exchange', 'سعر الصرف', 'cyan'],
+  sync: ['link', 'الشركاء والمزامنة', 'blue'], whatsapp: ['chat', 'رسائل واتساب', 'green'], settings: ['settings', 'الإعدادات والأمان', 'slate'], backup: ['cloudUp', 'النسخ الاحتياطي', 'violet'], company: ['building', 'لوحة شركة أوتشيها', 'red'], service: ['key', 'تفعيل الخدمة', 'amber']
+});
+/* What waits in each place, as [words, tone]. */
+D.waiting = (k) => {
+  if (k === 'deferred') { const n = S.data.deferred.length + D.sync.waitingPayments().length; return n ? [U.fmt(n), 'tint'] : null; }
+  if (k === 'shortages') { const n = S.data.shortages.filter((x) => x.status !== 'bought').length; return n ? [U.fmt(n), 'tint'] : null; }
+  if (k === 'rates') { const c = S.hasRate('SYP') ? 'SYP' : S.hasRate('TRY') ? 'TRY' : ''; return c ? [UI.amt(c, S.rate(c)), S.data.rates.manual !== true && (S.data.rates.shut || D.native.rateAge() > 48) ? 'wait' : ''] : null; }
+  if (k === 'sync') { const n = D.sync.issues().length, v = D.sync.statusView(); return n ? [U.fmt(n), 'bad'] : v.state === 'local' ? null : [{ ok: 'متصل', auth: 'تسجيل الدخول' }[v.state] || 'بانتظار الاتصال', v.state === 'ok' ? 'good' : v.state === 'auth' ? 'bad' : 'wait']; }
+  if (k === 'whatsapp') return S.data.cloud.whatsapp?.enabled ? ['مفعّلة', 'good'] : null; if (k === 'service') return SV.active() ? null : ['غير مفعّل', 'wait'];
+  return null;
+};
+/* The places this account may see. */
+D.shownPlaces = () => Object.keys(PLACES).filter((k) => (k === 'whatsapp' ? S.linked() && S.storeOwner() : k === 'company' ? SV.company() : true));
 UI.on({
   drawer: () => UI.sheet({
-    label: 'القائمة', side: true,
-    head: () => { const a = S.currentAccount(); return '<div class="me"><span class="av">' + esc(U.initials(a?.name)) + '</span><span class="tx"><b>' + esc(a?.name || '') + '</b><small>' + P.role(a) + '</small></span>' + ib('x', 'sheet-close', 'إغلاق', { cls: 'cls' }) + '</div>'; },
+    label: 'القائمة', side: true, tone: 'red',
+    head: () => { const a = S.currentAccount(); return '<div class="me"><button type="button" class="mw" data-act="account"><span class="av">' + esc(U.initials(a?.name)) + '</span><span class="tx"><b>' + esc(a?.name || '') + '</b><small>' + P.role(a) + '</small></span></button>' + ib('x', 'sheet-close', 'إغلاق', { cls: 'cls' }) + '</div>'; },
     render: () => {
-      const held = S.data.deferred.length + D.sync.waitingPayments().length, short = S.data.shortages.filter((x) => x.status !== 'bought').length, n = D.sync.issues().length, v = D.sync.statusView();
-      const it = (i, t, act, to, end, tone) => '<button type="button" class="mi' + (act === 'lock-now' ? ' r' : '') + '" data-act="' + act + '"' + (to ? ' data-to="' + to + '"' : '') + '>' + ic(i) + '<span>' + t + '</span>' + (end ? '<em class="tag ' + (tone || '') + '">' + end + '</em>' : '') + '</button>', go = (i, t, to, end, tone) => it(i, t, 'menu-go', to, end, tone), part = (html) => '<div class="mg">' + html + '</div>';
-      return part(go('exchange', 'سعر الصرف', 'rates', S.hasRate('SYP') ? UI.amt('SYP', S.rate('SYP')) : S.hasRate('TRY') ? UI.amt('TRY', S.rate('TRY')) : '', S.data.rates.manual !== true && (S.data.rates.shut || D.native.rateAge() > 48) ? 'wait' : '') + go('clock', 'المؤجل', 'deferred', held ? U.fmt(held) : '', 'wait') + go('box', 'نواقص المحل', 'shortages', short ? U.fmt(short) : '', 'wait') + go('wallet', 'سجل الدفع', 'paylog')) +
-        part(go('cloud', 'الشركاء والمزامنة', 'sync', n ? U.fmt(n) : { ok: 'متصل', local: '', auth: 'تسجيل الدخول' }[v.state] ?? 'بانتظار الاتصال', n || v.state === 'auth' ? 'bad' : v.state === 'ok' ? 'good' : 'wait') + (S.linked() && S.storeOwner() ? go('chat', 'رسائل واتساب', 'whatsapp', S.data.cloud.whatsapp?.enabled ? 'مفعّلة' : '', 'good') : '') + go('chart', 'الإحصائيات', 'stats') + go('settings', 'الإعدادات والأمان', 'settings') + go('cloudUp', 'النسخ الاحتياطي', 'backup')) +
-        part((SV.company() ? go('building', 'لوحة شركة أوتشيها', 'company') : '') + go('key', 'تفعيل الخدمة', 'service', SV.active() ? '' : 'غير مفعّل', 'wait') + it('headset', 'تواصل مع الإدارة', 'support')) +
-        part(it('lock', 'قفل التطبيق', 'lock-now')) + '<p class="ver"><b dir="ltr">UCHIHA<i>_</i></b><small>إصدار <bdi dir="ltr">' + SV.APP + '</bdi></small></p>';
-    }
+      const seen = D.shownPlaces(), one = (k) => { const [i, t, c] = PLACES[k], w = D.waiting(k); return '<button type="button" class="mi k-' + c + '" data-act="menu-go" data-to="' + k + '">' + UI.mk(i) + '<span>' + t + '</span>' + (w ? '<em class="tag ' + w[1] + '">' + w[0] + '</em>' : '') + '</button>'; }, part = (a) => '<div class="mg">' + a.filter((k) => seen.includes(k)).map(one).join('') + '</div>';
+      return part(['sales', 'stats', 'deferred', 'shortages', 'paylog', 'rates']) + part(['sync', 'whatsapp', 'settings', 'backup', 'company', 'service']).replace(/<\/div>$/, '<button type="button" class="mi k-green" data-act="support">' + UI.mk('headset') + '<span>تواصل مع الإدارة</span></button></div>') + '<p class="ver"><b dir="ltr">UCHIHA<i>_</i></b><small>إصدار <bdi dir="ltr">' + SV.APP + '</bdi></small></p>';
+    },
+    foot: () => '<div class="mf">' + btn('وضع اللابتوب', 'desk-on', { cls: 'ink k-cyan', ic: 'laptop' }) + ib('lock', 'lock-now', 'قفل التطبيق', { mk: true, cls: 'tint' }) + '</div>'
   }),
+  'desk-on': () => { UI.closeSheets(); UI.view2(true); }, 'desk-off': () => { UI.closeSheets(); UI.view2(false); },
   'menu-go': (d) => { UI.closeSheets(); if (UI.isTab(d.to)) UI.tab(d.to); else UI.go(d.to); },
   support: () => D.native.whatsapp(SV.PHONE, SV.supportText()),
   account: async () => {
     const a = S.currentAccount(), v = await UI.choose({ title: esc(a?.name || ''), sub: P.role(a) + ' في ' + esc(S.data.shop.name), list: [{ v: 'sync', t: 'الشركاء والمزامنة', s: D.sync.statusView().title, ic: 'cloud' }, { v: 'pin', t: 'تغيير رمز القفل', ic: 'key' }, { v: 'lock', t: 'قفل التطبيق', ic: 'lock', box: 'r' }] });
-    if (v === 'sync') UI.tab('sync'); else if (v === 'pin') P.changePin(); else if (v === 'lock') D.gate.lock();
+    if (v === 'sync') { UI.closeSheets(); UI.acts['menu-go']({ to: 'sync' }); } else if (v === 'pin') { UI.closeSheets(); P.changePin(); } else if (v === 'lock') { UI.closeSheets(); D.gate.lock(); }
   }
 });
 /* Old PIN once, then the new one twice. */
@@ -30,9 +43,10 @@ P.changePin = async () => {
   D.gate.show('newpin', { v: '', first: '', cancel: true, done: (pin) => { S.setPin(a, pin); a.pinLen = pin.length; S.audit('تغيير رمز القفل', ''); S.touch(); S.flush(); D.gate.hide(); UI.toast('تغيّر رمز القفل', { good: true }); } });
 };
 UI.view('service', {
+  tone: 'amber',
   render() {
     const m = SV.meta(), on = SV.active();
-    return P.bar('التفعيل') + P.sc((SV.licensed() ? P.facts([['الحالة', on ? '<span class="go">مفعّل</span>' : '<span class="badt">موقوف</span>'], ['باسم', esc(m.label || '')], ['الصلاحية', m.expires_at ? 'حتى ' + U.dmy(m.expires_at) : 'دائمة'], ['رقم الترخيص', '<bdi dir="ltr">' + esc(String(m.license_id || '').slice(0, 8)) + '</bdi>'], ['إصدار التطبيق', '<bdi dir="ltr">' + SV.APP + '</bdi>']]) : UI.note('', 'هذا الهاتف غير مفعّل على خدمة النسخ والدعم. دفترك يعمل كالمعتاد.')) +
+    return P.bar('التفعيل') + P.sc((SV.licensed() ? P.facts([['الحالة', on ? '<span class="go">مفعّل</span>' : '<span class="badt">موقوف</span>'], ['باسم', esc(m.label || '')], ['الصلاحية', m.expires_at ? 'حتى ' + U.dmy(m.expires_at) : 'دائمة'], ['رقم الترخيص', '<bdi dir="ltr">' + esc(String(m.license_id || '').slice(0, 8)) + '</bdi>'], ['إصدار التطبيق', '<bdi dir="ltr">' + SV.APP + '</bdi>']]) : UI.note('', 'هذا الجهاز غير مفعّل على خدمة النسخ والدعم. دفترك يعمل كالمعتاد.')) +
       btn(SV.licensed() ? 'إدخال كود آخر' : 'إدخال كود التفعيل', 'gate-activate', { cls: SV.licensed() ? '' : 'ink', ic: 'key' }) + btn('تواصل مع الإدارة', 'support', { ic: 'headset' }));
   }
 });

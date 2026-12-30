@@ -55,8 +55,8 @@ public class LiveTest {
     }
 
     @Test public void joinsOnlyItsOwnShop() throws Exception {
-        live.start("not a shop");
-        live.start(SHOP);
+        live.start("not a shop", false);
+        live.start(SHOP, false);
         JSONObject join = join(), payload = join.getJSONObject("payload");
         assertTrue(server.path.startsWith("/realtime/v1/websocket?apikey=public-key"));
         assertEquals("realtime:store-" + SHOP, join.getString("topic"));
@@ -68,9 +68,20 @@ public class LiveTest {
         assertTrue(event().startsWith("change ") );
     }
 
+    /** Sales and stock are listened to only where the server has them; when it gets them the phone joins again with all of them. */
+    @Test public void sharedSalesAreAskedForOnlyWhereTheyAre() throws Exception {
+        live.start(SHOP, false);
+        join();
+        live.start(SHOP, true);
+        JSONArray tables = join().getJSONObject("payload").getJSONObject("config").getJSONArray("postgres_changes");
+        assertEquals(10, tables.length());
+        assertEquals("pos_stock", tables.getJSONObject(9).getString("table"));
+        assertTrue(tables.getJSONObject(9).getString("filter").endsWith("=eq." + SHOP));
+    }
+
     /** In 1.5.39 the renewed token never reached this connection, so the server closed it after an hour. */
     @Test public void aRenewedTokenReachesTheOpenConnection() throws Exception {
-        live.start(SHOP);
+        live.start(SHOP, false);
         join();
         live.token("second");
         JSONObject told = server.got.poll(5, TimeUnit.SECONDS);
@@ -80,7 +91,7 @@ public class LiveTest {
     }
 
     @Test public void aCutLineComesBackWithATokenThatWorks() throws Exception {
-        live.start(SHOP);
+        live.start(SHOP, false);
         join();
         token = "third";
         server.cut();
@@ -94,7 +105,7 @@ public class LiveTest {
     }
 
     @Test public void aStoppedOneStaysStopped() throws Exception {
-        live.start(SHOP);
+        live.start(SHOP, false);
         join();
         live.stop();
         assertNull("no new connection", poll(4));

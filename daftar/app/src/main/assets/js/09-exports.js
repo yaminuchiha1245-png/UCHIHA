@@ -124,5 +124,56 @@ X.shortages = (all) => {
   const a = S.data.shortages.filter((x) => all || x.status !== 'bought'), T = { needed: ['ناقص', C.red], ordered: ['تم الطلب', C.amber], bought: ['تم الشراء', C.green] }; if (!a.length) { D.ui.toast('لا توجد نواقص لتصديرها'); return null; } const n = (k) => a.filter((x) => x.status === k).length;
   return make('نواقص ' + S.data.shop.name + ' ' + U.today(), 'نواقص المحل', (d) => { d.head('نواقص المحل'); totals(d, [['ناقص', String(n('needed'))], ['تم الطلب', String(n('ordered'))], ...(all ? [['تم الشراء', String(n('bought'))]] : [])]); const R = W - M; d.table([{ t: '#', k: 'i', x: R - 10, w: 26, color: C.soft }, { t: 'البضاعة', k: 'n', x: R - 42, w: 210, weight: 600 }, { t: 'الكمية', k: 'q', x: R - 258, w: 110 }, { t: 'الحالة', k: 's', x: R - 372, w: 70 }, { t: 'أضافها', k: 'w', x: R - 446, w: 76, size: 9.5, color: C.soft }], a.map((x, i) => ({ i: i + 1, n: x.name, q: x.qty || '', s: { t: T[x.status][0], color: T[x.status][1], w: 600 }, w: x.createdBy || '' })), { rh: 26 }); });
 };
-X.init = () => { D.ui.form({ statement: (v) => D.ui.sheets[D.ui.sheets.length - 1].go(v) }); D.ui.on({ 'stmt-range': (d) => { const h = D.ui.sheets[D.ui.sheets.length - 1]; for (const k of ['SYP', 'TRY']) { const i = D.ui.$('[name=' + k + ']', h.el); if (i) h.s.rate[k] = i.value; } h.s.range = d.v; h.update(); } }); };
+/* ---- a slip for the small printer: black on white, as wide as its paper and only as long as it needs ----
+   These printers draw 203 dots to the inch: 576 across 80 mm paper, 384 across 58 mm. The picture is made dot for dot, without grey. */
+const PAPER = { 80: 576, 58: 384 };
+class Slip {
+  constructor(mm) { this.w = PAPER[mm] || 576; this.k = this.w < 500 ? 0.84 : 1; this.y = 16; this.ops = []; this.g = document.createElement('canvas').getContext('2d'); }
+  font(o) { return (o.w || 500) + ' ' + Math.round((o.size || 25) * this.k) + 'px Plex, PlexTr, sans-serif'; }
+  wide(s, o) { this.g.font = this.font(o); return this.g.measureText(s).width; }
+  /* Long names go on to a second line; nothing is cut off. */
+  split(s, max, o) { const out = []; let l = ''; for (const t of String(s || '').split(' ')) { const n = l ? l + ' ' + t : t; if (l && this.wide(n, o) > max) { out.push(l); l = t; } else l = n; } if (l) out.push(l); return out; }
+  put(s, o) { this.ops.push([String(s), { ...o }, this.y + Math.round((o.size || 25) * this.k * 1.08)]); }
+  mid(s, o) { o = { ...o, at: 'center' }; for (const l of this.split(s, this.w - 24, o)) { this.put(l, o); this.down(o); } }
+  /* A name at the right and its amount at the left of the same line. */
+  pair(a, b, o, p) { o = o || {}; p = { ...o, ...p, at: 'left' }; const room = this.w - 16 - this.wide(b, p) - 22; this.split(a, room, o).forEach((l, i) => { this.put(l, { ...o, at: 'right' }); if (!i) this.put(b, p); this.down(p.size > (o.size || 25) && !i ? p : o); }); }
+  line(s, o) { for (const l of this.split(s, this.w - 16, o || {})) { this.put(l, { ...(o || {}), at: 'right' }); this.down(o || {}); } }
+  down(o) { this.y += Math.round((o.size || 25) * this.k * 1.5); }
+  rule(solid) { this.y += 9; this.ops.push([null, solid, this.y]); this.y += 12; }
+  done() {
+    const c = document.createElement('canvas'); c.width = this.w; c.height = Math.ceil(this.y + 18); const g = c.getContext('2d', { willReadFrequently: true }); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.fillStyle = '#000'; g.textBaseline = 'alphabetic';
+    for (const [s, o, y] of this.ops) { if (s === null) { if (o) g.fillRect(8, y, c.width - 16, 2); else for (let x = 8; x < c.width - 12; x += 12) g.fillRect(x, y, 6, 2); continue; } g.font = this.font(o); g.textAlign = o.at; g.direction = 'rtl'; g.fillText(s.replace(/[−-]?[$₺]?\d(?:[\d,./:]*\d)?/g, '\u2066$&\u2069'), o.at === 'center' ? c.width / 2 : o.at === 'left' ? 8 : c.width - 8, y); }
+    const d = g.getImageData(0, 0, c.width, c.height), p = d.data; for (let i = 0; i < p.length; i += 4) { const v = p[i] * 0.3 + p[i + 1] * 0.59 + p[i + 2] * 0.11 > 150 ? 255 : 0; p[i] = p[i + 1] = p[i + 2] = v; } g.putImageData(d, 0, 0); return c;
+  }
+}
+/* What stands on a slip, whether the money was taken or the goods went on somebody's account. */
+const slipOf = (x) => {
+  if (x.sale) x = x.sale; if (Array.isArray(x.items) && x.no) return { no: x.no, at: x.at, by: x.by, who: x.person || x.note || '', note: x.person ? x.note : '', items: x.items, total: { [x.cur]: x.amount } };
+  if (x.basket) return { no: x.invoice?.number || '', at: x.entries[0]?.createdAt || U.nowIso(), by: x.entries[0]?.createdBy, who: x.client.name, debt: x.client, note: x.basket.note, items: x.basket.items.slice().reverse(), total: x.total };
+  const c = O.client(x.clientId); return { no: x.number, at: x.createdAt, by: x.createdBy, who: c?.name || '', debt: c, note: x.note, items: x.items.map((i) => ({ name: i.name, qty: U.num(i.qty), price: U.num(i.unitPrice), cur: i.currency })), total: x.totals || O.totalsOf(x.items) };
+};
+X.slipPicture = async (x, mm) => {
+  await Promise.all(['500', '600'].map((w) => document.fonts.load(w + ' 25px Plex', 'A1أ'))); const v = slipOf(x), h = S.data.shop, s = new Slip(mm || S.data.settings.paper), has = U.CURS.filter((c) => v.total[c] > 0), small = { size: 23 };
+  s.mid(h.name, { size: 38, w: 600 }); if (h.phone || h.village) s.mid([tel(h.phone), h.village].filter(Boolean).join('، '), small); s.rule(true);
+  s.pair(v.debt ? (v.no ? 'فاتورة على الحساب' : 'على الحساب') : 'وصل رقم ' + v.no, U.dmy(v.at) + '  ' + U.time(v.at), { size: 23, w: 600 }, { w: 500 }); if (v.who) s.line(v.who, { size: 28, w: 600 }); if (v.note && v.note !== v.who) s.line(v.note, small); s.rule();
+  for (const i of v.items) { s.pair(i.name, m(i.cur, U.round2(i.price * i.qty)), { size: 26, w: 600 }); if (i.qty !== 1) s.line(U.qty(i.qty) + ' × ' + m(i.cur, i.price), small); }
+  s.rule(true); (has.length ? has : ['SYP']).forEach((c, i) => s.pair(i ? '' : 'المجموع', m(c, v.total[c] || 0), { size: 30, w: 600 }, { size: 40, w: 600 }));
+  if (v.debt) { const due = L.of(v.debt.id).due; s.rule(); s.pair('الرصيد عليه بعدها', U.CURS.filter((c) => due[c]).map((c) => m(c, due[c])).join(' و ') || m('SYP', 0), { size: 24, w: 600 }); }
+  s.rule(); s.mid(h.pdfFooter || 'شكرًا لزيارتكم', { size: 24 }); s.mid('دفتر الديون من UCHIHA', { size: 17 }); return s.done();
+};
+const b64 = (c) => c.toDataURL('image/png').split(',')[1];
+/* Straight to the printer. Says what happened, because paper that never comes leaves everybody waiting. */
+X.slip = async (x) => { const c = await X.slipPicture(x); X.lastSlip = c; try { window.Android.printImage(b64(c), S.data.settings.printer || '', U.num(S.data.settings.paper) || 80); } catch (e) { console.error(e); D.ui.toast('تعذر الوصول إلى الطابعة.', { bad: true }); } };
+window.onPrinted = (ok, why) => { if (!ok) D.ui.toast(why || 'لم تطبع الطابعة. تأكد أنها شغالة وفيها ورق.', { bad: true, long: true }); };
+/* The slip on the screen first: to print it, or to send it to the customer. */
+X.slipSheet = async (x) => {
+  const { sheet, btn } = D.ui, c = await X.slipPicture(x), v = slipOf(x), who = v.debt || O.client((x.sale || x).clientId), print = N.canPrint();
+  const h = sheet({ title: 'وصل للزبون', cls: 'slipw', render: () => '<div class="slipv"><img src="' + c.toDataURL('image/png') + '" alt="الوصل" width="' + Math.round(c.width / 2) + '" height="' + Math.round(c.height / 2) + '"></div>', foot: () => '<div class="' + (print ? 'three' : 'two') + '">' + (print ? btn('طباعة', 'slip-print', { cls: 'ink', ic: 'print' }) : '') + btn('واتساب', 'slip-wa', { cls: print ? 'tint k-green' : 'ink k-green', ic: 'chat' }) + btn('إرسال صورة', 'slip-pic', { ic: 'share' }) + '</div>' });
+  h.slip = { x, c, who, v };
+};
+X.init = () => {
+  const top = () => D.ui.sheets[D.ui.sheets.length - 1].slip; D.ui.on({
+    'slip-print': () => { const t = top(); D.ui.closeSheets(); X.slip(t.x); }, 'slip-wa': () => { const t = top(); N.whatsapp(t.who ? t.who.whatsappNumber || t.who.phone : '', D.parts.slipText(t.v)); },
+    'slip-pic': () => { const t = top(), raw = atob(b64(t.c)); N.shareBytes(enc(raw), N.cleanName('وصل ' + (t.v.who || '') + ' ' + U.dayKey(t.v.at)) + '.png', 'image/png'); }
+  }); D.ui.form({ statement: (v) => D.ui.sheets[D.ui.sheets.length - 1].go(v) }); D.ui.on({ 'stmt-range': (d) => { const h = D.ui.sheets[D.ui.sheets.length - 1]; for (const k of ['SYP', 'TRY']) { const i = D.ui.$('[name=' + k + ']', h.el); if (i) h.s.rate[k] = i.value; } h.s.range = d.v; h.update(); } }); };
 })();

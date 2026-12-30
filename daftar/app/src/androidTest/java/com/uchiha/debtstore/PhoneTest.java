@@ -68,6 +68,54 @@ public class PhoneTest {
         assertTrue("took " + took + " ms", took < 2500);
     }
 
+    /** A year of days, each in its own small file, must open without anybody waiting. */
+    @Test public void aYearOfDaysOpensQuickly() {
+        File dir = new File(app.getFilesDir(), "days-test");
+        clear(dir);
+        StringBuilder text = new StringBuilder("{\"sales\":[");
+        for (int i = 0; i < 120; i++) text.append(i == 0 ? "" : ",").append("{\"id\":\"SAL-").append(i * 7919).append("\",\"at\":\"2026-12-01T10:00:00.000Z\",\"cur\":\"SYP\",\"amount\":").append(i).append(",\"items\":[{\"name\":\"سكر\",\"price\":130,\"qty\":1}]}");
+        String day = text.append("]}").toString();
+        Blocks days = new Blocks(dir, keys);
+        long start = System.nanoTime();
+        for (int i = 100; i < 465; i++) assertTrue(days.save("day-" + i, day));
+        long wrote = (System.nanoTime() - start) / 365 / 1000;
+        Blocks again = new Blocks(dir, new Keys());
+        start = System.nanoTime();
+        for (int i = 100; i < 465; i++) assertEquals(day, again.load("day-" + i));
+        long read = (System.nanoTime() - start) / 365 / 1000;
+        Log.i("DaftarTest", "a day of 120 sales: written in " + wrote + " µs, read in " + read + " µs");
+        assertTrue("read " + read, read < 20_000);
+        clear(dir);
+    }
+
+    /** The reader on the phone's own runtime: one full frame with a label, and one without. */
+    @Test public void readsAFrameQuickly() {
+        int w = 1920, h = 1080;
+        /* 6210000000014 as bars, five points each, lying across the frame as when the phone is upright. */
+        String bars = "10100100110110011010011101001110001101000110101010111001011100101110010111001011001101011100101";
+        java.nio.ByteBuffer frame = java.nio.ByteBuffer.allocateDirect(w * h), none = java.nio.ByteBuffer.allocateDirect(w * h);
+        java.util.Random any = new java.util.Random(3);
+        for (int y = 0; y < h; y++) for (int x = 0; x < w; x++) {
+            int at = (y - h / 2) / 5 + 47, v = 120 + (x * 7 + y * 3) % 23;
+            if (Math.abs(x - w / 2) < 90 && at >= -8 && at < 104) v = at >= 0 && at < bars.length() && bars.charAt(at) == '1' ? 40 : 215;
+            frame.put(y * w + x, (byte) (v + any.nextInt(9)));
+            none.put(y * w + x, (byte) (120 + (x * 7 + y * 3) % 23 + any.nextInt(9)));
+        }
+        Reader reader = new Reader();
+        reader.window(.3f, .95f, true);
+        String seen = "";
+        for (int i = 0; i < 60; i++) { String got = reader.read(frame, w, 1, w, h); if (!got.isEmpty()) seen = got; reader.read(none, w, 1, w, h); }
+        long start = System.nanoTime();
+        for (int i = 0; i < 60; i++) reader.read(frame, w, 1, w, h);
+        long hit = (System.nanoTime() - start) / 60_000;
+        start = System.nanoTime();
+        for (int i = 0; i < 60; i++) reader.read(none, w, 1, w, h);
+        long miss = (System.nanoTime() - start) / 60_000;
+        Log.i("DaftarTest", "one frame: " + hit + " µs with a label (" + seen + "), " + miss + " µs without");
+        assertEquals("6210000000014", seen);
+        assertTrue("without a label " + miss, miss < 66_000);
+    }
+
     @Test public void theBookOfVersion1539Opens() throws Exception {
         String sealed = keys.encrypt(OLD);
         assertTrue(old().edit().putString("state", sealed).putString("state_prev1", sealed).commit());

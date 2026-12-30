@@ -1,18 +1,20 @@
 /* Two-device test harness: serves an assets folder and the simulated backend. */
+process.env.TZ = 'Asia/Damascus'; /* the same clock as the test phones */
 const http = require('http'), fs = require('fs'), path = require('path');
 const { chromium } = (() => { try { return require('playwright'); } catch (_e) { return require('playwright-core'); } })();
 const Sim = require('./sim.js');
 const bridge = fs.readFileSync(path.join(__dirname, 'bridge.js'), 'utf8');
 /* The real bridge refuses a call whose number of values differs from the Java method, so the pages are held to that here too. */
 const JAVA = path.join(__dirname, '../app/src/main/java/com/uchiha/debtstore/MainActivity.java');
+const CLOUD = path.join(__dirname, '../app/src/main/java/com/uchiha/debtstore/Cloud.java'), ALLOWED = fs.existsSync(CLOUD) ? new Set([...fs.readFileSync(CLOUD, 'utf8').matchAll(/"(\/(?:rest|functions)\/v1\/[^"]+)"/g)].map((m) => m[1])) : null;
 const METHODS = fs.existsSync(JAVA) ? Object.fromEntries([...fs.readFileSync(JAVA, 'utf8').matchAll(/@JavascriptInterface\s+public\s+\w+\s+(\w+)\(([^)]*)\)/g)].map((m) => [m[1], m[2].trim() ? m[2].split(',').length : 0])) : null;
-const strict = METHODS && 'if (!(window.__DEVICE__ || {}).old) { const M = ' + JSON.stringify(METHODS) + ', A = window.Android; for (const k of Object.keys(A)) { if (!(k in M)) { delete A[k]; continue; } const f = A[k]; A[k] = (...a) => { if (a.length !== M[k]) { console.error("bridge: " + k + " takes " + M[k] + " values, not " + a.length); throw new Error("Method not found"); } return f(...a); }; } for (const k in M) if (!(k in A)) console.error("bridge: the test phone lacks " + k); }';
+const strict = METHODS && 'if (!(window.__DEVICE__ || {}).old) { const M = ' + JSON.stringify(METHODS) + ', A = window.Android; for (const k of Object.keys(A)) { if (!(k in M)) { if (!/^print/.test(k)) delete A[k]; continue; } const f = A[k]; A[k] = (...a) => { if (a.length !== M[k]) { console.error("bridge: " + k + " takes " + M[k] + " values, not " + a.length); throw new Error("Method not found"); } return f(...a); }; } for (const k in M) if (!(k in A)) console.error("bridge: the test phone lacks " + k); }';
 const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png', '.webp': 'image/webp', '.woff2': 'font/woff2' };
 
 const APP = path.join(__dirname, '../app/src/main/assets');
 /* The engine without its screens, for tests about data only. */
-const CORE = '<!doctype html><html lang="ar" dir="rtl"><meta charset="utf-8"><body>' + ['01-util', '02-state', '03-ledger', '04-ops', '05-sync', '06-native', '07-service'].map((f) => '<script src="js/' + f + '.js"></script>').join('') +
-  '<script>Daftar.ui={toast:(t)=>{(window.__toasts=window.__toasts||[]).push(t)},refresh(){},lastTouch:0};Daftar.state.load();Daftar.state.account=Daftar.state.data.activeAccountId;</script></body></html>';
+const CORE = '<!doctype html><html lang="ar" dir="rtl"><meta charset="utf-8"><body>' + ['01-util', '02-state', '03-ledger', '04-ops', '05-sync', '06-native', '07-service', '08-journal', '12-periods', '14-sale', '16-share'].map((f) => '<script src="js/' + f + '.js"></script>').join('') +
+  '<script>Daftar.ui={toast:(t)=>{(window.__toasts=window.__toasts||[]).push(t)},refresh(){},lastTouch:0};Daftar.state.load();Daftar.state.account=Daftar.state.data.activeAccountId;Daftar.journal.boot();</script></body></html>';
 /* start('core') serves that page; start() serves the app; start(folder) serves another version of it. */
 async function start(assets, simOpts) {
   const sim = new Sim(simOpts), core = assets === 'core', root = path.resolve(!assets || core ? APP : assets);
@@ -21,14 +23,14 @@ async function start(assets, simOpts) {
     if (url.pathname === '/sim/events') {
       res.writeHead(200, { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-cache', Connection: 'keep-alive' });
       res.write(': ok\n\n');
-      const off = sim.subscribe(url.searchParams.get('store'), (t, row) => res.write('data: ' + JSON.stringify({ table: t, id: row.id }) + '\n\n'));
+      const off = sim.subscribe(url.searchParams.get('store'), (t, row) => res.write('data: ' + JSON.stringify({ table: t, id: row.id, ...(/^pos_/.test(t) ? { record: row } : {}) }) + '\n\n'));
       req.on('close', off); return;
     }
     if (url.pathname.startsWith('/sim/')) {
       let body = ''; req.on('data', (d) => (body += d)); req.on('end', () => {
         const b = body ? JSON.parse(body) : {}; let out;
         try {
-          if (url.pathname === '/sim/cloud') out = sim.request(b.user, b.method, b.path, b.body);
+          if (url.pathname === '/sim/cloud') { if (ALLOWED && !ALLOWED.has(String(b.path).split('?')[0])) { console.log('✗ the phone does not let through ' + b.path); process.exitCode = 1; out = { ok: false, error: 'cloud path not allowed' }; } else out = sim.request(b.user, b.method, b.path, b.body); }
           else if (url.pathname === '/sim/auth') out = sim.auth(b.action, b.email, b.password);
           else out = sim.service({ device: b.device }, b.action, b.args || {});
         } catch (e) { out = { ok: false, status: 500, error: String(e && e.message || e) }; }
@@ -47,14 +49,14 @@ async function start(assets, simOpts) {
   const browser = await chromium.launch({ executablePath: process.env.CHROME || ['/usr/bin/google-chrome', '/usr/bin/google-chrome-stable', '/usr/bin/chromium'].find((f) => fs.existsSync(f)), args: ['--no-sandbox'] });
   const devices = [];
   async function device(cfg) {
-    const ctx = await browser.newContext({ viewport: cfg.viewport || { width: 390, height: 844 }, deviceScaleFactor: cfg.dpr || 2, isMobile: true, hasTouch: true, locale: 'ar', timezoneId: cfg.tz || 'Asia/Damascus', colorScheme: cfg.dark ? 'dark' : 'light', reducedMotion: cfg.calm || process.env.CALM ? 'reduce' : 'no-preference' });
+    const ctx = await browser.newContext({ viewport: cfg.viewport || { width: 390, height: 844 }, deviceScaleFactor: cfg.dpr || 2, isMobile: !cfg.desk, hasTouch: !cfg.desk, locale: 'ar', timezoneId: cfg.tz || 'Asia/Damascus', colorScheme: cfg.dark ? 'dark' : 'light', reducedMotion: cfg.calm || process.env.CALM ? 'reduce' : 'no-preference' });
     /* A page outside the app never leaves the computer: its address is what is checked. */
     await ctx.route(/^https:\/\/(wa\.me|api\.whatsapp\.com)\//, (r) => r.fulfill({ contentType: 'text/html', body: '<title>WhatsApp</title>' }));
     const page = await ctx.newPage(); const errors = [];
     page.on('pageerror', (e) => errors.push('pageerror: ' + e.message));
     page.on('console', (m) => { if (m.type() === 'error' && !/favicon|404|ERR_/.test(m.text())) errors.push('console: ' + m.text()); });
     if (cfg.clock) await page.clock.install({ time: cfg.clock });
-    await page.addInitScript({ content: 'window.__DEVICE__=' + JSON.stringify({ base, name: cfg.name, session: cfg.session, state: cfg.state, service: cfg.service, delay: cfg.delay, biometric: cfg.biometric, rates: cfg.rates, nextScan: cfg.nextScan, extraBridge: cfg.extraBridge, drive: cfg.drive, drivePlace: cfg.drivePlace, insets: cfg.insets }) + ';' });
+    await page.addInitScript({ content: 'window.__DEVICE__=' + JSON.stringify({ base, name: cfg.name, session: cfg.session, state: cfg.state, service: cfg.service, delay: cfg.delay, biometric: cfg.biometric, rates: cfg.rates, nextScan: cfg.nextScan, wide: cfg.wide, printers: cfg.printers, noPaper: cfg.noPaper, memBlocks: cfg.memBlocks, extraBridge: cfg.extraBridge, drive: cfg.drive, drivePlace: cfg.drivePlace, insets: cfg.insets, blocks: cfg.blocks }) + ';' });
     if (cfg.throttle) { const cdp = await ctx.newCDPSession(page); await cdp.send('Emulation.setCPUThrottlingRate', { rate: cfg.throttle }); }
     await page.addInitScript({ content: bridge });
     if (strict && !cfg.old && !/debt-app/.test(root)) await page.addInitScript({ content: strict });

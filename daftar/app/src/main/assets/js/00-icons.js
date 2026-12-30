@@ -34,6 +34,8 @@ window.DaftarIcons={"menu":"<line x1=\"4\" x2=\"20\" y1=\"12\" y2=\"12\"></line>
 "right":"<path d=\"m9 18 6-6-6-6\"></path>",
 "down":"<path d=\"m6 9 6 6 6-6\"></path>",
 "arrowR":"<path d=\"M5 12h14\"></path><path d=\"m12 5 7 7-7 7\"></path>",
+"up1":"<path d=\"m6 15 6-6 6 6\"></path>",
+"print":"<path d=\"M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2\"></path><path d=\"M6 9V3a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v6\"></path><rect x=\"6\" y=\"14\" width=\"12\" height=\"8\" rx=\"1\"></rect>",
 "check":"<path d=\"M20 6 9 17l-5-5\"></path>",
 "search":"<circle cx=\"11\" cy=\"11\" r=\"8\"></circle><path d=\"m21 21-4.3-4.3\"></path>",
 "sort":"<path d=\"m21 16-4 4-4-4\"></path><path d=\"M17 20V4\"></path><path d=\"m3 8 4-4 4 4\"></path><path d=\"M7 4v16\"></path>",

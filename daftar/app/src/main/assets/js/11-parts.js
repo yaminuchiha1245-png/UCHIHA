@@ -7,7 +7,7 @@ const P = (D.parts = {});
 
 /* ---- bars ---- */
 /* A main page opens the side menu from its corner; any other page goes back from the same place. */
-P.bar = (title, o) => { o = o || {}; return '<header class="bar" data-k="bar">' + (o.main ? ib('menu', 'drawer', 'القائمة', { dot: D.sync.issues().length > 0 }) : ib('arrowR', 'back', 'رجوع')) + '<h1 class="ttl">' + title + (o.sub ? '<small>' + o.sub + '</small>' : '') + '</h1>' + (o.end || '') + '</header>'; };
+P.bar = (title, o) => { o = o || {}; return '<header class="bar" data-k="bar">' + (o.main ? ib('menu', 'drawer', 'القائمة', { cls: 'burger', dot: D.sync.issues().length > 0 }) : ib(o.x && UI.desk ? 'x' : 'arrowR', 'back', 'رجوع', { cls: 'goback' })) + '<h1 class="ttl">' + title + (o.sub ? '<small>' + o.sub + '</small>' : '') + '</h1>' + (o.end || '') + '</header>'; };
 P.sc = (html, cls) => '<div class="sc' + (cls ? ' ' + cls : '') + '" data-k="sc"><div class="in">' + html + '</div></div>';
 P.foot = (html) => '<footer class="foot" data-k="foot">' + html + '</footer>';
 /* Facts, name on the right and value on the left. Empty ones are dropped. */
@@ -23,10 +23,12 @@ P.col = (all, least) => {
   for (const [c, v] of all) { const n = U.round2(v), x = wide(U.fmt(Math.abs(n))) + (c === 'SYP' ? 2.85 : 1.03) + (n < 0 ? 1 : 0) + (dot[c] && Number.isInteger(n) ? 2.5 : 0); if (x > w) w = x; }
   return { w, put: (c, v, cls) => amt(c, v, cls, dot[c]) };
 };
+/* How wide the column is that is being drawn: the phone's, or the part of the laptop view a page has set. */
+P.room = () => UI.col || Math.min(UI.w, 560);
 /* cols: { t: heading, col: a money column } or { t, px: fixed width }; the one without a width holds the words. */
 P.table = (o) => {
-  const room = Math.min(window.innerWidth, 560) - 56 - (o.cols.length - 1) * 12 - o.cols.reduce((s, c) => s + (c.px || 0) * UI.zoom, 0) - (o.words || 100), ch = o.cols.reduce((s, c) => s + (c.col ? c.col.w : 0), 0), fs = Math.max(11, Math.min(o.size || 15.5, room / (ch * .6 * UI.zoom || 1)));
-  return '<div class="card tb' + (o.cls ? ' ' + o.cls : '') + '"' + (o.k ? ' data-k="' + o.k + '"' : '') + ' style="--c:' + o.cols.map((c) => (c.col ? (c.col.w + .1).toFixed(2) + 'ch' : c.px ? Math.ceil(c.px * UI.zoom) + 'px' : 'minmax(0,1fr)')).join(' ') + ';--fs:' + fs.toFixed(1) + 'px">' + (o.head === false ? '' : '<div class="th" data-k="th">' + o.cols.map((c) => '<span' + (c.col ? ' class="n"' : '') + '>' + c.t + '</span>').join('') + '</div>') + o.rows.join('') + '</div>';
+  const room = P.room() - 56 - (o.cols.length - 1) * 12 - o.cols.reduce((s, c) => s + (c.px || 0) * UI.zoom, 0) - (o.words || 100), ch = o.cols.reduce((s, c) => s + (c.col ? c.col.w : 0), 0), fs = Math.max(11, Math.min(o.size || 15.5, room / (ch * .6 * UI.zoom || 1)));
+  return '<div class="card tb' + (o.cls ? ' ' + o.cls : '') + '"' + (o.k ? ' data-k="' + o.k + '"' : '') + ' style="--c1:' + o.cols.map((c) => (c.col ? (c.col.w + .1).toFixed(2) + 'ch' : c.px ? Math.ceil(c.px * UI.zoom) + 'px' : 'minmax(0,1fr)')).join(' ') + ';--fs:' + fs.toFixed(1) + 'px">' + (o.head === false ? '' : '<div class="th" data-k="th">' + o.cols.map((c) => '<span' + (c.col ? ' class="n"' : '') + '>' + c.t + '</span>').join('') + '</div>') + o.rows.join('') + '</div>';
 };
 P.tr = (o) => { const b = o.act ? 'button' : 'div'; return '<' + b + (o.act ? ' type="button" data-act="' + o.act + '"' : '') + ' class="tr' + (o.cls ? ' ' + o.cls : '') + '"' + UI.data(o.d) + (o.k ? ' data-k="' + esc(o.k) + '"' : '') + '>' + o.cells.join('') + '</' + b + '>'; };
 P.cell = (t, s) => '<span class="tx"><b>' + t + '</b>' + (s ? '<small>' + s + '</small>' : '') + '</span>';
@@ -68,11 +70,14 @@ P.match = (c, q) => { const w = Array.isArray(q) ? q : words(q), h = hayOf(c); r
 P.words = words;
 /* What needs attention about a customer, in a few words. */
 P.warn = (f) => (f.over ? '<span class="tag bad">فوق السقف</span>' : '') + (f.late ? '<span class="tag wait">متأخر ' + U.nDays(f.days) + '</span>' : '');
-P.avatar = (c, f, cls) => { const d = L.of(c.id).due; return '<span class="av' + (f?.over ? ' over' : L.owes(d) ? '' : ' none') + (cls ? ' ' + cls : '') + '">' + esc(U.initials(c.name)) + '</span>'; };
+/* A person keeps his colour everywhere. Red is left for whoever is over his limit. */
+const FACES = ['blue', 'green', 'amber', 'violet', 'cyan'];
+P.tone = (id) => { let h = 0; const s = String(id || ''); for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) >>> 0; return FACES[h % FACES.length]; };
+P.avatar = (c, f, cls) => { const d = L.of(c.id).due; return '<span class="av k-' + (f?.over ? 'red' : P.tone(c.id)) + (f === undefined || L.owes(d) || cls ? '' : ' none') + (cls ? ' ' + cls : '') + '">' + esc(U.initials(c.name)) + '</span>'; };
 /* A customer in a list: his letter, his name, what needs attention or his phone, and what he owes. */
 P.clientLine = (c, o) => {
   o = o || {}; const d = L.of(c.id).due, f = L.flags(c), warn = P.warn(f);
-  return row({ k: c.id, act: o.act || 'go', d: o.act ? { id: c.id } : { to: 'client', id: c.id }, cls: 'cl' + (UI.isFresh(c.id) ? ' fresh' : ''), lead: P.avatar(c, f), t: esc(c.name) + (c.pinned ? ic('pin', 'pin') : ''), s: warn || (c.phone ? '<bdi dir="ltr">' + esc(c.phone) + '</bdi>' : c.area === 'outside' ? 'من خارج القرية' : 'من القرية'), end: '<span class="mn">' + (L.owes(d) ? pair(d) : '<span class="tag">لا دين</span>') + '</span>' + ic('left', 'chev') });
+  return row({ k: c.id, act: o.act || 'go', d: o.act ? { id: c.id } : { to: 'client', id: c.id }, cls: 'cl' + (o.sel === c.id ? ' sel' : '') + (UI.isFresh(c.id) ? ' fresh' : ''), lead: P.avatar(c, f), t: esc(c.name) + (c.pinned ? ic('pin', 'pin') : ''), s: warn || (c.phone ? '<bdi dir="ltr">' + esc(c.phone) + '</bdi>' : c.area === 'outside' ? 'من خارج القرية' : 'من القرية'), end: '<span class="mn">' + (L.owes(d) ? pair(d) : '<span class="tag">لا دين</span>') + '</span>' + ic('left', 'chev') });
 };
 P.clients = (a, o) => list(a.map((c) => P.clientLine(c, o)), '', o?.k);
 /* The customers served most in the last days come first when picking. */
@@ -81,7 +86,7 @@ P.frequent = (n) => { const m = new Map(), from = Date.now() - 12 * 864e5, a = S
 /* ---- choosing a customer ---- */
 P.pick = (o) => {
   const h = UI.sheet({
-    title: o.title || 'اختر العميل', cls: 'full', state: { q: '' }, focus: S.data.clients.length > 7 ? 'input' : '',
+    title: o.title || 'اختر العميل', cls: 'full', tone: 'blue', state: { q: o.q && S.data.clients.some((c) => (!o.filter || o.filter(c)) && P.match(c, words(o.q))) ? String(o.q).trim() : '' }, focus: UI.desk || S.data.clients.length > 7 ? 'input' : '',
     bar: (s) => '<div class="shs">' + fld('q', { id: 'pick-q', ic: 'search', ph: 'ابحث بالاسم أو رقم الهاتف', v: s.q, on: 'pick-q', clear: true, enter: 'search' }) + (S.can('clients') && !o.noAdd ? ib('userPlus', 'pick-new', 'عميل جديد') : '') + '</div>',
     render: (s) => {
       const w = words(s.q), all = S.data.clients.filter((c) => (!o.filter || o.filter(c)) && (!w.length || P.match(c, w))).sort(P.byName);
@@ -92,7 +97,7 @@ P.pick = (o) => {
       return (top.length ? sec('الأكثر تعاملًا هذه الأيام') + P.clients(top, { act: 'pick', k: 'top' }) + sec('كل العملاء') : '') + P.clients(all, { act: 'pick', k: 'all' });
     }
   });
-  h.pick = (id) => { h.close(); o.onPick(O.client(id)); }; h.add = () => { const t = h.s.q.trim(), num = /\d{5}/.test(U.latin(t)); P.clientForm({ name: num ? '' : t, phone: num ? U.latin(t) : '', then: (c) => { h.close(); o.onPick(c); } }); }; return h;
+  h.pick = (id) => { h.close(); o.onPick(O.client(id)); }; h.add = () => { const t = (h.s.q || o.q || '').trim(), num = /\d{5}/.test(U.latin(t)); P.clientForm({ name: num ? '' : t, phone: num ? U.latin(t) : '', then: (c) => { h.close(); o.onPick(c); } }); }; return h;
 };
 const topSheet = () => UI.sheets[UI.sheets.length - 1];
 UI.on({ pick: (d) => topSheet().pick(d.id), 'pick-new': () => topSheet().add() });

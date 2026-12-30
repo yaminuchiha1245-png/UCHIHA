@@ -21,7 +21,7 @@
     constructor(opts) {
       this.opts = opts || {};
       this.now = this.opts.now || (() => Date.now());
-      this.t = { stores: [], store_members: [], customers: [], transactions: [], products: [], invoices: [], invoice_items: [] };
+      this.t = { stores: [], store_members: [], customers: [], transactions: [], products: [], invoices: [], invoice_items: [], pos_sales: [], pos_moves: [], pos_cash: [], pos_stock: [] };
       this.users = [];
       this.listeners = [];
       this.log = [];
@@ -76,6 +76,32 @@
     /* ---------- ledger rule ---------- */
     /* false: a server that has not been given the rules of the Syrian pound yet */
     v196 = true;
+    /* false: one that does not share sales, stock and the cash box yet */
+    v197 = true;
+    /* Sales, goods in and out, and the cash box: the rules of server/pos-v197.sql. A row is written once; many are written together or not at all. */
+    shift(store, id, n, zero) { const p = this.t.products.find((x) => x.id === id && x.store_id === store); if (!p || (!n && !zero)) return; let s = this.t.pos_stock.find((x) => x.product_id === id); if (!s) { s = { product_id: id, store_id: store, quantity: 0 }; this.t.pos_stock.push(s); } s.quantity = Math.round((s.quantity + n) * 1000) / 1000; s.updated_at = this.iso(); this.emit('pos_stock', store, s); }
+    pos(user, method, table, q, get, body) {
+      if (!this.v197) throw new DbError("Could not find the table 'public." + table + "' in the schema cache", 'PGRST205', 404); const rows = this.t[table];
+      if (method === 'GET') { let out = rows.filter((r) => this.member(r.store_id, user) && this.match(r, q)); for (const o of (get('order') || '').split(',').filter(Boolean).reverse()) { const k = o.split('.')[0]; out = out.slice().sort((a, b) => (a[k] > b[k] ? 1 : a[k] < b[k] ? -1 : 0)); } const off = Number(get('offset') || 0); return { ok: true, status: 200, data: clone(out.slice(off, off + Math.min(Number(get('limit') || 1000), 1000))) }; }
+      if (method !== 'POST' || table === 'pos_stock') throw new DbError('permission denied for table ' + table, '42501', 403);
+      const list = Array.isArray(body) ? body : [body], todo = [], at = this.iso(), T = table === 'pos_sales' ? 'sold_at' : 'moved_at', deny = () => { throw new DbError('new row violates row-level security policy for table "' + table + '"', '42501', 403); };
+      for (const raw of list) {
+        if (!this.can(raw.store_id, user, 'record_purchase') && !(table === 'pos_cash' && this.can(raw.store_id, user, 'record_payment'))) deny();
+        const old = rows.find((r) => r.id === raw.id), row = clone(raw); if (old && old.store_id !== raw.store_id) deny();
+        if (!old) {
+          const t = Date.parse(row[T]); if (!(t < this.now() + 2 * 864e5) || t < 15778368e5) throw new DbError('POS_BAD_TIME', '23514'); if (row.currency && !['USD', 'TRY', 'SYP'].includes(row.currency)) throw new DbError('violates check constraint "' + table + '_currency_check"', '23514');
+          if (table === 'pos_moves' && !this.t.products.some((p) => p.id === row.product_id && p.store_id === row.store_id)) throw new DbError('POS_OTHER_STORE', '23514'); if (table === 'pos_sales' && !(Array.isArray(row.items) && row.items.length)) throw new DbError('violates check constraint "pos_sales_items_check"', '23514');
+          todo.push([null, { note: '', void_at: null, void_by_name: '', counted: true, ...row, ...(row.kind === 'open' && row.counted !== false && this.t.pos_moves.some((m) => m.product_id === row.product_id && m.counted && ['open', 'in', 'count'].includes(m.kind)) ? { counted: false } : {}), recorded_by: user, created_at: at, updated_at: at }]); continue;
+        }
+        const same = (k) => (/_at$/.test(k) ? Date.parse(old[k]) === Date.parse(row[k]) : JSON.stringify(old[k] ?? null) === JSON.stringify(row[k] ?? null)); for (const k of Object.keys(row)) if (!['note', 'person', 'void_at', 'void_by_name', 'customer_id'].includes(k) && !same(k) && !(k === 'counted' && old.kind === 'open')) throw new DbError('POS_IMMUTABLE', '23514');
+        const next = { ...old, updated_at: at }; if (table !== 'pos_moves') { next.note = row.note ?? old.note; if (table === 'pos_sales') next.person = row.person ?? old.person; if (!old.void_at && row.void_at) { if (!this.can(old.store_id, user, 'delete_purchase') && !(old.recorded_by === user && (table === 'pos_cash' || this.now() - Date.parse(old.created_at) < 9e5))) throw new DbError('POS_VOID_NOT_AUTHORIZED', '42501', 403); next.void_at = row.void_at; next.void_by_name = row.void_by_name || ''; } } todo.push([old, next]);
+      }
+      const out = []; for (const [old, next] of todo) {
+        const was = old && { ...old }; if (old) Object.assign(old, next); else rows.push(next); const row = old || next; if (table !== 'pos_moves') this.emit(table, row.store_id, row);
+        if (row.counted || (table === 'pos_sales' && old)) { if (table === 'pos_moves' && !old) { this.shift(row.store_id, row.product_id, row.quantity, true); const p = this.t.products.find((x) => x.id === row.product_id); if (['open', 'in', 'count'].includes(row.kind)) { const paid = row.kind === 'in' && row.cost > 0; if (!p.track_quantity || (paid && (p.cost !== row.cost || p.cost_currency !== row.cost_currency))) { p.track_quantity = true; if (paid) { p.cost = row.cost; p.cost_currency = row.cost_currency; } p.updated_at = at; this.emit('products', row.store_id, p); } } } if (table === 'pos_sales') { const way = !old ? (row.void_at ? 0 : -1) : !was.void_at && row.void_at ? 1 : 0; if (way) for (const i of row.items) if (i.t && i.p) this.shift(row.store_id, i.p, way * i.q); } } out.push(clone(row));
+      }
+      return { ok: true, status: 201, data: out };
+    }
     replay(store, customer, currency, replaceId, replacement) {
       const rows = this.t.transactions.filter((t) => t.store_id === store && t.customer_id === customer && t.original_currency === currency && !t.is_deleted && t.id !== replaceId);
       if (replacement && replacement.original_currency === currency && !replacement.is_deleted) rows.push(replacement);
@@ -134,7 +160,7 @@
       const extra = {
         customers: { phone: null, address: null, location_type: 'inside', debt_limit_usd: null, due_days: 30, is_deleted: false, pinned: false, created_by_name: null, whatsapp_opt_in: false, whatsapp_number: null, source_key: null },
         transactions: { description: null, paid_from_row_usd: 0, remaining_usd: 0, is_deleted: false, deleted_at: null, deleted_by: null, rate_usd_try: null, rate_usd_syp: null, auth_method: null, recorded_by_name: null, invoice_id: null, source_key: null },
-        products: { active: true }, invoices: { status: 'active', note: '' }, invoice_items: {}
+        products: { active: true, ...(this.v197 ? { category: '', cost: null, cost_currency: null, min_quantity: null, track_quantity: false } : {}) }, invoices: { status: 'active', note: '' }, invoice_items: {}
       }[table] || {};
       const out = { ...base, ...extra };
       for (const k of Object.keys(row)) if (row[k] !== undefined) out[k] = row[k];
@@ -145,6 +171,7 @@
     /* The lists of currencies the tables accept, and the column invoices got with the pound. */
     limits(table, row) {
       const cur = ['USD', 'TRY', ...(this.v196 ? ['SYP'] : [])]; if (['products', 'invoice_items'].includes(table) && row.currency && !cur.includes(row.currency)) throw new DbError('new row for relation "' + table + '" violates check constraint "' + table + '_currency_check"', '23514');
+      if (table === 'products' && 'track_quantity' in row && !this.v197) throw new DbError("Could not find the 'category' column of 'products' in the schema cache", 'PGRST204');
       if (table === 'invoices' && 'total_syp' in row && !this.v196) throw new DbError("Could not find the 'total_syp' column of 'invoices' in the schema cache", 'PGRST204');
     }
     emit(table, store, row) { for (const l of this.listeners.slice()) if (l.store === store) l.fn(table, clone(row)); }
@@ -178,7 +205,7 @@
         if (p.startsWith('/rest/v1/rpc/')) return { ok: true, status: 200, data: this.rpc(user, p.slice(13), body || {}) };
         if (p === '/functions/v1/send-whatsapp') return { ok: true, status: 200, data: { ok: true } };
         const table = p.replace('/rest/v1/', ''), rows = this.t[table];
-        if (!rows) throw new DbError('relation not found', '42P01', 404);
+        if (!rows) throw new DbError('relation not found', '42P01', 404); if (/^pos_/.test(table)) return this.pos(user, method, table, q, get, body);
         if (method === 'GET') {
           let out = rows.filter((r) => this.visible(table, r, user) && this.match(r, q));
           const order = get('order');
@@ -188,6 +215,8 @@
         }
         if (method === 'POST') {
           const list = Array.isArray(body) ? body : [body], keys = (get('on_conflict') || 'id').split(','), out = [];
+          /* Many goods at once are written together or not at all. */
+          if (table === 'products' && list.length > 1) { for (const raw of list) { this.limits(table, raw); this.checkInsert(table, this.defaults(table, raw), user); } if (new Set(list.map((x) => x.barcode)).size < list.length) throw new DbError('ON CONFLICT DO UPDATE command cannot affect row a second time', '21000', 400); }
           for (const raw of list) {
             const row = this.defaults(table, raw);
             this.limits(table, raw); this.checkInsert(table, row, user);
@@ -197,13 +226,13 @@
               const next = { ...hit, ...clone(raw) };
               if (table === 'transactions') this.triggerTx('UPDATE', next, hit, user);
               if (table === 'customers') this.triggerCustomer(next, hit, user);
-              if (['transactions', 'customers'].includes(table)) next.updated_at = this.iso();
+              if (['transactions', 'customers', ...(this.v197 ? ['products', 'invoices'] : [])].includes(table)) next.updated_at = this.iso();
               Object.assign(hit, next); out.push(clone(hit)); this.emit(table, hit.store_id, hit); continue;
             }
             if (rows.some((r) => r.id === row.id)) throw new DbError('duplicate key value violates unique constraint', '23505', 409);
             if (table === 'products' && rows.some((r) => r.store_id === row.store_id && r.barcode === row.barcode)) throw new DbError('duplicate key value violates unique constraint "products_barcode"', '23505', 409);
             if (table === 'invoices' && rows.some((r) => r.store_id === row.store_id && r.invoice_number === row.invoice_number)) throw new DbError('duplicate key value violates unique constraint "invoices_number"', '23505', 409);
-            rows.push(row); out.push(clone(row)); this.emit(table, row.store_id, row);
+            if (this.v197 && ['products', 'invoices'].includes(table)) row.updated_at = this.iso(); rows.push(row); out.push(clone(row)); this.emit(table, row.store_id, row);
           }
           return { ok: true, status: 201, data: out };
         }
@@ -214,7 +243,7 @@
             if (table === 'transactions') this.triggerTx('UPDATE', next, r, user);
             if (table === 'customers') this.triggerCustomer(next, r, user);
             if (table === 'store_members') this.triggerMember(next, r, user);
-            if (['transactions', 'customers'].includes(table)) next.updated_at = this.iso();
+            if (['transactions', 'customers', ...(this.v197 ? ['products', 'invoices'] : [])].includes(table)) next.updated_at = this.iso();
             Object.assign(r, next); out.push(clone(r)); this.emit(table, table === 'stores' ? r.id : r.store_id, r);
           }
           return { ok: true, status: 200, data: out };

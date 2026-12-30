@@ -42,6 +42,8 @@ jobs:
           "$CHROME" --version
           node tests/sync.test.cjs
           node tests/syp.test.cjs
+          node tests/shop.test.cjs
+          node tests/share.test.cjs
           node tests/faults.test.cjs
           node tests/screens.test.cjs
           node preview/build.cjs
@@ -67,14 +69,14 @@ jobs:
           set -euo pipefail
           gradle --no-daemon testDebugUnitTest assembleDebug
           mkdir -p /tmp/apk
-          cp app/build/outputs/apk/debug/app-debug.apk /tmp/apk/Daftar-2.0.0-TEST.apk
-          "$ANDROID_HOME/build-tools/35.0.0/aapt2" dump badging /tmp/apk/Daftar-2.0.0-TEST.apk | head -n 3
+          cp app/build/outputs/apk/debug/app-debug.apk /tmp/apk/Daftar-2.1.0-TEST.apk
+          "$ANDROID_HOME/build-tools/35.0.0/aapt2" dump badging /tmp/apk/Daftar-2.1.0-TEST.apk | head -n 3
 
       - name: Keep the test app
         uses: actions/upload-artifact@v4
         with:
-          name: Daftar-2.0.0-TEST
-          path: /tmp/apk/Daftar-2.0.0-TEST.apk
+          name: Daftar-2.1.0-TEST
+          path: /tmp/apk/Daftar-2.1.0-TEST.apk
           if-no-files-found: error
           retention-days: 60
 
@@ -93,12 +95,12 @@ jobs:
           printf '%s' "$RELEASE_KEY" | base64 -d > /tmp/release.jks
           DAFTAR_KEYSTORE=/tmp/release.jks gradle --no-daemon assembleRelease
           mkdir -p /tmp/release
-          APK=/tmp/release/Daftar-2.0.0.apk
+          APK=/tmp/release/Daftar-2.1.0.apk
           cp app/build/outputs/apk/release/app-release.apk "$APK"
           TOOLS="$ANDROID_HOME/build-tools/35.0.0"
           "$TOOLS/zipalign" -c -p 4 "$APK"
           "$TOOLS/apksigner" verify --min-sdk-version 26 --print-certs "$APK" | tee /tmp/certificate.txt
-          "$TOOLS/aapt2" dump badging "$APK" | grep "package: name='com.uchiha.debtstore'" | grep "versionCode='2000000'"
+          "$TOOLS/aapt2" dump badging "$APK" | grep "package: name='com.uchiha.debtstore'" | grep "versionCode='2010000'"
           if grep -q "$INSTALLED" /tmp/certificate.txt; then echo "Updates the installed app." >> "$GITHUB_STEP_SUMMARY"
           else echo "::warning::Signed with a different key. It cannot update the installed app; the old one must be removed first, after saving a backup."; fi
           sha256sum "$APK" > "$APK.sha256"
@@ -107,7 +109,7 @@ jobs:
         if: env.RELEASE_KEY != ''
         uses: actions/upload-artifact@v4
         with:
-          name: Daftar-2.0.0
+          name: Daftar-2.1.0
           path: /tmp/release
           if-no-files-found: error
           retention-days: 90

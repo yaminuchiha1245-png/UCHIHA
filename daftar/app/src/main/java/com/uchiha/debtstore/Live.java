@@ -23,7 +23,9 @@ final class Live {
     interface Tokens { String access() throws Exception; }
     interface Out { void event(String type, String payload); }
 
-    private static final String[] TABLES = {"transactions", "customers", "products", "invoices", "invoice_items", "store_members", "stores"};
+    private static final String[] TABLES = {"transactions", "customers", "products", "invoices", "invoice_items", "store_members", "stores"},
+            /* Asked for only where the server has them: one unknown table would refuse all the others with it. */
+            POS = {"pos_sales", "pos_cash", "pos_stock"};
     private final String url;
     private final Tokens tokens;
     private final Out out;
@@ -33,7 +35,7 @@ final class Live {
     private ScheduledFuture<?> beat, next;
     private WebSocket socket;
     private String shop = "";
-    private boolean wanted, joined;
+    private boolean wanted, joined, pos;
     private int ref, tries;
 
     Live(String base, String key, Tokens tokens, Out out) {
@@ -42,12 +44,13 @@ final class Live {
         this.out = out;
     }
 
-    synchronized void start(String id) {
+    synchronized void start(String id, boolean pos) {
         if (id == null || !id.matches("[0-9a-fA-F-]{36}")) return;
-        if (wanted && id.equals(shop)) return;
+        if (wanted && id.equals(shop) && pos == this.pos) return;
         drop();
         wanted = true;
         shop = id;
+        this.pos = pos;
         tries = 0;
         open(0);
     }
@@ -137,8 +140,9 @@ final class Live {
                 if (ws != socket) { ws.cancel(); return; }
                 try {
                     JSONArray changes = new JSONArray();
-                    for (String table : TABLES) changes.put(new JSONObject().put("event", "*").put("schema", "public").put("table", table)
-                            .put("filter", ("stores".equals(table) ? "id" : "store_id") + "=eq." + shop));
+                    for (String[] some : new String[][]{TABLES, pos ? POS : new String[0]}) for (String table : some)
+                        changes.put(new JSONObject().put("event", "*").put("schema", "public").put("table", table)
+                                .put("filter", ("stores".equals(table) ? "id" : "store_id") + "=eq." + shop));
                     JSONObject config = new JSONObject().put("broadcast", new JSONObject().put("ack", false).put("self", false))
                             .put("presence", new JSONObject().put("key", "")).put("postgres_changes", changes);
                     ref = 0; /* the join is message 1 on every connection */

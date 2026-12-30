@@ -86,7 +86,7 @@ function flush() {
   if (S.readFailed) return false; if (!dirty) return true;
   const raw = JSON.stringify(S.data);
   if (raw === lastSaved) { dirty = false; return true; }
-  if (!writeRaw(raw)) { D.ui?.toast?.('تعذر الحفظ على الهاتف. أبقِ التطبيق مفتوحًا وصدّر نسخة احتياطية.', { bad: true }); return false; }
+  if (!writeRaw(raw)) { D.ui?.toast?.('تعذر الحفظ على هذا الجهاز. أبقِ التطبيق مفتوحًا وصدّر نسخة احتياطية.', { bad: true }); return false; }
   lastSaved = raw; dirty = false; return true;
 }
 function audit(action, details) {

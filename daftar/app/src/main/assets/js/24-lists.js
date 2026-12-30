@@ -6,8 +6,9 @@ const { ic, ico, ib, btn, amt, pair, fld, row, list, strips, sec } = UI;
 const topSheet = () => UI.sheets[UI.sheets.length - 1];
 
 /* ---- held records ---- */
-const KIND = { purchase: ['شراء', 'receipt', ''], payment: ['دفعة', 'wallet', 'g'], note: ['ملاحظة', 'pencil', 'q'] };
+const KIND = { purchase: ['دين', 'users', 'b'], payment: ['دفعة', 'cash', 'g'], note: ['ملاحظة', 'pencil', 'q'] };
 UI.view('deferred', {
+  tone: 'violet',
   render() {
     const a = S.data.deferred, w = D.sync.waitingPayments();
     return P.bar('المؤجل', { end: btn('إضافة', 'deferred-new', { cls: 'ink sm', ic: 'plus' }) }) +
@@ -18,7 +19,7 @@ UI.view('deferred', {
 P.deferredForm = () => {
   const h = UI.sheet({
     title: 'إضافة مؤجل', state: { type: 'purchase', cur: L.mainCurrency(), v: { amount: '', note: '' }, client: '', err: '' },
-    render: (s) => '<form class="form" data-form="deferred" id="dfform">' + UI.seg('df-type', [['purchase', 'شراء'], ['payment', 'دفعة'], ['note', 'ملاحظة']], s.type) + '<button type="button" class="fld noter" data-act="df-client">' + ic('user') + '<span class="' + (s.client ? '' : 'ph') + '">' + (s.client ? esc(O.client(s.client)?.name || '') : 'العميل، اختياري') + '</span></button>' +
+    render: (s) => '<form class="form" data-form="deferred" id="dfform">' + UI.seg('df-type', [['purchase', 'دين'], ['payment', 'دفعة'], ['note', 'ملاحظة']], s.type) + '<button type="button" class="fld noter" data-act="df-client">' + ic('user') + '<span class="' + (s.client ? '' : 'ph') + '">' + (s.client ? esc(O.client(s.client)?.name || '') : 'العميل، اختياري') + '</span></button>' +
       (s.type === 'note' ? '' : '<div class="rowf">' + fld('amount', { ic: 'tag', ph: 'المبلغ', v: s.v.amount, mode: 'decimal' }) + P.curSeg('df-cur', s.cur, s.type === 'payment' ? (s.client ? L.of(s.client).due : L.totals()) : null) + '</div>') + fld('note', { ic: 'pencil', ph: s.type === 'note' ? 'اكتب الملاحظة' : 'البيان، اختياري', v: s.v.note, max: 200 }) + (s.err ? '<p class="err" role="alert">' + s.err + '</p>' : '') + '</form>',
     foot: () => btn('حفظ في المؤجل', '', { submit: true, form: 'dfform', cls: 'ink', ic: 'check' })
   });
@@ -31,7 +32,7 @@ UI.on({
   'df-client': () => { const h = topSheet(); h.keep(); P.pick({ title: 'المؤجل على أي عميل؟', onPick: (c) => { h.s.client = c.id; h.update(); } }); },
   'deferred-open': async (d) => {
     const x = S.data.deferred.find((q) => q.id === d.id); if (!x) return; const c = O.client(x.clientId), k = KIND[x.type] || KIND.note;
-    const h = UI.sheet({ title: x.type === 'purchase' ? 'شراء مؤجل' : x.type === 'payment' ? 'دفعة مؤجلة' : 'ملاحظة', render: () => (x.amount ? '<div class="big">' + ico(k[1], k[2]) + amt(x.currency, x.amount) + '</div>' : '<p class="say strong">' + esc(x.note) + '</p>') + P.facts([x.amount ? ['العميل', esc(c?.name || x.clientName || 'لم يُحدد')] : null, x.amount && x.note ? ['البيان', esc(x.note)] : null, ['حُفظت', P.when(x.createdAt)], ['سجّلها', esc(x.createdBy || '')]]) + '<div class="two">' + (x.type === 'note' ? btn('إغلاق', 'sheet-close') : btn('اعتماد', 'sheet-pick', { cls: 'ink', ic: 'check', d: { v: 'go' } })) + btn('حذف', 'sheet-pick', { cls: 'badl', ic: 'trash', d: { v: 'del' } }) + '</div>' });
+    const h = UI.sheet({ title: x.type === 'purchase' ? 'دين مؤجل' : x.type === 'payment' ? 'دفعة مؤجلة' : 'ملاحظة', render: () => (x.amount ? '<div class="big">' + ico(k[1], k[2]) + amt(x.currency, x.amount) + '</div>' : '<p class="say strong">' + esc(x.note) + '</p>') + P.facts([x.amount ? ['العميل', esc(c?.name || x.clientName || 'لم يُحدد')] : null, x.amount && x.note ? ['البيان', esc(x.note)] : null, ['حُفظت', P.when(x.createdAt)], ['سجّلها', esc(x.createdBy || '')]]) + '<div class="two">' + (x.type === 'note' ? btn('إغلاق', 'sheet-close') : btn('اعتماد', 'sheet-pick', { cls: 'ink', ic: 'check', d: { v: 'go' } })) + btn('حذف', 'sheet-pick', { cls: 'badl', ic: 'trash', d: { v: 'del' } }) + '</div>' });
     const v = await h.value; if (v === 'del') { const r = O.removeDeferred(x.id); UI.now(); if (r.ok) UI.toast('حُذف من المؤجل', { action: 'تراجع', run: () => { r.undo(); UI.now(); } }); } else if (v === 'go') P.record(x.type, { id: c?.id, amount: x.amount, cur: U.CURS.includes(x.currency) ? x.currency : undefined, note: x.type === 'payment' ? '' : x.note, deferredId: x.id });
   }
 });
@@ -39,6 +40,7 @@ UI.on({
 /* ---- shop shortages ---- */
 const ST = { needed: ['ناقص', 'wait'], ordered: ['تم الطلب', 'blue'], bought: ['تم الشراء', 'good'] };
 UI.view('shortages', {
+  tone: 'amber',
   state: () => ({ name: '', qty: '' }),
   render(_p, s) {
     const a = S.data.shortages, by = (k) => a.filter((x) => x.status === k), open = a.filter((x) => x.status !== 'bought');
@@ -61,6 +63,7 @@ UI.on({
 
 /* ---- exchange rate ---- */
 UI.view('rates', {
+  tone: 'cyan',
   state: () => ({ v: null, err: '' }),
   render(_p, s) {
     const r = S.data.rates, pin = r.manual === true, old = !pin && D.native.rateAge() > 48, line = (c) => '<div class="fx ' + c.toLowerCase() + '"><small>' + U.CUR[c].name + '</small><span dir="ltr">' + amt('USD', 1) + '<em>=</em>' + (S.hasRate(c) ? amt(c, S.rate(c)) : '<span class="no">—</span>') + '</span></div>';
@@ -72,7 +75,7 @@ UI.view('rates', {
         (pin ? btn('إلغاء التثبيت', 'rate-unlock', { ic: 'unlock' }) : btn('تحديث السعر الآن', 'rate-refresh', { ic: 'refresh' })) +
         sec('السعر اليدوي') + '<form class="form" data-form="rate-page">' + field('SYP') + field('TRY') + (s.err ? '<p class="err" role="alert">' + s.err + '</p>' : '') + btn('حفظ وتثبيت', '', { submit: true, cls: 'ink', ic: 'check' }) + '</form>' +
         (!pin && S.hasRate('SYP') && S.rate('SYP') < 1000 ? '<p class="hint">السعر بالليرة السورية الجديدة، بعد حذف الصفرين. إذا كنت تسجّل بالقديمة فثبّت سعرها هنا.</p>' : '') +
-        list([UI.toggle('rate-try', S.data.settings.tryPurchases, 'شراء جديد بالليرة التركية', 'بدونه تبقى الأرصدة التركية القديمة للدفع والتحويل', null, '₺')]) +
+        list([UI.toggle('rate-try', S.data.settings.tryPurchases, 'تسجيل جديد بالليرة التركية', 'بدونه تبقى الأرصدة التركية القديمة للدفع والتحويل', null, '₺')]) +
         sec('رسالة السعر') + '<div class="card pad"><p class="msg">' + esc(O.rateMessage()) + '</p></div><div class="two">' + btn('نسخ', 'rate-copy', { ic: 'copy' }) + btn('مشاركة', 'rate-share', { ic: 'share' }) + '</div>');
   }
 });
@@ -86,11 +89,12 @@ UI.on({
 
 /* ---- payment log ---- */
 UI.view('paylog', {
+  tone: 'green',
   state: () => ({ tab: 'recent', n: 60 }),
   render(_p, s, pg) {
     const cut = Date.now() - 30 * 864e5, all = S.data.entries.filter((e) => e.type === 'payment' && !L.isFx(e)).sort((a, b) => L.compare(b, a)), a = all.filter((e) => (s.tab === 'recent' ? L.at(e) >= cut : L.at(e) < cut)), good = new Set(L.counted()), sum = L.blank(); for (const e of a) if (good.has(e) && e.originalCurrency in sum) sum[e.originalCurrency] = U.round2(sum[e.originalCurrency] + U.num(e.originalAmount));
     pg.more = a.length > s.n ? () => { s.n += 80; UI.now(); } : null; const days = []; for (const e of a.slice(0, s.n)) { const k = U.entryDay(e); let g = days[days.length - 1]; if (!g || g.k !== k) days.push((g = { k, at: U.entryDate(e), rows: [] })); g.rows.push(e); }
-    return P.bar('سجل الدفع') +
+    return P.bar('سجل الدفعات') +
       P.sc(UI.seg('pl-tab', [['recent', 'آخر 30 يومًا'], ['archive', 'الأرشيف']], s.tab, { k: 'tabs' }) + (a.length ? '<div class="card sumline" data-k="sum"><span>' + U.count(a.length, 'دفعة واحدة', 'دفعتان', 'دفعات', 'دفعة') + '</span><b>' + pair(sum, { cls: 'go', sep: '&nbsp;&nbsp;&nbsp;' }) + '</b></div>' + days.map((g) => '<div class="dayh" data-k="h' + g.k + '"><b>' + U.dayName(g.at) + '</b><bdi dir="ltr">' + U.dmy(g.at) + '</bdi></div>' + P.ops(g.rows, { k: 'd' + g.k, off: (e) => !good.has(e) })).join('') : '<div class="card">' + UI.empty('wallet', s.tab === 'recent' ? 'لا دفعات في آخر 30 يومًا' : 'الأرشيف فارغ', s.tab === 'recent' ? '' : 'تنتقل الدفعة إلى هنا بعد 30 يومًا، ولا يُحذف أي سجل.') + '</div>'));
   }
 });
