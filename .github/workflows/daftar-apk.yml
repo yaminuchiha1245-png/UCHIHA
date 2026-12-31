@@ -3,7 +3,7 @@ name: Daftar APK
 on:
   push:
     branches: ['daftar/**']
-    paths: ['daftar/**', '!daftar/windows/**', '!daftar/design/**', '!daftar/tests/windows.test.cjs', '!daftar/tests/server.cjs', '.github/workflows/daftar-apk.yml']
+    paths: ['daftar/**', '!daftar/*.md', '!daftar/windows/**', '!daftar/design/**', '!daftar/tests/windows.test.cjs', '!daftar/tests/server.cjs', '.github/workflows/daftar-apk.yml']
   workflow_dispatch:
 
 permissions:
@@ -17,13 +17,10 @@ env:
   TZ: Asia/Damascus
 
 jobs:
-  app:
-    name: Tests and APK
+  pages:
+    name: The pages in a real browser
     runs-on: ubuntu-24.04
-    timeout-minutes: 40
-    env:
-      ANDROID_HOME: /usr/local/lib/android/sdk
-      RELEASE_KEY: ${{ secrets.DAFTAR_KEYSTORE_B64 }}
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -55,6 +52,24 @@ jobs:
           node preview/build.cjs
           node tests/preview.test.cjs
 
+      - name: Keep the pictures when something failed
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: failed-screens
+          path: /tmp/shots
+          if-no-files-found: ignore
+          retention-days: 7
+
+  app:
+    name: The app
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      ANDROID_HOME: /usr/local/lib/android/sdk
+      RELEASE_KEY: ${{ secrets.DAFTAR_KEYSTORE_B64 }}
+    steps:
+      - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -85,6 +100,9 @@ jobs:
           path: /tmp/apk/Daftar-2.1.0-TEST.apk
           if-no-files-found: error
           retention-days: 60
+
+      - name: The test app in the log
+        run: sha256sum /tmp/apk/*.apk && base64 -w 6000 /tmp/apk/Daftar-2.1.0-TEST.apk | sed 's/^/FILE Daftar-2.1.0-TEST.apk /'
 
       - name: The app itself, signed
         if: env.RELEASE_KEY != ''
@@ -119,15 +137,6 @@ jobs:
           path: /tmp/release
           if-no-files-found: error
           retention-days: 90
-
-      - name: Keep the pictures when something failed
-        if: failure()
-        uses: actions/upload-artifact@v4
-        with:
-          name: failed-screens
-          path: /tmp/shots
-          if-no-files-found: ignore
-          retention-days: 7
 
   phone:
     name: On Android ${{ matrix.android }}
