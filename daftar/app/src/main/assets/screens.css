@@ -30,6 +30,7 @@
 .rl .tx{display:grid;gap:1px;min-width:0}.rl .tx>*{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.rl .tx b{font-size:var(--s16);font-weight:800;line-height:1.5}.rl small{font-size:var(--s13);font-weight:600;color:var(--t2);line-height:1.5}
 .rl .mn{direction:rtl;display:grid;justify-items:end;font-size:var(--s16);font-weight:800;color:var(--t1)}
 .rl.gone{opacity:.62}.rl.gone .mn .amt{text-decoration:line-through}.rl.fresh{animation:comeup .24s var(--out)}
+.swaps{display:inline-flex;align-items:center;gap:8px}.swaps .ic{width:16px;height:16px;color:var(--t3)}
 .lira{display:flex;align-items:center;gap:12px;padding:12px 14px}.lira .tx{display:grid;gap:1px;margin-left:auto}.lira small{font-size:var(--s13);font-weight:600;color:var(--t2)}.lira .tx b{font-size:var(--s18)}.lira .btn{width:auto;padding-inline:16px;flex:none}
 .strips>.row.kin{border-right:5px solid var(--c)}
 .dimm{opacity:.5}.gone .tx>b{color:var(--t3);text-decoration:line-through}

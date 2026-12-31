@@ -2,7 +2,7 @@
 (function () {
 'use strict';
 const D = window.Daftar, U = D.util, S = D.state, L = D.ledger, O = D.ops, UI = D.ui, P = D.parts, T = D.periods, esc = U.esc;
-const { ic, ico, ib, btn, amt, pair, fld, sec } = UI, sech = P.sech;
+const { ic, ico, ib, btn, amt, pair, fld, sec } = UI;
 
 /* ---- home ---- */
 /* Customers to follow up: over their limit, or late in paying. */
@@ -124,7 +124,7 @@ function statement(rows, n) {
     return UI.row({
       k: e.id, act: x.invoice || (x.parts && !x.fx) ? 'go' : 'entry', d: x.parts && !x.fx ? { to: 'invoice', id: e.invoiceId } : { id: e.id }, cls: 'lr' + (UI.isFresh(e.id) ? ' fresh' : '') + (x.status === 'ok' ? '' : ' off'),
       lead: ico(x.fx ? 'exchange' : pay ? 'pay' : x.parts ? 'receipt' : e.type === 'opening' ? 'ledger' : 'debt', x.fx ? 'c' : pay ? 'g' : e.type === 'opening' ? 'q' : 'b'), t: kindName(e, x) + (what ? '<small>، ' + what + '</small>' : ''), s: state + U.dayName(d) + '، ' + P.at(d),
-      m: parts.map((q) => amt(q.cur, val(q, x.fx), pay && !x.fx ? 'go' : '')).join('') + (x.status === 'ok' ? '<span class="aft">الرصيد ' + parts.map((q) => amt(q.cur, q.after)).join(' ') + '</span>' : '')
+      m: parts.map((q) => amt(q.cur, val(q, x.fx), pay && !x.fx ? 'go' : '')).join('') + (x.status === 'ok' ? '<span class="aft">الرصيد ' + parts.filter((q) => !x.fx || q.cur !== 'TRY').map((q) => amt(q.cur, q.after)).join(' ') + '</span>' : '')
     });
   }), 'led', 'led');
 }

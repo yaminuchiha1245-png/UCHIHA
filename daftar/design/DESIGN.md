@@ -1,61 +1,57 @@
-# دفتر الديون 2.1 — لغة التصميم
+# دفتر الديون 2.2 — لغة التصميم
 
-The app is a shop's ledger. Everything drawn on the screen comes from that one idea, so it is recognised without its logo.
+المرجع هو واجهات متجر UCHIHA الجديد: خلفية داكنة هادئة، شريط علوي بلون المحل، أيقونات مصمتة جادة، وقائمة جانبية تصل إلى نصف الصفحة. ويأخذ الدفتر منها الهيكل واللغة، لا الصفحات نفسها.
 
-## What was weak before (audit, 2026-12-30: 31 phone screens, 23 laptop screens)
-1. Small icons were a stock line set (Lucide). The section pictures were flat, one colour, and the same drawing served 20 px and 33 px.
-2. Every picture sat in a tinted square with a border, every block in a card with a border, cards inside cards: a template dashboard.
-3. Colour contradicted itself: debts are blue on the laptop and red on the phone's home. Loud gradients and circles on every large card.
-4. A coloured haze at the head of every page and a glow under the sell button: effects without a reason.
-5. Two designs of digits side by side: the font draws digits lower and wider next to Arabic letters, so 30,950 ل.س and $422 did not match.
-6. Spacing in 9, 10, 11, 12, 13, 14 px and radii of 10, 11, 12, 13, 14, 15, 16, 20: no scale.
-7. Empty places were a small icon and a sentence, or a blank panel on the laptop.
-8. 640 to 1000 px wide (a tablet): one phone column in the middle and nothing beside it.
-9. The same picture repeated down every row of a list says nothing.
+## الهيكل على الهاتف
+- **الشريط العلوي**: القائمة، سعر الدولار، التنبيهات، واسم المحل. اسم المحل يعيد إلى الرئيسية، والسهم يرجع صفحة.
+- **الرئيسية** بثلاثة أشياء فقط، بهذا الترتيب:
+  1. خانة «ديون العملاء» وفيها مربعان: السوري والدولار.
+  2. زران كبيران: «تسجيل دين» و«تسجيل دفعة».
+  3. «التسجيلات»: كل ما سُجّل، الأحدث أولًا، وكل نوع على لونه.
+- **الشريط السفلي**: أربعة مربعات متجاورة: بيع، العملاء، البضاعة، الصندوق. المفتوح منها ممتلئ بلونه.
+- **بقية الأقسام** في القائمة الجانبية وحدها، وما يحتاج انتباهًا على الجرس وحده. لا يتكرر شيء منها على الرئيسية.
 
-## Direction: «الدفتر»
-- الغلاف (cover): the darkest surface. It holds the navigation: the side of the laptop view, the bar of the phone, the lock.
-- الصفحة (page): one step lighter; the content lies on it.
-- الألسنة (index tabs): every section has its colour, and the open one is a tab of the cover that joins the page.
-- السطور (ruled lines): rows are ruled, not boxed. Words begin at the margin line.
-- خطّا المجموع (double rule): a final total stands on a double line, as an accountant writes it.
+لوحة اللابتوب بالترتيب نفسه: المربعان والزران في الصف الأول، ثم التسجيلات وأرقام اليوم، ثم الرسم البياني وما يحتاج متابعة.
 
-## Colour
-Neutral graphite and ivory, and seven inks of one depth. An ink says where you are or where a thing goes, never decoration.
+## الألوان: لون واحد لكل معنى
+| اللون | المعنى |
+|---|---|
+| الأزرق | الدين، والزر الأساسي |
+| الأخضر | الدفعات، وما دخل الصندوق |
+| البرتقالي | الشراء المقبوض، والبضاعة، وما ينتظر |
+| الفيروزي | الليرة السورية |
+| البنفسجي | الدولار، والعملاء |
+| الأحمر | الحذف والخطأ والمصروف وتجاوز السقف فقط |
 
-| Ink | Where |
+كل لون معرّف في `app.css`: `--c` للحروف والأيقونات، `--f1 --f` لبطاقة عليها كلام أبيض، `--g1 --g2` لمفتاح أو غلاف، `--x` للخلفيات الخفيفة. لون المحل (`data-brand`) يغيّر الشريط والأزرار الأساسية، ولا يغيّر معاني الجدول. المظهر داكن أو فاتح، وكل كلمة فيهما بمستوى WCAG AA (`tests/contrast.cjs`).
+
+## العملات
+التسجيل والدفع والأسعار والمجاميع والتقارير بالسوري والدولار فقط. ما بقي من الليرة التركية:
+- عميل عليه رصيد تركي قديم: سطر واحد في صفحته وزر «تحويل إلى دولار» بسعر يُكتب. والجرس يعدّ من بقي منهم.
+- أصناف سعرها القديم بالتركي: تُعرض بما يعادلها، وزر واحد في «البضاعة» يحوّل أسعارها كلها.
+- كشف العميل يُبقي الحركات القديمة كما كُتبت يومها. أما القوائم والتقارير فتحسبها بالدولار الذي عادلته في يومها.
+
+## الأيقونات
+صغيرة مصمتة 24 (`00-icons.js`)، وصور ملوّنة للقائمة (`00-marks.js`)، ورسومات للأماكن الفارغة (`00-art.js`). كلها من العائلة نفسها، و`tests/names.test.cjs` يتأكد أن كل اسم مطلوب مرسوم.
+
+## المقاسات والحركة
+الحروف بأسماء `--s11` إلى `--s44`، والمبلغ الكبير يصغر وحده حين يضيق مكانه ولا يُقص. أصغر زر 44 بكسل. الحركة 120 إلى 240 جزءًا من ألف من الثانية بلا ارتداد، وتتوقف لمن أوقفها من جهازه.
+
+## الكلام
+عربية فصيحة مختصرة، واسم واحد للشيء في كل مكان: دين، دفعة، شراء مقبوض، على الحساب، متوفر، قاربت النفاد، نفد، إيصال. الرسالة تقول ما حدث وما المطلوب.
+
+## سجل المراجعة للنسخة 2.2 (2027-01-01)
+صُوّرت الصفحات على 320×568 و360×640 و390×844 و412×915 بالداكن والفاتح، وعلى 1024 و1366 و1920 للابتوب.
+
+| ما ظهر في الصور | ما تغيّر |
 | --- | --- |
-| slate | the control page, settings, the selling page itself |
-| blue | customers, debts, the deferred, partners, the company's codes |
-| green | money in hand: the cash box, payments, a paid sale |
-| amber | goods and what is missing |
-| violet | the log of sales, backups |
-| cyan | reports and the exchange rate |
-| red | **only** the key that sells, what takes away (delete, cancel, expense), and what is wrong (over the limit, an error) |
+| الرئيسية فيها لافتات متحركة وبحث وتسعة أقسام، والتسجيل صغير بينها | ثلاثة أشياء فقط، والزران أكبر ما في الصفحة بعد الديون |
+| مربعا السوري والدولار بلون زرّي الدين والدفعة نفسه وبالعكس | الفيروزي للسوري والبنفسجي للدولار |
+| المقبوض أخضر مثل الدفعات | الشراء المقبوض برتقالي في كل مكان |
+| الدين أزرق في الرسم وبرتقالي في بطاقته | أزرق في الاثنين |
+| الوقت مقلوب بجانب المبلغ (ص 12:36) | 12:36 ص |
 
-Each ink has: `--c` letters, icons and the line of a picture; `--k1 --k2 --k3` three flat tints; `--f` a filled key and `--on` what is written on it;
-`--x` for washes; `--h1 --h2` the deep field of a large card; `--fo` the ring around the field being written in, which is never red.
-What is chosen is a raised neutral piece with a line of the ink at its foot: tabs, chips and the bar of the phone all say it the same way.
-
-## Icons, one hand, three levels
-One line of 1.75 px at every size (`vector-effect: non-scaling-stroke`), round joins, one ink to a picture. No gradient, no gloss, no shadow.
-1. Functional, 16 to 26 px (`00-icons.js`, 24 grid, 88 of them): navigation, lists, buttons, fields. At the head of a row it stands on a quiet tile.
-2. Feature, 34 to 68 px (`00-marks.js`, 48 grid, 20 of them): large cards, the quick keys of the home page, the figures of the control page.
-   Three flat tints: f1 what is behind or in the shade, f2 the body, f3 what is near. "i" is printed solid. "h" is an engraver's hatching, left out when small.
-3. Illustration, 100 to 190 px (`00-art.js`, 160 x 120 grid, 16 of them): empty places, on the ruled page of the ledger with its red margin line.
-A picture holds no colour of its own; `tests/names.test.cjs` checks that.
-
-## Scales
-Letters: 11 12 13 14 15 16 17 20 22 28 34 44, named --s11 to --s44; nothing else is written in the styles. A large amount and the money
-columns shrink from one of them when their place is too narrow.
-Space: even numbers only, 2 4 6 8 10 12 14 16 18 20 24 28 32. Radius: 6 8 10 12 14 18. Motion: 120 ms for what is pressed, 200 for what changes,
-up to 300 for what moves across the page; everything eases out and nothing bounces.
-
-## Words
-Plain, short, formal Arabic, one name for one thing everywhere: مقبوض / على الحساب، متوفر / قاربت النفاد / نفد، إيصال، دفعة، دين.
-A message says what happened and what to do; it does not chat.
-
-## سجل المراجعة
+## سجل المراجعة للنسخة 2.1 (قبل الشكل الحالي)
 
 ### الجولة الأولى: التكوين والهوية
 المقاسات التي صُوّرت وفُحصت: 320×568، 360×600، 360×640، 375×667، 375×812، 390×844، 412×915، 768×1024، 1024×768، 1280×600، 1366×650، 1440×900، 1920×1080.
