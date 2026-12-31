@@ -21,21 +21,39 @@ The app is a shop's ledger. Everything drawn on the screen comes from that one i
 - خطّا المجموع (double rule): a final total stands on a double line, as an accountant writes it.
 
 ## Colour
-Neutral graphite and ivory, so the seven colours of the sections stay true: red sells, blue customers, amber goods, green money in hand,
-violet the shop, cyan the figures, slate the settings. A colour says where you are or where a thing goes, never decoration.
+Neutral graphite and ivory, and seven inks of one depth. An ink says where you are or where a thing goes, never decoration.
+
+| Ink | Where |
+| --- | --- |
+| slate | the control page, settings, the selling page itself |
+| blue | customers, debts, the deferred, partners, the company's codes |
+| green | money in hand: the cash box, payments, a paid sale |
+| amber | goods and what is missing |
+| violet | the log of sales, backups |
+| cyan | reports and the exchange rate |
+| red | **only** the key that sells, what takes away (delete, cancel, expense), and what is wrong (over the limit, an error) |
+
+Each ink has: `--c` letters, icons and the line of a picture; `--k1 --k2 --k3` three flat tints; `--f` a filled key and `--on` what is written on it;
+`--x` for washes; `--h1 --h2` the deep field of a large card; `--fo` the ring around the field being written in, which is never red.
+What is chosen is a raised neutral piece with a line of the ink at its foot: tabs, chips and the bar of the phone all say it the same way.
 
 ## Icons, one hand, three levels
-1. Functional, 16 to 24 px (00-icons.js): 24 grid, 1.75 line, round joins, a 20% fill inside the shape and one solid point.
-2. Feature, 24 to 64 px (00-marks.js): 48 grid, objects without outline. Three materials: enamel (the section's colour in three depths),
-   paper, metal. Light comes from above: lighter top, thin highlight on the upper edge, deep below, a short soft shadow on the ground.
-   Brass is kept for the part a hand touches (clasp, key, knob, coin). Class "fine" is dropped at small sizes.
-3. Illustration, 80 to 160 px (00-art.js): 160 x 120 grid, the same materials, for empty places, the first screens and the lock.
+One line of 1.75 px at every size (`vector-effect: non-scaling-stroke`), round joins, one ink to a picture. No gradient, no gloss, no shadow.
+1. Functional, 16 to 26 px (`00-icons.js`, 24 grid, 88 of them): navigation, lists, buttons, fields. At the head of a row it stands on a quiet tile.
+2. Feature, 34 to 68 px (`00-marks.js`, 48 grid, 20 of them): large cards, the quick keys of the home page, the figures of the control page.
+   Three flat tints: f1 what is behind or in the shade, f2 the body, f3 what is near. "i" is printed solid. "h" is an engraver's hatching, left out when small.
+3. Illustration, 100 to 190 px (`00-art.js`, 160 x 120 grid, 16 of them): empty places, on the ruled page of the ledger with its red margin line.
+A picture holds no colour of its own; `tests/names.test.cjs` checks that.
 
 ## Scales
 Letters: 11 12 13 14 15 16 17 20 22 28 34 44, named --s11 to --s44; nothing else is written in the styles. A large amount and the money
 columns shrink from one of them when their place is too narrow.
-Space: even numbers only, 2 4 6 8 10 12 14 16 18 20 24 28 32. Radius: 8 12 14 18 22 28; inside a rounded box the inner radius is the outer one
-less the space between them. Motion: 120 ms for what is pressed, 200 for what changes, 300 for what moves across the page.
+Space: even numbers only, 2 4 6 8 10 12 14 16 18 20 24 28 32. Radius: 6 8 10 12 14 18. Motion: 120 ms for what is pressed, 200 for what changes,
+up to 300 for what moves across the page; everything eases out and nothing bounces.
+
+## Words
+Plain, short, formal Arabic, one name for one thing everywhere: مقبوض / على الحساب، متوفر / قاربت النفاد / نفد، إيصال، دفعة، دين.
+A message says what happened and what to do; it does not chat.
 
 ## سجل المراجعة
 
@@ -85,3 +103,13 @@ less the space between them. Motion: 120 ms for what is pressed, 200 for what ch
 | زر «الكاميرا شغالة» لا يفعل شيئًا | «إيقاف الكاميرا»، ويوقفها |
 
 السرعة على معالج أُبطئ أربع مرات، ومحل فيه 5000 صنف و300 بيعة يوميًا: من آخر رقم في الباركود إلى ظهور الصنف على الفاتورة 22 إلى 26 م.ث، وإتمام البيع 82 م.ث.
+
+### الجولة الرابعة: الجدية (2026-12-31)
+| ما ظهر في الصور | ما تغيّر |
+| --- | --- |
+| الأيقونات الملوّنة اللامعة (متجر بمظلة، أشخاص، علب، مفاتيح) تعطي شكل لعبة | حُذفت كلها. رسم خطّي واحد بسماكة واحدة، بحبر واحد لكل قسم وثلاث درجات مسطّحة |
+| الأحمر مستعمل للبيع وللتنبيه وللتركيز على الحقول معًا | الأحمر لزر البيع وللحذف والتحذير فقط، وحلقة التركيز لا تكون حمراء أبدًا |
+| الأصناف المختارة تتلوّن كاملة، وأيقونة صندوق مكررة أمام كل صنف | إطار بلون القسم مع العدد، ولسان صغير بلون القسم على حافة السطر |
+| تدرجات ولمعان على الأزرار، وحركات ارتداد | أزرار مسطّحة، زوايا أصغر، وحركة قصيرة بلا ارتداد |
+| فم الطابعة وسقوط الورقة | ورقة الفاتورة وحدها، وتُرفع بهدوء عند إتمام البيع |
+| كلام عامي داخل التطبيق | عربية فصيحة مختصرة في كل الشاشات والرسائل |
