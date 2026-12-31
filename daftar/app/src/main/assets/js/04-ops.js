@@ -201,12 +201,12 @@ function setRates(v) {
   Object.assign(r, { updatedAt: U.nowIso(), source: 'إدخال يدوي', manual: true }); S.data.settings.autoRates = false; done('تثبيت سعر الصرف', rateLine(), 'rate'); return { ok: true };
 }
 /* The rates in one short line: what a person checks after setting them. */
-const rateLine = () => ['SYP', 'TRY'].filter((c) => S.hasRate(c)).map((c) => U.moneyText(c, S.rate(c))).join(' و ') + ' للدولار';
+const rateLine = () => (S.hasRate('SYP') ? U.moneyText('SYP', S.rate('SYP')) + ' للدولار' : 'غير مسجّل');
 function unlockRate() { Object.assign(S.data.rates, { manual: false, source: 'آخر سعر محفوظ' }); S.data.settings.autoRates = true; done('إلغاء تثبيت سعر الصرف', '', 'rate'); return { ok: true }; }
 /* A line about a rate that is not known is left out of the message. */
 function rateMessage() {
   const r = S.data.rates, v = { USD_SYP: r.usdSyp, USD_TRY: r.usdTry, TRY_SYP: U.num(r.usdTry) > 0 ? U.num(r.usdSyp) / r.usdTry : 0 }, line = (l) => l.replace(/\{(USD_SYP|USD_TRY|TRY_SYP)\}/g, (_x, k) => U.qty(v[k]));
-  const t = String(S.data.settings.rateTemplate || '').trim() || S.base().settings.rateTemplate, known = (l) => !/\{(USD_SYP|USD_TRY|TRY_SYP)\}/.test(l) || [...l.matchAll(/\{(USD_SYP|USD_TRY|TRY_SYP)\}/g)].every((m) => U.num(v[m[1]]) > 0);
+  const t = String(S.data.settings.rateTemplate || '').trim() || S.base().settings.rateTemplate, known = (l) => !/\{(USD_SYP|USD_TRY|TRY_SYP)\}/.test(l) || [...l.matchAll(/\{(USD_SYP|USD_TRY|TRY_SYP)\}/g)].every((m) => m[1] === 'USD_SYP' && U.num(v.USD_SYP) > 0);
   return t.split('\n').filter(known).map(line).join('\n').replaceAll('{SHOP}', S.data.shop.name).replaceAll('{TIME}', r.updatedAt ? U.dmy(r.updatedAt) + ' ' + U.time(r.updatedAt) : 'غير محدث');
 }
 function saveShop(d) {
@@ -227,10 +227,18 @@ function fxLocal(id, q, key, auth) {
   if (!S.flush()) { S.data.entries = S.data.entries.filter((e) => !rows.includes(e)); L.changed(id); L.compat(id); S.touch(); return no('تعذر الحفظ على هذا الجهاز، ولم يتغيّر الرصيد.'); }
   done('تحويل رصيد', c.name + ' — ' + U.moneyText('TRY', q.amount) + ' ← ' + U.moneyText('USD', q.usd), 'conversion'); return { ok: true, usd: q.usd };
 }
+/* Prices of goods that are still in liras, all at once: into pounds or dollars at the rate that was written. */
+const tryGoods = () => S.data.products.filter((p) => p.active !== false && (p.currency === 'TRY' || (U.num(p.cost) > 0 && p.costCur === 'TRY')));
+function goodsFx(rate, into) {
+  const r = U.num(rate); if (!(r > 0)) return no('اكتب سعر الدولار.'); if (!S.storeOwner()) return no('أسعار البضاعة يعدلها صاحب المحل.'); if (into === 'SYP' && !S.hasRate('SYP')) return no('سجّل سعر الدولار بالسوري أولًا.', { needRate: 'SYP' });
+  const a = tryGoods(), one = (v) => { const usd = U.num(v) / r; return into === 'SYP' ? Math.max(1, Math.round(usd * S.rate('SYP'))) : Math.max(.01, U.round2(usd)); };
+  for (const p of a) { if (p.currency === 'TRY') { if (U.num(p.cost) > 0 && !p.costCur) p.costCur = 'TRY'; p.price = one(p.price); p.currency = into; } if (p.costCur === 'TRY') { if (U.num(p.cost) > 0) p.cost = one(p.cost); p.costCur = into; } mark(p); }
+  D.goods?.changed(); done('تحويل أسعار البضاعة', U.count(a.length, 'صنف واحد', 'صنفان', 'أصناف', 'صنفًا'), 'product-edit'); return { ok: true, n: a.length };
+}
 /* What the customer reads: his balance, in plain words. */
 function balanceMessage(c) {
   const d = L.of(c.id).due, parts = U.CURS.filter((k) => d[k] > 0).map((k) => U.moneyText(k, d[k]));
   return parts.length ? 'مرحبًا ' + c.name + '،\nرصيدك لدى ' + S.data.shop.name + ' حتى ' + U.dmy(new Date()) + ' هو ' + parts.join(' و ') + '.\nشكرًا لتعاملك معنا.' : 'مرحبًا ' + c.name + '،\nلا يوجد عليك أي رصيد لدى ' + S.data.shop.name + '. شكرًا لتعاملك معنا.';
 }
-D.ops = { stampNow, client, entry, addClient, editClient, deleteClient, usualLimit, addPurchase, editPurchase, canRemove, removePurchase, reversePayment, product, byBarcode, addProduct, editProduct, showProduct, invoice, invoiceByRemote, totalsOf, addInvoice, voidInvoice, dropInvoice, addDeferred, removeDeferred, addShortage, setShortage, removeShortage, clearBought, setRates, rateLine, unlockRate, rateMessage, fxQuote, fxLocal, amounts, saveShop, balanceMessage, mark, done };
+D.ops = { stampNow, client, entry, addClient, editClient, deleteClient, usualLimit, addPurchase, editPurchase, canRemove, removePurchase, reversePayment, product, byBarcode, addProduct, editProduct, showProduct, invoice, invoiceByRemote, totalsOf, addInvoice, voidInvoice, dropInvoice, addDeferred, removeDeferred, addShortage, setShortage, removeShortage, clearBought, setRates, rateLine, unlockRate, rateMessage, fxQuote, fxLocal, tryGoods, goodsFx, amounts, saveShop, balanceMessage, mark, done };
 })();

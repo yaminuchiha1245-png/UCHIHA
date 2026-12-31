@@ -52,7 +52,8 @@ jobs:
           node tests/contrast.cjs 1366x768
           node tests/contrast.cjs 390x844
           node tests/contrast.cjs 390x844 light
-          node preview/build.cjs
+          mkdir -p ../out/preview
+          node preview/build.cjs ../out/preview/index.html
           node tests/preview.test.cjs
 
       - name: Keep the pictures when something failed

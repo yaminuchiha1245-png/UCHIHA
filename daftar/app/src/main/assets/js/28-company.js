@@ -2,7 +2,7 @@
 (function () {
 'use strict';
 const D = window.Daftar, U = D.util, UI = D.ui, P = D.parts, SV = D.service, N = D.native, esc = U.esc;
-const { ico, ib, btn, fld, list, note } = UI;
+const { ico, ib, btn, fld, note } = UI;
 const topSheet = () => UI.sheets[UI.sheets.length - 1];
 const st = (l) => (!l.active ? ['موقوف', 'badt', 'bad'] : l.expires_at && Date.parse(l.expires_at) < Date.now() ? ['منتهي', 'waitt', 'wait'] : l.activated_at ? ['مستخدم', 'go', 'good'] : ['جديد', 'link', 'blue']);
 async function load(pg, more) { const s = pg.s, q = s.q; s.err = ''; s.busy = true; const r = await SV.call('owner_list', { search: q.slice(0, 120), offset: more ? s.a.length : 0 }); if (s.q !== q) return; s.busy = false; if (r.ok) { s.a = more ? [...s.a, ...(r.licenses || [])] : r.licenses || []; s.full = (r.licenses || []).length < 100; } else s.err = SV.errorText(r); UI.refresh(); }

@@ -101,8 +101,12 @@
 .kpi{position:relative;min-width:0;padding:14px 16px 13px;border-radius:18px;text-align:right;display:grid;gap:5px;grid-template-rows:auto 1fr auto;color:#fff;background:linear-gradient(200deg,var(--f1),var(--f) 85%);box-shadow:inset 0 1px 0 rgba(255,255,255,.28),0 14px 24px -16px rgba(16,24,40,.6);transition:transform var(--fast) var(--out),filter var(--mid)}.kpi:active{transform:scale(.985)}
 .kt{display:flex;align-items:center;gap:10px;font-size:var(--s15)}.kt i{width:34px;height:34px;border-radius:50%;display:grid;place-items:center;background:rgba(255,255,255,.2);flex:none}.kt .ic{width:19px;height:19px}
 .kv{display:flex;flex-wrap:wrap;align-items:baseline;gap:0 12px;font-size:var(--s27);line-height:1.35;min-height:36px}.kv .second{font-size:var(--s17)}.kv .amt i{color:inherit}.kpi .go,.kpi .badt{color:#fff}
-.kpi small{color:#fff;font-size:var(--s13);font-weight:600;line-height:1.6;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.kpi small .amt i{color:inherit}
+.kpi small{color:#fff;font-size:var(--s13);font-weight:600;line-height:1.6}.kpi small .amt i{color:inherit}
 .g2{display:grid;grid-template-columns:minmax(0,16fr) minmax(0,9fr);gap:16px}
+.kpis .bigk{min-height:0;border-radius:18px;grid-auto-flow:column;justify-content:center;gap:14px}.kpis .bigk .ic{width:38px;height:38px}.desk .bigk:hover{filter:brightness(1.1)}
+.recp .ph .seg{width:min(360px,60%)}.recp .rls{padding:0 14px 14px;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 10px}.desk .rl:hover{background:rgba(var(--x),.2)}
+.daycol{display:grid;align-content:start;gap:16px;min-width:0}.tfs{display:grid;padding:0 6px 8px}.tf1{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:54px;padding:6px 12px;border-radius:12px;position:relative}.tf1>span{color:var(--t2);font-weight:600;font-size:var(--s14)}.tf1>b{font-size:var(--s16);font-weight:800;display:flex;flex-wrap:wrap;justify-content:flex-end;gap:0 12px}.tf1+.tf1::before{content:"";position:absolute;top:0;right:12px;left:12px;height:1px;background:var(--rule)}.desk .tf1:hover{background:var(--up)}
+.g3.two2{grid-template-columns:repeat(2,minmax(0,1fr))}
 .g3{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,4fr) minmax(0,3.4fr);gap:16px;align-items:start}.g3.even{grid-template-columns:repeat(3,minmax(0,1fr))}
 .pan{display:flex;flex-direction:column;min-width:0;overflow:hidden}
 .ph{display:flex;align-items:center;gap:10px;min-height:58px;padding:10px 18px 6px;flex:none}.ph h2{flex:1;min-width:0;font-size:var(--s17);line-height:1.5;white-space:nowrap}.ph h2 small{font-weight:600;margin-right:8px}
@@ -228,7 +232,7 @@
 /* ---- a tablet held upright ---- */
 .d-xs{--pad:18px}.d-xs .wt,.d-xs .dayst{--px:12px;--gx:8px}
 .d-xs .bar{padding-inline:18px}.d-xs .bar .ttl{font-size:var(--s20)}.d-xs .dash{padding:0 18px 24px}.d-xs .kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.d-xs .find kbd{display:none}
-.d-xs .g2,.d-xs .g3,.d-xs .g3.even{grid-template-columns:minmax(0,1fr)}.d-xs .g3:not(.even)>:first-child{grid-row:auto}.d-xs .rows.cols{grid-template-columns:minmax(0,1fr)}
+.d-xs .g2,.d-xs .g3,.d-xs .g3.even{grid-template-columns:minmax(0,1fr)}.d-xs .g3:not(.even)>:first-child{grid-row:auto}.d-xs .rows.cols,.d-xs .recp .rls,.d-xs .g3.two2{grid-template-columns:minmax(0,1fr)}
 .d-xs .hub{padding:0 18px 12px;gap:6px}.d-xs .hub .chip:not([aria-pressed=true]) .pic{display:none}
 .d-xs .pos{grid-template-columns:minmax(0,1fr) 330px;gap:12px;padding:14px 14px}.d-xs .till{--vw:330px}.d-xs .ptop{flex-wrap:wrap}.d-xs .ptop .fld{flex:1 1 100%}.d-xs .ptop>.sq:first-child+.fld{flex-basis:60%}.d-xs .ptop .btn{flex:1}.d-xs .tiles{grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:10px}.d-xs .till .it{grid-template-columns:minmax(0,1fr) auto minmax(56px,auto);gap:6px;padding-inline:8px}.d-xs .till .qt{grid-template-columns:32px minmax(26px,auto) 32px}.d-xs .given{grid-template-columns:minmax(0,1fr) minmax(134px,auto)}.d-xs .given .fld{padding:0 14px}.d-xs .back1{padding:0 12px}.d-xs .till .pay2 .btn{font-size:var(--s15)}.d-xs .pos kbd{display:none}
 .d-xs .split{grid-template-columns:262px minmax(0,1fr);padding:0 18px 18px;gap:12px}.d-xs .ltools .seg button{font-size:var(--s13)}

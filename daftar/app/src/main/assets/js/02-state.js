@@ -12,12 +12,12 @@ function base() {
     rates: { usdTry: 0, usdSyp: 0, trySyp: 0, updatedAt: null, source: 'غير محدد', manual: false },
     accounts: [], activeAccountId: null, clients: [], entries: [], deferred: [], shortages: [], products: [], invoices: [],
     settings: { look: 'dark', brand: 'blue', autoRates: true, rateRefreshHours: 8, rateAlertTry: 0.25, requireBiometricPayment: true, requireBiometricPurchase: false,
-      rateTemplate: 'سعر الصرف — {SHOP}\n1 دولار = {USD_SYP} ليرة سورية\n1 دولار = {USD_TRY} ليرة تركية\nآخر تحديث: {TIME}', rateAlertSyp: 0, tryPurchases: false, lockMinutes: 5, clientSort: 'pinned_name' },
+      rateTemplate: 'سعر الصرف — {SHOP}\n1 دولار = {USD_SYP} ليرة سورية\nآخر تحديث: {TIME}', rateAlertSyp: 0, lockMinutes: 5, clientSort: 'pinned_name' },
     audit: []
   };
 }
 /* Rate messages earlier versions came with. A shop that never changed its text gets the new one, with the Syrian rate in it. */
-const OLD_RATE_TEXT = /^(💱 (سعر|أسعار) الصرف — \{SHOP\}\n🇺🇸 1 USD = \{USD_TRY\} TRY\n(🇺🇸 1 USD = \{USD_SYP\} SYP\n)?(🇹🇷 1 TRY = \{TRY_SYP\} SYP\n)?🕐 آخر تحديث: \{TIME\}|سعر الصرف — \{SHOP\}\n1 دولار = \{USD_TRY\} ليرة تركية\nآخر تحديث: \{TIME\})$/;
+const OLD_RATE_TEXT = /^(💱 (سعر|أسعار) الصرف — \{SHOP\}\n🇺🇸 1 USD = \{USD_TRY\} TRY\n(🇺🇸 1 USD = \{USD_SYP\} SYP\n)?(🇹🇷 1 TRY = \{TRY_SYP\} SYP\n)?🕐 آخر تحديث: \{TIME\}|سعر الصرف — \{SHOP\}\n(1 دولار = \{USD_SYP\} ليرة سورية\n)?1 دولار = \{USD_TRY\} ليرة تركية\nآخر تحديث: \{TIME\})$/;
 /* A file we did not write, or one that is damaged, must never replace the book. */
 function valid(v) {
   if (!v || typeof v !== 'object' || Array.isArray(v) || v.__read_error) return false;
@@ -133,15 +133,17 @@ const storeOwner = () => !!account() && (!linked() || (member() ? member().role 
 /* Pounds or liras for one dollar. */
 const rate = (cur) => (cur === 'USD' ? 1 : U.num(cur === 'SYP' ? S.data.rates?.usdSyp : S.data.rates?.usdTry));
 const hasRate = (cur) => rate(cur) > 0;
-/* What a new purchase can be written in. The Turkish lira only where the shop asked for it: its old balances are paid or turned into dollars. */
-const buyCurs = () => (S.data.settings.tryPurchases ? U.CURS : ['SYP', 'USD']);
 /* An amount in all three. r: the rates of another day, { usdTry, usdSyp }. Null when the rate it needs is missing. */
 function convert(amount, cur, r) {
   const a = U.num(amount), k = r || S.data.rates || {}, t = U.num(k.usdTry), p = U.num(k.usdSyp), d = cur === 'USD' ? 1 : cur === 'SYP' ? p : t; if (!(a > 0) || !(d > 0)) return null;
   const usd = a / d; return { usd: U.round2(usd), try: U.round2(cur === 'TRY' ? a : usd * t), syp: U.round2(cur === 'SYP' ? a : usd * p) };
 }
 
+/* The Turkish lira is written no more. A price or a sum that still stands in it, in the money of today: pounds, or dollars without a rate for
+   the pound. Null when nobody knows what a dollar was in liras. Anything else comes back as it is. */
+const past = (amount, cur) => { if (cur !== 'TRY') return { amount: U.num(amount), cur }; const v = convert(amount, 'TRY'); return v && (hasRate('SYP') ? { amount: Math.max(1, Math.round(v.syp)), cur: 'SYP' } : { amount: v.usd, cur: 'USD' }); };
+
 document.addEventListener('visibilitychange', () => { if (document.hidden) flush(); });
 window.addEventListener('pagehide', flush);
-Object.assign(S, { STORAGE_KEY, base, valid, normalize, load, touch, flush, audit, onChange: (f) => listeners.push(f), currentAccount: account, listedAccount: listed, pinHash, checkPin, pinWait, setPin, linked, member, can, storeOwner, rate, hasRate, buyCurs, convert, native });
+Object.assign(S, { STORAGE_KEY, base, valid, normalize, load, touch, flush, audit, onChange: (f) => listeners.push(f), currentAccount: account, listedAccount: listed, pinHash, checkPin, pinWait, setPin, linked, member, can, storeOwner, rate, hasRate, past, convert, native });
 })();

@@ -2,31 +2,36 @@
 #splash{position:fixed;inset:0;background:var(--page);z-index:90}
 .wrap{white-space:normal!important}
 
-/* ---- home: the banners, the line of what asks for a look, the search, and the sections ---- */
-.bans{display:grid;gap:9px}
-.banr{display:flex;gap:10px;overflow:auto hidden;scroll-snap-type:x mandatory;scrollbar-width:none;border-radius:var(--r4)}.banr::-webkit-scrollbar{display:none}
-.bn{position:relative;flex:0 0 100%;scroll-snap-align:center;min-height:166px;border-radius:var(--r4);padding:15px 16px 14px;display:grid;align-content:space-between;color:#fff;overflow:hidden;background:linear-gradient(105deg,var(--brand3),var(--brand2) 48%,var(--brand))}
+/* ---- the banner of a page that has one thing to say: where the shared shop stands ---- */
 /* The thing itself, large and white, in two rings. */
+.bn{position:relative;flex:0 0 100%;scroll-snap-align:center;min-height:166px;border-radius:var(--r4);padding:15px 16px 14px;display:grid;align-content:space-between;color:#fff;overflow:hidden;background:linear-gradient(105deg,var(--brand3),var(--brand2) 48%,var(--brand))}
 .bn>i,.hero>.hp{position:absolute;left:-26px;top:50%;width:176px;height:176px;margin-top:-88px;border-radius:50%;display:grid;place-items:center;background:rgba(255,255,255,.07);box-shadow:inset 0 0 0 26px rgba(255,255,255,.035),0 0 0 30px rgba(255,255,255,.03);pointer-events:none}
 .bn>i .ic,.hero>.hp .ic{width:74px;height:74px;color:rgba(255,255,255,.95)}
 .bn small{color:#fff;font-size:var(--s14);font-weight:700}
 .bn>b{display:flex;flex-wrap:wrap;gap:0 14px;align-items:baseline;line-height:1.36;padding-left:118px;font-size:min(30px,calc((var(--vw) - 178px)/(var(--l,7)*.58*var(--zoom,1))))}.bn>b .amt:first-child{flex:0 0 100%}.bn .second{font-size:.66em}
 .bn>span{display:flex;align-items:center;gap:10px;position:relative}.bn em{font-style:normal;font-size:var(--s13);font-weight:600;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .bn button{height:34px;border-radius:17px;padding:0 15px;background:#fff;color:#16244A;font-size:var(--s13);font-weight:800;white-space:nowrap;position:relative;flex:none}.bn button::after{content:"";position:absolute;inset:-6px}.bn button:active{background:#E6EBF7}
-.bdots{display:flex;justify-content:center;gap:7px}.bdots i{width:7px;height:7px;border-radius:4px;background:var(--edge);transition:width var(--mid) var(--out),background-color var(--mid)}.bdots i.on{width:20px;background:var(--brand)}
-/* A grey line one sees through, square, closed on both sides by the colour of the shop. */
-/* The second thing falls to a line that is not seen when there is no room for it beside the first. */
-.tick{display:flex;flex-wrap:wrap;align-content:flex-start;justify-content:center;column-gap:10px;width:100%;height:42px;padding:0 12px;border:solid var(--brand);border-width:0 3px;background:var(--veil);font-size:var(--s14);font-weight:700;overflow:hidden}.tick span{display:flex;align-items:center;gap:10px;height:42px;max-width:100%;white-space:nowrap}.tick .ic{width:12px;height:12px;color:var(--bt)}.tick:active{background:var(--up)}
-.fld.big1{min-height:54px;border-radius:27px;box-shadow:var(--lift1);border-color:var(--rule)}
-.scts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px 12px}
-.sct{display:grid;gap:8px;text-align:center;min-width:0;transition:transform var(--fast) var(--out)}.sct:active{transform:scale(.96)}
-.sct b{font-size:var(--s14);line-height:1.4;overflow-wrap:anywhere}
-.cv{position:relative;display:grid;place-items:center;height:0;padding:0 0 88%;border-radius:var(--r4);background:repeating-radial-gradient(circle at 50% 46%,transparent 0 12px,rgba(255,255,255,.055) 12px 13px),radial-gradient(circle at 50% 42%,var(--brand),var(--brand2) 46%,var(--brand3) 92%)}
-.cv>i{position:absolute;top:50%;left:50%;width:56%;padding-bottom:56%;transform:translate(-50%,-50%);border-radius:50%;background:linear-gradient(150deg,var(--g1),var(--g2));box-shadow:0 0 0 3px #fff,0 8px 18px rgba(0,0,0,.35)}
-.cv>i .ic{position:absolute;inset:23%;width:54%;height:54%;color:#fff}
-/* What waits there, on the corner of the cover. */
-.cv em{position:absolute;top:-6px;left:-5px;max-width:94%;min-width:24px;height:24px;padding:0 7px;border-radius:12px;background:#D32F2F;box-shadow:0 0 0 2.5px var(--page);color:#fff;font-style:normal;font-size:var(--s12);font-weight:800;line-height:24px;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.cv em.good{background:#15803D}.cv em.wait{background:#9A5200}
-.rec2 .btn{min-height:54px;border-radius:27px}
+/* ---- home: what people owe in two squares, the two large keys, and the records on the colour of their kind ---- */
+.owebox{padding:12px;display:grid;gap:11px}
+.oweh{display:flex;align-items:center;gap:8px;width:100%;min-height:30px;padding:0 4px;text-align:right}.oweh b{font-size:var(--s16)}.oweh small{margin-right:auto;font-size:var(--s13);font-weight:600;color:var(--t2)}.oweh .ic{width:18px;height:18px;color:var(--t3)}
+.oweh{position:relative}.oweh::after{content:"";position:absolute;inset:-8px 0}
+.owebox .cts{--cw:calc((var(--vw) - 24px - 26px - 10px)/2 - 18px)}
+.owebox .ct{min-height:104px;border-radius:18px;padding:12px 8px}.owebox .ct b{font-size:min(var(--s27),calc(var(--cw)/(var(--l,6)*.6*var(--zoom,1))))}.owebox .ct small{font-size:var(--s14)}
+.keys2{gap:12px}
+.bigk{display:grid;align-content:center;justify-items:center;gap:9px;min-height:132px;border-radius:24px;color:#fff;background:linear-gradient(200deg,var(--g1),var(--g2) 88%);box-shadow:inset 0 1px 0 rgba(255,255,255,.28),0 16px 26px -18px rgba(16,24,40,.7);transition:transform var(--fast) var(--out)}
+.bigk .ic{width:46px;height:46px}.bigk b{font-size:var(--s20);font-weight:800;line-height:1.35}.bigk:active{transform:scale(.97)}
+.recbox{padding:12px;display:grid;gap:11px;grid-template-columns:minmax(0,1fr)}
+.rech{display:flex;align-items:center;justify-content:space-between;padding:0 4px}.rech h2{font-size:var(--s18);font-weight:800}
+.kd{display:inline-block;width:10px;height:10px;border-radius:50%;background:var(--c);margin-left:6px}
+.rls{display:grid;gap:8px;grid-template-columns:minmax(0,1fr)}
+.rl{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:11px;width:100%;min-height:66px;padding:9px 12px 9px 14px;border-radius:16px;text-align:right;background:rgba(var(--x),.13);border-right:5px solid var(--c);transition:background-color var(--fast),transform var(--fast) var(--out)}
+.rl:active{transform:scale(.985);background:rgba(var(--x),.22)}
+.rl>i{width:40px;height:40px;border-radius:13px;display:grid;place-items:center;color:#fff;background:linear-gradient(200deg,var(--f1),var(--f))}.rl>i .ic{width:23px;height:23px}
+.rl .tx{display:grid;gap:1px;min-width:0}.rl .tx>*{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.rl .tx b{font-size:var(--s16);font-weight:800;line-height:1.5}.rl small{font-size:var(--s13);font-weight:600;color:var(--t2);line-height:1.5}
+.rl .mn{direction:rtl;display:grid;justify-items:end;font-size:var(--s16);font-weight:800;color:var(--t1)}
+.rl.gone{opacity:.62}.rl.gone .mn .amt{text-decoration:line-through}.rl.fresh{animation:comeup .24s var(--out)}
+.lira{display:flex;align-items:center;gap:12px;padding:12px 14px}.lira .tx{display:grid;gap:1px;margin-left:auto}.lira small{font-size:var(--s13);font-weight:600;color:var(--t2)}.lira .tx b{font-size:var(--s18)}.lira .btn{width:auto;padding-inline:16px;flex:none}
+.strips>.row.kin{border-right:5px solid var(--c)}
 .dimm{opacity:.5}.gone .tx>b{color:var(--t3);text-decoration:line-through}
 
 /* ---- the banner at the head of a page ---- */
@@ -244,7 +249,7 @@ button.cust:active{background:var(--up)}
 .h-mid{--toph:54px}.h-mid .hb,.h-mid .hrate,.h-mid .hshop{height:42px}.h-mid .bar{min-height:46px;padding-top:6px}.h-mid .bar .ttl{font-size:var(--s20)}
 .h-mid .val{--top:38px;height:46px}.h-mid .recb{gap:8px}.h-mid .keys{gap:7px}.h-mid .cust{min-height:58px;padding-block:6px}
 .h-mid .ltop{min-height:180px;padding:6px 0 30px;gap:0}.h-mid #gate::before{height:calc(var(--sat) + 180px)}.h-mid .mark{width:66px;height:66px;border-radius:20px}.h-mid .ltop h1{margin-top:6px;font-size:var(--s20)}.h-mid .whois{min-height:58px;padding-block:7px;margin-bottom:6px}.h-mid .lmid{min-height:54px}.h-mid .lmid .err{margin-top:4px}
-.h-mid .bn{min-height:150px}
+.h-mid .bn{min-height:150px}.h-mid .bigk{min-height:112px;gap:6px}.h-mid .bigk .ic{width:40px;height:40px}.h-mid .owebox .ct{min-height:86px}.h-mid{--navh:82px}.h-mid #nav .ic{width:27px;height:27px}
 .h-mid .sh .keys{min-height:196px}.h-mid .sh .shf{padding-top:10px}.h-mid .sh .amtbox{padding-block:8px}.h-mid .sh .amtbox>small{display:none}.h-short .sh .chips[data-k=w]{display:none}.h-short .shw:not(.side) .shh{padding-top:4px}.h-short .sh .shf{padding-top:8px;padding-bottom:10px}.h-short .sh .keys{min-height:170px}
 .h-mid .cam{height:120px}.h-mid .pay2 .btn{min-height:50px}.h-mid .sumb{font-size:var(--s23)}
 /* A 360x640 phone leaves about 570px once its own bars are taken off: the save key must still be on screen. */
@@ -254,8 +259,8 @@ button.cust:active{background:var(--up)}
 .h-mid .gbox>.art{width:66px;height:66px}
 .h-short .gbox>.mark{display:block;width:56px;height:56px;border-radius:17px}
 .h-short .cam{height:96px}.h-short .tcov{height:64px}.h-short .foot{padding-top:7px;padding-bottom:calc(8px + var(--sab))}.h-short .nline{margin-bottom:6px}.h-short .nline .fld,.h-short .pill{min-height:42px}.h-short .nline .fld input{min-height:38px}.h-short .total{padding-bottom:7px;min-height:36px}.h-short .pay2 .btn{min-height:46px}
-.h-short .bn{min-height:138px;padding-block:11px}.h-short .bn>i{width:150px;height:150px;margin-top:-75px}.h-short .bn>i .ic{width:62px;height:62px}
-@media (max-width:374px){:root{--pad:10px}.bn>b{padding-left:104px}.bn>i{left:-40px}.three .btn{font-size:var(--s13)}.ch{gap:8px}.it{gap:8px;padding-inline:12px}.qt{grid-template-columns:34px minmax(28px,auto) 34px}.scts{gap:14px 9px}.sct b{font-size:var(--s13)}.seg button{font-size:var(--s13)}.row{gap:10px;padding-inline:12px}.hrate{padding:0 2px}}
+.h-short .bn{min-height:138px;padding-block:11px}.h-short .bigk{min-height:92px;border-radius:20px}.h-short .bigk .ic{width:34px;height:34px}.h-short .bigk b{font-size:var(--s18)}.h-short .owebox .ct{min-height:74px}.h-short{--navh:72px}.h-short #nav>div{padding-block:7px}.h-short #nav button{border-radius:15px;gap:0}.h-short #nav .ic{width:25px;height:25px}
+@media (max-width:374px){:root{--pad:10px}.three .btn{font-size:var(--s13)}.ch{gap:8px}.it{gap:8px;padding-inline:12px}.qt{grid-template-columns:34px minmax(28px,auto) 34px}.seg button{font-size:var(--s13)}.row{gap:10px;padding-inline:12px}.hrate{padding:0 2px}}
 @media (max-width:349px){.bar .btn.sm .ic{display:none}.seg.cur2 button{min-width:42px}.btn{font-size:var(--s14);gap:6px;padding-inline:12px}.sumb{font-size:var(--s23)}.facts div{font-size:var(--s14)}.hshop b{display:none}.bn em{display:none}.ct small{font-size:var(--s12)}}
 /* A window wider than a phone that is not in the laptop view: one column in the middle. */
 @media (min-width:640px){html:not(.desk) #app,html:not(.desk) #sheets .shw,html:not(.desk) #gate{max-width:560px;margin-inline:auto}html:not(.desk) #toast{max-width:532px;margin-inline:auto}}

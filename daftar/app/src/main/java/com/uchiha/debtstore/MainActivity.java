@@ -125,7 +125,6 @@ public class MainActivity extends Activity {
         getWindow().setNavigationBarColor(Color.TRANSPARENT);
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) getWindow().setNavigationBarContrastEnforced(false);
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) getWindow().setDecorFitsSystemWindows(false);
-        bars();
         FrameLayout root = new FrameLayout(this);
         root.setBackgroundColor(light ? LIGHT : DARK);
         web = pages();
@@ -193,6 +192,7 @@ public class MainActivity extends Activity {
     @SuppressWarnings("deprecation") // the older call serves Android 8 to 10
     private void bars() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            getWindow().getDecorView(); // before the window has its frame, asking for its bars stops the app
             WindowInsetsController bars = getWindow().getInsetsController();
             if (bars == null) return;
             bars.setSystemBarsBehavior(WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);

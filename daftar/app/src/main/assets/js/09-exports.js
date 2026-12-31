@@ -86,7 +86,7 @@ X.statement = (id) => {
 };
 function draw(c, lines, rate, partial) {
   const l = L.of(c.id), buy = L.blank(), paid = L.blank(), other = ['SYP', 'TRY'].filter((k) => l.due[k] > 0), all = other.length && other.every((k) => rate[k] > 0) ? U.round2(other.reduce((t, k) => t + l.due[k] / rate[k], l.due.USD)) : 0;
-  let skipped = 0; for (const x of lines) { if (x.status !== 'ok') { skipped++; continue; } if (L.isFx(x.e)) continue; const t = x.e.type === 'payment' ? paid : buy; t[x.cur] = U.round2(t[x.cur] + x.amt / 100); }
+  let skipped = 0; for (const x of lines) { if (x.status !== 'ok') { skipped++; continue; } const fx = L.isFx(x.e); /* Once nothing is owed in liras the sums are in pounds and dollars: what was turned into dollars stands with the debts. */ if (l.due.TRY > 0 ? fx : x.cur === 'TRY') continue; const t = x.e.type === 'payment' ? paid : buy; t[x.cur] = U.round2(t[x.cur] + x.amt / 100); }
   const two = (b) => { const a = U.CURS.filter((k) => b[k]).map((k) => m(k, b[k])); return a.length ? a : [m(L.mainCurrency(), 0)]; }, more = (Math.max(two(buy).length, two(paid).length, two(l.due).length) - 1) * 21;
   return make('كشف ' + c.name + ' ' + U.today(), 'كشف حساب ' + c.name, (d) => {
     d.head('كشف حساب'); d.text(c.name, W - M, d.y + 6, { size: 16, w: 600, max: 330 }); d.text([tel(c.phone), c.address].filter(Boolean).join('، '), W - M, d.y + 25, { size: 10.5, color: C.soft, max: 330 }); d.text('من ' + U.dmy(U.entryDate(lines[0].e)) + ' إلى ' + U.dmy(new Date()), M, d.y + 6, { size: 10.5, color: C.soft, align: 'left' }); d.text(U.nOps(lines.length) + (partial ? ' منذ آخر تسديد كامل' : ''), M, d.y + 25, { size: 10, color: C.soft, align: 'left' }); d.y += 42;

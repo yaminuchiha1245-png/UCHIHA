@@ -61,6 +61,13 @@ function changed(id) {
 }
 function totals() { const t = blank(); for (const c of S.data.clients) { const d = of(c.id).due; for (const k of U.CURS) t[k] += U.cents(d[k]); } return each((c) => t[c] / 100); }
 const owes = (d) => U.CURS.some((c) => d[c] > 0);
+/* A balance as the pages show it: pounds and dollars. Liras from before stand apart, until they are turned into dollars on the customer's page. */
+const live = (d) => ({ SYP: d.SYP || 0, USD: d.USD || 0 });
+/* Everything written on a customer and everything he paid, in pounds and dollars. What was turned from liras counts as written in dollars, so
+   the one less the other is always what he owes. */
+const sides = (l) => ({ paid: live(l.paid), buy: { SYP: U.round2(l.due.SYP + l.paid.SYP), USD: U.round2(l.due.USD + l.paid.USD) } });
+/* An amount of a past day for sums and reports: liras count as the dollars they were worth when they were written. */
+const sum1 = (cur, amount, usd) => (cur !== 'TRY' ? [cur, U.num(amount)] : ['USD', U.round2(U.num(usd) || (S.rate('TRY') > 0 ? U.num(amount) / S.rate('TRY') : 0))]);
 /* Everything in dollars at today's rates. A currency without a rate is left out. */
 const toUsd = (b) => U.round2(U.CURS.reduce((t, c) => t + (b[c] && S.rate(c) > 0 ? b[c] / S.rate(c) : 0), 0));
 
@@ -94,12 +101,12 @@ function counted() {
   return S.data.entries.filter((e) => !bad.has(e.id) && !isFx(e) && !e.archived);
 }
 const describe = (e) => (isFx(e) ? 'تحويل رصيد تركي إلى دولار' : e.description) || (e.type === 'payment' ? 'دفعة' : e.type === 'opening' ? 'رصيد افتتاحي' : 'شراء');
-/* What a new purchase opens on: the pound, unless this shop writes mostly in dollars, or still in liras where that is allowed. */
+/* What a new purchase opens on: the pound, unless this shop writes mostly in dollars. */
 let mainCur = null;
 function mainCurrency() {
   if (mainCur) return mainCur; const a = S.data.entries.slice(-300), n = blank(); for (const e of a) if (e.originalCurrency in n) n[e.originalCurrency]++;
-  return (mainCur = n.USD > a.length / 2 ? 'USD' : S.data.settings.tryPurchases && n.TRY > n.SYP ? 'TRY' : 'SYP');
+  return (mainCur = n.USD > a.length / 2 ? 'USD' : 'SYP');
 }
 
-D.ledger = { compare, replay, rows, of, changed: (id) => { mainCur = null; changed(id); }, totals, toUsd, owes, isFx, fxKey, FX, blank, flags, lastAt, breaksPayments, compat, counted, describe, isDebt, mainCurrency, at };
+D.ledger = { compare, replay, rows, of, changed: (id) => { mainCur = null; changed(id); }, totals, toUsd, owes, live, sides, sum1, isFx, fxKey, FX, blank, flags, lastAt, breaksPayments, compat, counted, describe, isDebt, mainCurrency, at };
 })();

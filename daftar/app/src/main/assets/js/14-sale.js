@@ -71,7 +71,7 @@ G.history = (id, days) => {
   return out.sort((a, b) => (a.at < b.at ? 1 : -1));
 };
 /* What the shelf is worth at what was paid for it. */
-G.worth = () => { const t = L.blank(); let n = 0; for (const p of G.all()) { const q = G.left(p); if (q > 0) { n++; const c = U.num(p.cost) > 0 ? [p.costCur || p.currency, p.cost] : [p.currency, p.price]; if (c[0] in t) t[c[0]] += U.cents(U.num(c[1]) * q); } } for (const c in t) t[c] /= 100; return { total: t, n }; };
+G.worth = () => { const t = L.blank(); let n = 0; for (const p of G.all()) { const q = G.left(p); if (q > 0) { n++; const c = U.num(p.cost) > 0 ? [p.costCur || p.currency, p.cost] : [p.currency, p.price]; if (c[0] in t) { const [m, v] = L.sum1(c[0], U.num(c[1]) * q); t[m] += U.cents(v); } } } for (const c in t) t[c] /= 100; return { total: t, n }; };
 
 /* ---- the basket ---- */
 const B = (D.sale = { rev: 0 });
@@ -86,7 +86,7 @@ B.now = () => load().now; B.held = () => load().held;
 B.sum = (c) => { const t = L.blank(); for (const i of (c || B.now()).items) if (i.cur in t) t[i.cur] += U.cents(U.num(i.price) * U.num(i.qty)); for (const k in t) t[k] /= 100; return t; };
 B.pieces = (c) => (c || B.now()).items.reduce((n, i) => n + (Number.isInteger(i.qty) ? i.qty : 1), 0);
 const live = (c) => { c.paid = null; kept(); };
-B.add = (p, n) => { const c = B.now(), x = c.items.find((i) => i.id === p.id && i.price === U.num(p.price)); if (x) x.qty = U.round2(x.qty + (n || 1)); else c.items.unshift({ k: U.uid('IT'), id: p.id, name: p.name, barcode: p.barcode || '', price: U.num(p.price), cur: p.currency, qty: n || 1 }); live(c); return x || c.items[0]; };
+B.add = (p, n) => { const c = B.now(), v = S.past(p.price, p.currency) || { amount: U.num(p.price), cur: p.currency }, x = c.items.find((i) => i.id === p.id && i.price === v.amount); if (x) x.qty = U.round2(x.qty + (n || 1)); else c.items.unshift({ k: U.uid('IT'), id: p.id, name: p.name, barcode: p.barcode || '', price: v.amount, cur: v.cur, qty: n || 1 }); live(c); return x || c.items[0]; };
 /* An amount without a product: bread, a loose kilo, anything that has no label. */
 B.free = (amount, cur, name) => { const a = U.round2(amount); if (!(a > 0)) return null; const c = B.now(), i = { k: U.uid('IT'), id: '', name: String(name || '').trim() || 'مبلغ', barcode: '', price: a, cur, qty: 1 }; c.items.unshift(i); live(c); return i; };
 B.item = (k) => B.now().items.find((i) => i.k === k) || null;
@@ -161,10 +161,10 @@ X.drop = (id) => { const r = J.find('cash', id); if (!r) return no('الحركة
 let kept1 = new Map(), keptRev = -1;
 X.day = (k) => {
   if (keptRev !== S.rev) { kept1 = new Map(); keptRev = S.rev; } if (kept1.has(k)) return kept1.get(k);
-  const d = J.day(k), t = { open: L.blank(), sales: L.blank(), pays: L.blank(), in: L.blank(), out: L.blank(), debt: L.blank(), net: L.blank(), left: L.blank(), ns: 0, np: 0, nd: 0, no: 0, rows: [] }, add = (b, c, v) => { if (c in b) b[c] = U.round2(b[c] + v); };
+  const d = J.day(k), t = { open: L.blank(), sales: L.blank(), pays: L.blank(), in: L.blank(), out: L.blank(), debt: L.blank(), net: L.blank(), left: L.blank(), ns: 0, np: 0, nd: 0, no: 0, rows: [] }, add = (b, c, a, usd) => { if (!(c in b)) return; const [m, v] = L.sum1(c, a, usd); b[m] = U.round2(b[m] + v); };
   for (const s of d.sales) { const same = s.void && U.dayKey(s.void.at) === k; if (!same) { add(t.sales, s.cur, s.amount); t.ns++; } t.rows.push({ at: s.at, k: 'sale', s, off: !!same }); }
-  for (const r of d.cash) { if (r.void) continue; if (r.k === 'open') { t.open[r.cur] = r.amount; t.rows.push({ at: r.at, k: 'open', r }); continue; } if (r.k === 'in') add(t.in, r.cur, r.amount); else { add(t.out, r.cur, r.amount); t.no++; } t.rows.push({ at: r.at, k: r.k, r }); }
-  for (const e of D.periods.byDay().get(k) || []) { if (e.type === 'payment') { add(t.pays, e.originalCurrency, U.num(e.originalAmount)); t.np++; t.rows.push({ at: e.createdAt, k: 'pay', e }); } else if (e.reversalOf) { add(t.out, e.originalCurrency, U.num(e.originalAmount)); t.rows.push({ at: e.createdAt, k: 'undo', e }); } else { add(t.debt, e.originalCurrency, U.num(e.originalAmount)); t.nd++; } }
+  for (const r of d.cash) { if (r.void) continue; if (r.k === 'open') { const [m, v] = L.sum1(r.cur, r.amount); t.open[m] = v; t.rows.push({ at: r.at, k: 'open', r }); continue; } if (r.k === 'in') add(t.in, r.cur, r.amount); else { add(t.out, r.cur, r.amount); t.no++; } t.rows.push({ at: r.at, k: r.k, r }); }
+  for (const e of D.periods.byDay().get(k) || []) { if (e.type === 'payment') { add(t.pays, e.originalCurrency, U.num(e.originalAmount), e.usdAmount); t.np++; t.rows.push({ at: e.createdAt, k: 'pay', e }); } else if (e.reversalOf) { add(t.out, e.originalCurrency, U.num(e.originalAmount), e.usdAmount); t.rows.push({ at: e.createdAt, k: 'undo', e }); } else { add(t.debt, e.originalCurrency, U.num(e.originalAmount), e.usdAmount); t.nd++; } }
   for (const c of U.CURS) { t.net[c] = U.round2(t.sales[c] + t.pays[c] + t.in[c] - t.out[c]); t.left[c] = U.round2(t.open[c] + t.net[c]); }
   t.rows.sort((a, b) => (a.at < b.at ? 1 : a.at > b.at ? -1 : 0)); kept1.set(k, t); return t;
 };

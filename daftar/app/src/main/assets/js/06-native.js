@@ -44,8 +44,8 @@ window.onNativeRates = (r) => {
   }
   /* The Syrian rate comes from a second address and may be missing: the last one stays. */
   const was = { SYP: S.rate('SYP'), TRY: S.rate('TRY') }, usdTry = U.num(r.usdTry), usdSyp = U.num(r.usdSyp) || was.SYP; S.data.rates = { usdTry, usdSyp, trySyp: usdSyp / usdTry, updatedAt: U.toDate(r.timestamp) ? r.timestamp : U.nowIso(), source: r.source || 'LiraScope', manual: false }; S.touch();
-  const s = S.data.settings, step = { SYP: U.num(s.rateAlertSyp) || was.SYP / 100, TRY: U.num(s.rateAlertTry) || 0.25 }, moved = Object.keys(was).filter((c) => was[c] > 0 && Math.abs(was[c] - S.rate(c)) >= step[c]);
-  if (moved.length) notify('تغير سعر الصرف', 'الدولار أصبح ' + moved.map((c) => U.moneyText(c, S.rate(c))).join(' و '));
+  const s = S.data.settings, step = U.num(s.rateAlertSyp) || was.SYP / 100;
+  if (was.SYP > 0 && Math.abs(was.SYP - S.rate('SYP')) >= step) notify('تغير سعر الصرف', 'الدولار أصبح ' + U.moneyText('SYP', S.rate('SYP')));
   f?.({ ok: true }); D.ui?.refresh?.();
 };
 

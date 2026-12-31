@@ -144,7 +144,7 @@ namespace Uchiha.Daftar
         }
 
         /* The person chose another look, or another colour for the shop. */
-        void Paint(string colour, bool light)
+        void Dress(string colour, bool light)
         {
             shop = Shade(colour, shop);
             day = light;
@@ -388,7 +388,7 @@ namespace Uchiha.Daftar
                 case "copyDrop": files.DropCopy(); return "";
                 case "copyWrite": disk.Add(() => Call("onNativeDriveBackupResult", files.WriteCopy(a))); return "";
 
-                case "tint": BeginInvoke((Action)(() => Paint(a, b == "1"))); return "";
+                case "tint": BeginInvoke((Action)(() => Dress(a, b == "1"))); return "";
                 case "notice": Notice(a, b); return "";
                 case "copy": Copy(a); Toast("نُسخ", false); return "";
                 case "shareText": Copy(b); Toast("نُسخ النص. الصقه حيث تريد", false); return "";

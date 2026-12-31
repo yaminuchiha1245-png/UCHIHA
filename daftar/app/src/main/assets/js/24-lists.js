@@ -26,7 +26,7 @@ P.deferredForm = () => {
   const h = UI.sheet({
     title: 'إضافة مؤجل', state: { type: 'purchase', cur: L.mainCurrency(), v: { amount: '', note: '' }, client: '', err: '' },
     render: (s) => '<form class="form" data-form="deferred" id="dfform">' + UI.seg('df-type', [['purchase', 'دين'], ['payment', 'دفعة'], ['note', 'ملاحظة']], s.type) + '<button type="button" class="fld noter" data-act="df-client">' + ic('user') + '<span class="' + (s.client ? '' : 'ph') + '">' + (s.client ? esc(O.client(s.client)?.name || '') : 'العميل، اختياري') + '</span></button>' +
-      (s.type === 'note' ? '' : '<div class="rowf">' + fld('amount', { ic: 'tag', ph: 'المبلغ', v: s.v.amount, mode: 'decimal' }) + P.curSeg('df-cur', s.cur, s.type === 'payment' ? (s.client ? L.of(s.client).due : L.totals()) : null) + '</div>') + fld('note', { ic: 'pencil', ph: s.type === 'note' ? 'اكتب الملاحظة' : 'البيان، اختياري', v: s.v.note, max: 200 }) + (s.err ? '<p class="err" role="alert">' + s.err + '</p>' : '') + '</form>',
+      (s.type === 'note' ? '' : '<div class="rowf">' + fld('amount', { ic: 'tag', ph: 'المبلغ', v: s.v.amount, mode: 'decimal' }) + P.curSeg('df-cur', s.cur) + '</div>') + fld('note', { ic: 'pencil', ph: s.type === 'note' ? 'اكتب الملاحظة' : 'البيان، اختياري', v: s.v.note, max: 200 }) + (s.err ? '<p class="err" role="alert">' + s.err + '</p>' : '') + '</form>',
     foot: () => btn('حفظ في المؤجل', '', { submit: true, form: 'dfform', cls: 'ink', ic: 'check' })
   });
   h.keep = () => { for (const x of UI.$('form', h.el).elements) if (x.name) h.s.v[x.name] = x.value; };
@@ -75,22 +75,20 @@ UI.view('rates', {
   tone: 'cyan', cls: 'duo',
   state: () => ({ v: null, err: '' }),
   render(_p, s) {
-    const r = S.data.rates, pin = r.manual === true, old = !pin && D.native.rateAge() > 48, tile = (c, tone) => { const has = S.hasRate(c), [h, l] = P.money({ [c]: has ? S.rate(c) : 0 }, { zero: c }); return ['الدولار ' + (c === 'SYP' ? 'بالسوري' : 'بالتركي'), has ? h : 'غير مسجّل', tone, { l: has ? l : 9 }]; };
-    const field = (c) => fld(c, { pre: c === 'SYP' ? 'الدولار بالسوري' : 'الدولار بالتركي', ph: '—', v: s.v ? s.v[c] : S.hasRate(c) ? U.qty(S.rate(c)) : '', mode: 'decimal', after: U.CUR[c].sym, bad: !!s.err });
+    const r = S.data.rates, pin = r.manual === true, old = !pin && D.native.rateAge() > 48, tile = (c, tone) => { const has = S.hasRate(c), [h, l] = P.money({ [c]: has ? S.rate(c) : 0 }, { zero: c }); return ['الدولار بالليرة السورية', has ? h : 'غير مسجّل', tone, { l: has ? l : 9 }]; };
+    const field = (c) => fld(c, { pre: 'الدولار الواحد', ph: 'كم ليرة سورية؟', v: s.v ? s.v[c] : S.hasRate(c) ? U.qty(S.rate(c)) : '', mode: 'decimal', after: U.CUR[c].sym, bad: !!s.err });
     return P.bar('سعر الصرف', { end: pin ? '' : ib('refresh', 'rate-refresh', 'تحديث السعر الآن') }) +
-      P.sc(P.cts([tile('SYP', 'blue'), tile('TRY', 'violet')], 'fx') +
+      P.sc(P.cts([tile('SYP', 'blue')], 'fx') +
         P.cols2([P.facts([['الحالة', pin ? '<span class="waitt">مثبّت يدويًا</span>' : '<span class="go">يتحدّث تلقائيًا</span>'], [pin ? 'ثُبّت' : 'آخر تحديث', r.updatedAt ? P.when(r.updatedAt) : 'لم يُسجّل بعد'], ['المصدر', esc(r.source || 'غير محدد')]]) +
         (!pin && r.shut ? UI.note('wait', 'مصدر السعر التلقائي متوقف حاليًا. اكتب سعر اليوم في الأسفل وثبّته.') : old ? UI.note('wait', 'السعر قديم. حدّثه أو ثبّت سعرك قبل التسجيل.') : '') +
         (pin ? btn('إلغاء التثبيت', 'rate-unlock', { ic: 'unlock' }) : UI.desk ? btn('تحديث السعر الآن', 'rate-refresh', { ic: 'refresh' }) : '') +
-        sec('السعر اليدوي') + '<form class="form" data-form="rate-page">' + field('SYP') + field('TRY') + (s.err ? '<p class="err" role="alert">' + s.err + '</p>' : '') + btn('حفظ وتثبيت', '', { submit: true, cls: 'ink', ic: 'check' }) + '</form>' +
+        sec('السعر اليدوي') + '<form class="form" data-form="rate-page">' + field('SYP') + (s.err ? '<p class="err" role="alert">' + s.err + '</p>' : '') + btn('حفظ وتثبيت', '', { submit: true, cls: 'ink', ic: 'check' }) + '</form>' +
         (!pin && S.hasRate('SYP') && S.rate('SYP') < 1000 ? '<p class="hint">السعر بالليرة السورية الجديدة، بعد حذف الصفرين. إذا كنت تسجّل بالقديمة فثبّت سعرها هنا.</p>' : ''),
-        list([UI.toggle('rate-try', S.data.settings.tryPurchases, 'تسجيل جديد بالليرة التركية', 'بدونه تبقى الأرصدة التركية القديمة للدفع والتحويل', null, '₺')]) +
         sec('رسالة السعر') + '<div class="card pad"><p class="msg">' + esc(O.rateMessage()) + '</p></div><div class="two">' + btn('نسخ', 'rate-copy', { ic: 'copy' }) + btn('مشاركة', 'rate-share', { ic: 'share' }) + '</div>']));
   }
 });
 UI.form({ 'rate-page': (v) => { const pg = UI.top(), r = O.setRates(v); pg.s.err = r.ok ? '' : r.error; pg.s.v = r.ok ? null : v; document.activeElement?.blur(); UI.now(); if (r.ok) { D.native.haptic('ok'); UI.toast('ثُبّت السعر: ' + O.rateLine(), { good: true }); } } });
 UI.on({
-  'rate-try': () => { const s = S.data.settings; s.tryPurchases = !s.tryPurchases; L.changed(); S.touch(); D.native.haptic('tick'); UI.now(); },
   'rate-refresh': async () => { const r = await D.native.refreshRate(true); UI.now(); UI.toast(r.ok ? 'السعر الآن ' + O.rateLine() : r.error, { good: r.ok, bad: !r.ok }); },
   'rate-unlock': () => { O.unlockRate(); UI.now(); UI.toast('أُلغي التثبيت ويمكن تحديث السعر الآن', { action: 'تحديث', run: () => UI.acts['rate-refresh']() }); },
   'rate-copy': () => { D.native.copy(O.rateMessage()); UI.toast('نُسخت رسالة السعر', { good: true }); }, 'rate-share': () => D.native.share('سعر الصرف', O.rateMessage())

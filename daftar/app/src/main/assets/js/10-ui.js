@@ -148,24 +148,24 @@ function setTab(name, o) {
 function resetPages() { for (const p of [...stack, ...Object.values(tabs)]) p.el.remove(); stack = []; tab = ''; for (const k in tabs) delete tabs[k]; closeSheets(); }
 const blur = () => { const a = document.activeElement; if (a && a !== document.body && !a.closest?.('#sheets')) a.blur(); };
 
-/* ---- the bar at the foot: five sections under their pictures. Selling is the round key in the middle and opens over any of them. It stays on
-   every page, but for those that have keys of their own there ---- */
-const NAV = [['home', 'home', 'الرئيسية'], ['clients', 'users', 'العملاء'], ['sell', 'sell', 'بيع'], ['goods', 'goods', 'البضاعة'], ['cash', 'cash', 'الصندوق']];
+/* ---- the bar at the foot: four squares side by side, the four things a shop opens most. It stays on every page, but for those that have keys of
+   their own there. Home is the name of the shop in the bar above, and the way back from every section ---- */
+const NAV = [['sell', 'sell', 'بيع', 'blue'], ['clients', 'users', 'العملاء', 'violet'], ['goods', 'goods', 'البضاعة', 'amber'], ['cash', 'cash', 'الصندوق', 'green']];
 UI.nav = () => {
   const n = $('#nav'), v = top()?.v, main = !!tab && !D.gate?.open && !UI.desk && !(stack.length && (v?.foot || v?.quiet)); if (!n) return;
-  if (!n.firstChild) n.innerHTML = '<div>' + NAV.map(([k, i, t]) => '<button type="button"' + (k === 'sell' ? ' class="mid"' : '') + ' data-act="' + (k === 'sell' ? 'sell' : 'tab') + '" data-v="' + k + '"><i>' + (k === 'sell' ? ic(i) : pic(i)) + '</i><span>' + t + '</span></button>').join('') + '</div>';
+  if (!n.firstChild) n.innerHTML = '<div>' + NAV.map(([k, i, t, c]) => '<button type="button" class="k-' + c + '" data-act="' + (k === 'sell' ? 'sell' : 'tab') + '" data-v="' + k + '"><i>' + ic(i) + '</i><span>' + t + '</span></button>').join('') + '</div>';
   n.classList.toggle('away', !main); top()?.el.classList.toggle('tabpage', UI.desk ? !stack.length : main); const badge = UI.badges?.() || {};
   for (const b of n.querySelectorAll('button')) { const k = b.dataset.v, e = b.querySelector('em'), v = badge[k] || ''; if (k === tab && !stack.length) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); if (!v) e?.remove(); else if (e) { if (e.textContent !== v) e.textContent = v; } else b.insertAdjacentHTML('beforeend', '<em>' + v + '</em>'); }
   UI.side?.();
 };
 /* ---- the bar at the top: the menu, the rate, what waits for a look, and the shop. The same on every page; away from home it also goes back ---- */
 UI.head = () => {
-  const t = $('#top'); if (!t || UI.desk || !tab) return; /* the laptop view draws its own */ const n = UI.alerts?.().length || 0, c = S.hasRate('SYP') ? 'SYP' : S.hasRate('TRY') ? 'TRY' : '', name = S.data.shop.name || 'دفتر الديون';
+  const t = $('#top'); if (!t || UI.desk || !tab) return; /* the laptop view draws its own */ const n = UI.alerts?.().length || 0, c = S.hasRate('SYP') ? 'SYP' : '', name = S.data.shop.name || 'دفتر الديون';
   const html = '<button type="button" class="hb burger" data-act="drawer" aria-label="القائمة">' + ic('menu') + '</button><button type="button" class="hrate" data-act="menu-go" data-to="rates" aria-label="سعر الدولار">' + ic('exchange') + (c ? amt(c, S.rate(c)) : '<span>السعر</span>') + '</button><button type="button" class="hb" data-act="menu-go" data-to="alerts" aria-label="التنبيهات">' + ic('bell') + (n ? '<em>' + n + '</em>' : '') + '</button>' +
     '<button type="button" class="hshop" data-act="tab" data-v="home" aria-label="' + esc(name) + '"><b>' + esc(name) + '</b><img src="img/icon.webp" alt="" width="38" height="38"></button>' + (stack.length || tab !== 'home' ? '<button type="button" class="hb goback" data-act="back" aria-label="رجوع">' + ic('arrowL') + '</button>' : '');
   if (t.dataset.is === html) return; t.dataset.is = html; tpl.innerHTML = html; kids(t, tpl.content);
 };
-UI.isTab = (name) => UI.desk || NAV.some((x) => x[0] === name && name !== 'sell');
+UI.isTab = (name) => UI.desk || name === 'home' || NAV.some((x) => x[0] === name && name !== 'sell');
 /* The colour a sheet opened from here takes. */
 const toneNow = () => (D.gate?.open ? 'blue' : top()?.v.tone || 'blue');
 

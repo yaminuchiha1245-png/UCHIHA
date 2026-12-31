@@ -7,7 +7,7 @@ const topSheet = () => UI.sheets[UI.sheets.length - 1];
 
 /* What is left of it, as a mark: green while there is enough, amber near the end, red when it is gone. */
 P.leftTag = (p) => { const n = G.left(p), st = G.state(p); return n === null ? '' : '<span class="tag ' + (st === 'out' ? 'bad' : st === 'low' ? 'wait' : 'good') + '">' + (st === 'out' ? (n < 0 ? 'ناقص ' + U.qty(-n) : 'نفد') : 'متوفر ' + U.qty(n)) + '</span>'; };
-P.goodLine = (p, o) => { o = o || {}; return row({ k: p.id, act: o.act || 'good', d: { id: p.id }, cls: 'gl ' + (o.sel === p.id ? 'sel ' : '') + (UI.isFresh(p.id) ? 'fresh' : ''), lead: P.cover(p), t: U.words(p.name), s: (P.leftTag(p) || '<bdi dir="ltr">' + esc(p.barcode || '') + '</bdi>') + (p.cat ? '<span class="cat">' + esc(p.cat) + '</span>' : ''), m: amt(p.currency, U.num(p.price)) }); };
+P.goodLine = (p, o) => { o = o || {}; return row({ k: p.id, act: o.act || 'good', d: { id: p.id }, cls: 'gl ' + (o.sel === p.id ? 'sel ' : '') + (UI.isFresh(p.id) ? 'fresh' : ''), lead: P.cover(p), t: U.words(p.name), s: (P.leftTag(p) || '<bdi dir="ltr">' + esc(p.barcode || '') + '</bdi>') + (p.cat ? '<span class="cat">' + esc(p.cat) + '</span>' : ''), m: amt(...P.price(p)) }); };
 /* The cover of a product: a field of the colour of its group, the same in the lists and on the tiles it is sold from. */
 P.cover = (p, c) => UI.cov('goods', G.tone(p.cat), c); P.inks = Object.fromEntries(Object.entries(UI.INK).map(([k, t]) => [t, k]));
 const FILTER = { low: (p) => !!G.state(p), out: (p) => G.state(p) === 'out' };
@@ -21,6 +21,7 @@ UI.view('goods', {
     return P.bar('البضاعة', { main: true, sub: all.length ? U.count(all.length, 'صنف واحد', 'صنفان', 'أصناف', 'صنفًا') : '', end: own ? btn('صنف جديد', 'good-new', { cls: 'ink sm', ic: 'plus' }) : '' }) +
       P.sc((all.length ? '<div class="tl" data-k="tools">' + fld('q', { id: 'gd-q', ph: 'اسم الصنف أو الباركود', v: s.q, on: 'gd-q', clear: true, enter: 'search', srch: true }) + (D.native.canScan() ? ib('barcode', 'good-scan', 'قراءة باركود') : '') + '</div>' : '') +
         (all.length && !s.q ? '<div class="two" data-k="acts">' + btn('استلام بضاعة', 'goods-in', { cls: 'lead k-amber', ic: 'truck' }) + btn('جرد صنف', 'goods-count', { cls: 'lead k-red', ic: 'tally' }) + '</div>' : '') +
+        (own && !s.q && O.tryGoods().length ? UI.note('wait', 'أسعار تركية قديمة على ' + U.count(O.tryGoods().length, 'صنف واحد', 'صنفين', 'أصناف', 'صنفًا') + '.', '<button type="button" data-act="goods-fx">تحويلها</button>', 'gfx') : '') +
         (cats.length > 1 || low.length ? '<div class="chips" data-k="cats">' + [['gd-f', '', 'الكل', '', !s.f && !s.cat], ...(low.length ? [['gd-f', 'low', 'قاربت النفاد', 'amber', s.f === 'low', low.length]] : []), ...(out ? [['gd-f', 'out', 'نفدت', 'red', s.f === 'out', out]] : []), ...(cats.length > 1 ? cats.map((c) => ['gd-cat', c, esc(c), G.tone(c), s.cat === c]) : [])].map(([act, k, t, tone, on, n]) => '<button type="button" class="chip' + (tone && !n ? ' dotted' : '') + (tone ? ' k-' + tone : '') + '" aria-pressed="' + on + '" data-act="' + act + '" data-v="' + esc(k) + '">' + t + (n ? ' <b>' + U.fmt(n) + '</b>' : '') + '</button>').join('') + '</div>' : '') +
         (a.length ? UI.strips(a.slice(0, s.n).map((x) => P.goodLine(x)), 'gd') : '<div class="card">' + (all.length ? UI.empty('search', 'لا يوجد صنف مطابق', '', own && s.q ? btn('إضافة «' + esc(s.q.trim()) + '»', 'good-new', { cls: 'ink', ic: 'plus', d: { name: s.q.trim() } }) : '') : UI.empty('goods', 'لا توجد بضاعة بعد', own ? 'سجّل الصنف مرة واحدة بسعره، وبعدها يكفي مسح الباركود.' : 'صاحب المحل يضيف الأصناف وأسعارها.', own ? btn('إضافة أول صنف', 'good-new', { cls: 'ink', ic: 'plus' }) : '')) + '</div>'));
   }
@@ -39,15 +40,29 @@ UI.input({ 'pg-q': (v) => { const h = topSheet(); h.s.q = v; h.update(); } }); U
 
 /* ---- one product ---- */
 const WHY = { open: ['كمية البداية', 'goods', ''], in: ['استلام بضاعة', 'truck', 'g'], count: ['جرد', 'tally', 'a'], sale: ['على الحساب', 'debt', 'b'], cash: ['بيع مقبوض', 'cash', 'g'], void: ['مُرتجع من فاتورة', 'undo', 'q'], out: ['نقص', 'alert', 'r'] };
+/* A price and a cost as [currency, amount]; one that still stands in liras is shown in the money of today. */
+const as = (a, c) => { const v = S.past(a, c); return v ? [v.cur, v.amount] : [c, U.num(a)]; };
+P.price = (p) => as(p.price, p.currency); P.cost = (p) => as(p.cost, p.costCur || p.currency);
+/* The prices that are still in liras, all at once. */
+P.goodsFx = () => {
+  const h = UI.sheet({
+    title: 'تحويل أسعار البضاعة', tone: 'amber', focus: 'input', state: { v: S.hasRate('TRY') ? U.qty(S.rate('TRY')) : '', into: S.hasRate('SYP') ? 'SYP' : 'USD', err: '' },
+    render: (s) => { const a = O.tryGoods(), r = U.num(s.v), one = (p) => { const u = U.num(p.price) / r; return s.into === 'SYP' ? amt('SYP', Math.max(1, Math.round(u * S.rate('SYP')))) : amt('USD', Math.max(.01, U.round2(u))); };
+      return '<form class="form" data-form="gfx" id="gfxf">' + fld('rate', { pre: 'سعر الصرف، الدولار', ph: 'كم ليرة تركية؟', v: s.v, mode: 'decimal', after: '₺', on: 'gfx-rate' }) + UI.seg('gfx-into', [['SYP', 'إلى السوري'], ['USD', 'إلى الدولار']], s.into) + (r > 0 ? P.facts(a.filter((p) => p.currency === 'TRY').slice(0, 5).map((p) => [esc(p.name), amt('TRY', p.price) + ic('left') + one(p)])) : '') + (s.err ? '<p class="err" role="alert">' + s.err + '</p>' : '<p class="hint">الأصناف التي كان سعرها بالتركي: ' + U.fmt(a.length) + '. يمكنك تعديل أي سعر بعدها.</p>') + '</form>'; },
+    foot: (s) => btn('تحويل الأسعار', '', { submit: true, form: 'gfxf', cls: 'ink', ic: 'check', off: !(U.num(s.v) > 0) })
+  });
+  h.go = () => { const r = O.goodsFx(h.s.v, h.s.into); if (!r.ok) { h.s.err = r.error; h.update(); return; } h.close(); D.native.haptic('ok'); UI.now(); UI.toast('حُوّلت الأسعار', { good: true }); };
+};
+UI.input({ 'gfx-rate': (v) => { const h = topSheet(); h.s.v = v; h.s.err = ''; h.update(); } }); UI.form({ gfx: () => topSheet().go() }); UI.on({ 'goods-fx': () => P.goodsFx(), 'gfx-into': (d) => { const h = topSheet(); h.s.into = d.v; h.s.err = ''; h.update(); } });
 /* What is earned on one piece, when the shop has written what it pays for it. */
-P.profit = (p) => { if (!(U.num(p.cost) > 0)) return null; const a = S.convert(U.num(p.price), p.currency), b = S.convert(U.num(p.cost), p.costCur || p.currency); if ((p.costCur || p.currency) === p.currency) return { cur: p.currency, v: U.round2(p.price - p.cost), pc: Math.round((p.price - p.cost) / p.cost * 100) }; return a && b ? { cur: 'USD', v: U.round2(a.usd - b.usd), pc: Math.round((a.usd - b.usd) / b.usd * 100) } : null; };
+P.profit = (q) => { if (!(U.num(q.cost) > 0)) return null; const [pc, pv] = P.price(q), [cc, cv] = P.cost(q), p = { price: pv, currency: pc, cost: cv, costCur: cc }; const a = S.convert(U.num(p.price), p.currency), b = S.convert(U.num(p.cost), p.costCur || p.currency); if ((p.costCur || p.currency) === p.currency) return { cur: p.currency, v: U.round2(p.price - p.cost), pc: Math.round((p.price - p.cost) / p.cost * 100) }; return a && b ? { cur: 'USD', v: U.round2(a.usd - b.usd), pc: Math.round((a.usd - b.usd) / b.usd * 100) } : null; };
 P.goodBody = (p, o) => {
   o = o || {}; const n = G.left(p), st = G.state(p), pr = P.profit(p), h = p.track ? G.history(p.id) : [], id = { d: { id: p.id } };
-  const [price, l] = P.money({ [p.currency]: U.num(p.price) }, { zero: p.currency }), tiles = [['سعر البيع', price, 'green', { l }], [n === null ? 'الكمية' : 'المتوفر', '<b class="amt">' + (n === null ? 'غير معدود' : U.qty(n)) + '</b>', st === 'out' ? 'red' : st === 'low' ? 'amber' : 'blue', { l: n === null ? 9 : Math.max(3, U.qty(n).length) }]];
+  const [pc, pv] = P.price(p), [price, l] = P.money({ [pc]: pv }, { zero: pc }), tiles = [['سعر البيع', price, 'green', { l }], [n === null ? 'الكمية' : 'المتوفر', '<b class="amt">' + (n === null ? 'غير معدود' : U.qty(n)) + '</b>', st === 'out' ? 'red' : st === 'low' ? 'amber' : 'blue', { l: n === null ? 9 : Math.max(3, U.qty(n).length) }]];
   if (pr) { const [h1, l1] = P.money({ [pr.cur]: pr.v }, { zero: pr.cur }); tiles.push(['ربح القطعة', h1, 'violet', { l: l1 }]); }
   return '<section class="ident" data-k="hero">' + P.cover(p, 'xl') + '<b class="nm">' + U.words(p.name) + '</b><span class="pills">' + (p.barcode ? '<span class="pillc">' + ic('barcode') + '<bdi dir="ltr">' + esc(p.barcode) + '</bdi></span>' : '') + (p.cat ? '<span class="tag tint k-' + G.tone(p.cat) + '">' + esc(p.cat) + '</span>' : '') + '</span></section>' + P.cts(tiles, 'fig') +
     '<div class="two" data-k="acts">' + btn('استلام', 'goods-in', { ...id, cls: 'ink', ic: 'truck' }) + btn(p.track ? 'تصحيح العدد' : 'بدء العد', 'good-count', { ...id, ic: 'tally' }) + '</div>' +
-    P.facts([['التكلفة', U.num(p.cost) > 0 ? amt(p.costCur || p.currency, p.cost) : 'لم تُكتب'], pr ? ['الربح بالقطعة', '<span class="' + (pr.v >= 0 ? 'go' : 'badt') + '">' + amt(pr.cur, pr.v) + '</span> <small>' + pr.pc + '%</small>'] : null, p.track ? ['حد التنبيه', U.num(p.min) > 0 ? U.qty(p.min) : 'عند النفاد'] : null]) +
+    P.facts([['التكلفة', U.num(p.cost) > 0 ? amt(...P.cost(p)) : 'لم تُكتب'], pr ? ['الربح بالقطعة', '<span class="' + (pr.v >= 0 ? 'go' : 'badt') + '">' + amt(pr.cur, pr.v) + '</span> <small>' + pr.pc + '%</small>'] : null, p.track ? ['حد التنبيه', U.num(p.min) > 0 ? U.qty(p.min) : 'عند النفاد'] : null]) +
     (S.storeOwner() && !o.quiet ? '<div class="two" data-k="ed">' + btn('تعديل الصنف', 'good-edit', { ...id, ic: 'pencil' }) + btn('إخفاء من البيع', 'good-hide', { ...id, cls: 'badl', ic: 'eyeOff' }) + '</div>' : '') +
     (p.track ? sec('حركة الصنف', '<small>آخر 45 يومًا</small>') + (h.length ? list(h.slice(0, 40).map((x, i) => { const w = WHY[x.k] || WHY.out; return row({ k: 'h' + i, lead: ico(w[1], w[2] + ' s'), t: w[0], s: P.when(x.at) + (x.note ? '، ' + esc(x.note) : ''), m: '<b class="' + (x.q > 0 ? 'go' : '') + '" dir="ltr">' + (x.q > 0 ? '+' : '−') + U.qty(Math.abs(x.q)) + '</b>' }); }), '', 'hist') : '<div class="card">' + UI.empty('history', 'لا حركة في هذه الفترة') + '</div>') : UI.note('', 'هذا الصنف يُباع دون عدّ. ابدأ العد لمعرفة المتوفر منه والتنبيه قبل نفاده.'));
 };
@@ -64,10 +79,10 @@ UI.on({
 
 /* ---- add or edit a product: what every shop needs first, the rest behind one button ---- */
 P.productForm = (o) => {
-  o = o || {}; const p = o.id ? O.product(o.id) : null, own = S.storeOwner(), cur = p?.currency || (L.mainCurrency() === 'USD' ? 'USD' : 'SYP');
+  o = o || {}; const p = o.id ? O.product(o.id) : null, own = S.storeOwner(), had = p && S.past(p.price, p.currency), hadC = p && U.num(p.cost) > 0 ? S.past(p.cost, p.costCur || p.currency) : null, cur = had?.cur || (p && p.currency !== 'TRY' ? p.currency : L.mainCurrency() === 'USD' ? 'USD' : 'SYP');
   const h = UI.sheet({
     title: p ? 'تعديل الصنف' : 'صنف جديد', tone: 'amber', focus: p ? '' : o.barcode || o.name ? (o.name ? '[name=price]' : '[name=name]') : '[name=name]',
-    state: { more: !!(p && (U.num(p.cost) > 0 || U.num(p.min) > 0 || p.cat)), v: { name: p?.name || o.name || '', price: p ? U.qty(p.price) : '', barcode: p?.barcode || o.barcode || '', cost: p && U.num(p.cost) > 0 ? U.qty(p.cost) : '', min: p && U.num(p.min) > 0 ? U.qty(p.min) : '', cat: p?.cat || '', left: '' }, cur, ccur: p?.costCur || cur, err: null },
+    state: { more: !!(p && (U.num(p.cost) > 0 || U.num(p.min) > 0 || p.cat)), v: { name: p?.name || o.name || '', price: had ? U.qty(had.amount) : '', barcode: p?.barcode || o.barcode || '', cost: hadC ? U.qty(hadC.amount) : '', min: p && U.num(p.min) > 0 ? U.qty(p.min) : '', cat: p?.cat || '', left: '' }, cur, ccur: hadC?.cur || (p?.costCur && p.costCur !== 'TRY' ? p.costCur : cur), err: null },
     /* A code read while the form is open is the code of this product, unless another one already has it. */
     scan: (code, x) => { const other = G.byCode(code); if (other && other !== p) { UI.toast('هذا باركود «' + other.name + '»، وهو مسجل من قبل', { bad: true }); return; } if (p && S.linked()) return; x.keep(); x.s.v.barcode = code; x.redo(); UI.$('[name=name]', x.el)?.focus(); },
     render: (s) => '<form class="form" data-form="product" id="prform">' +
@@ -99,7 +114,7 @@ UI.on({
 /* ---- goods coming in: scan each box, write how many, save once ---- */
 const I = (D.intake = { items: [], note: '', paid: false });
 I.start = (id) => { if (!I.items.length) { I.items = []; I.note = ''; I.paid = false; } if (id) I.add(O.product(id), 1); };
-I.add = (p, n) => { const x = I.items.find((i) => i.id === p.id); if (x) x.qty = U.round2(x.qty + (n || 1)); else I.items.unshift({ id: p.id, qty: n || 1, cost: U.num(p.cost) || 0, cur: p.costCur || p.currency }); UI.glow('in' + p.id); };
+I.add = (p, n) => { const x = I.items.find((i) => i.id === p.id); if (x) x.qty = U.round2(x.qty + (n || 1)); else { const v = S.past(p.cost, p.costCur || p.currency); I.items.unshift({ id: p.id, qty: n || 1, cost: U.num(p.cost) > 0 && v ? v.amount : 0, cur: v?.cur || 'SYP' }); } UI.glow('in' + p.id); };
 I.total = () => { const t = L.blank(); for (const i of I.items) if (U.num(i.cost) > 0) t[i.cur] = U.round2(t[i.cur] + i.cost * i.qty); return t; };
 P.intakeLine = (i) => { const p = O.product(i.id); return '<div class="it' + (UI.isNewest('in' + i.id) ? ' fresh' : '') + '" data-k="' + i.id + '"><button type="button" class="nm1" data-act="in-line" data-id="' + i.id + '"><b>' + esc(p?.name || '') + '</b><small>' + (U.num(i.cost) > 0 ? 'التكلفة ' + amt(i.cur, i.cost) : 'بدون تكلفة') + '</small></button><div class="qt"><button type="button" data-act="in-less" data-id="' + i.id + '" aria-label="إنقاص">' + ic(i.qty > 1 ? 'minus' : 'trash') + '</button><button type="button" class="n" data-act="in-line" data-id="' + i.id + '" aria-label="تغيير الكمية">' + U.qty(i.qty) + '</button><button type="button" data-act="in-more" data-id="' + i.id + '" aria-label="زيادة">' + ic('plus') + '</button></div><span class="sum1">' + (U.num(i.cost) > 0 ? amt(i.cur, i.cost * i.qty) : '<span class="no">—</span>') + '</span></div>'; };
 UI.view('intake', {

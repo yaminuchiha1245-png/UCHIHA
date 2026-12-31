@@ -15,13 +15,15 @@ const shown = (x) => { if (!x) return '0'; const [a, b] = x.split('.'); return N
 P.shown = shown;
 const plain = (n) => String(U.round2(n)).replace(/\.0+$/, '');
 
-const inDebt = (c) => L.owes(L.of(c.id).due), owed = (id) => U.CURS.find((k) => L.of(id).due[k] > 0);
+const inDebt = (c) => L.owes(L.of(c.id).due), owed = (id) => ['SYP', 'USD'].find((k) => L.of(id).due[k] > 0);
 /* Opens the form. Without a customer the list of customers comes first. */
 P.record = (kind, o) => {
   o = o || {}; const pay = kind === 'payment';
   if (!S.can(pay ? 'payment' : 'purchase')) { UI.toast('حسابك لا يسمح بهذا التسجيل.', { bad: true }); return; }
   if (!S.data.clients.length) { UI.toast('أضف عميلًا أولًا'); P.clientForm({ then: (c) => P.record(kind, { ...o, id: c.id }) }); return; }
-  const open = (c) => UI.go('record', { kind, id: c.id, x: o.amount ? plain(o.amount) : '', cur: o.cur, note: o.note || '', deferredId: o.deferredId, key: (pay ? 'payment:' : 'purchase:') + U.uuid() });
+  /* Liras are not paid any more: a balance that is only in them is turned into dollars first. */
+  const open = (c) => { if (pay && !owed(c.id) && L.of(c.id).due.TRY > 0) { if (S.storeOwner()) P.fx(c.id); else UI.toast('رصيده تركي قديم. يحوّله صاحب المحل إلى دولار أولًا.', { long: true }); return; }
+    const was = o.amount && S.past(o.amount, o.cur); go1(c, was || (o.cur === 'TRY' ? {} : { amount: o.amount, cur: o.cur })); }, go1 = (c, v) => UI.go('record', { kind, id: c.id, x: v.amount ? plain(v.amount) : '', cur: v.cur, note: o.note || '', deferredId: o.deferredId, key: (pay ? 'payment:' : 'purchase:') + U.uuid() });
   if (o.id) { open(O.client(o.id)); return; }
   P.pick({ title: pay ? 'دفعة من أي عميل؟' : 'دين على أي عميل؟', noAdd: pay, filter: pay ? inDebt : null, onPick: open });
 };
@@ -39,8 +41,8 @@ UI.view('record', {
     if (pay) info = !v ? 'دينه بهذه العملة <b>' + amt(s.cur, free) + '</b>' : over ? '<span class="badt">أكبر من دينه ' + amt(s.cur, free) + '</span>' : v === free ? '<span class="go">يسدد كامل دينه بهذه العملة</span>' : 'الدين بعد الدفعة <b>' + amt(s.cur, U.round2(free - v)) + '</b>';
     else { const add = v && !edit ? S.convert(v, s.cur) : null, usd = add ? U.round2(f.usd + add.usd) : 0; info = !v ? 'دينه بهذه العملة <b>' + amt(s.cur, l.due[s.cur]) + '</b>' : edit ? 'يُحفظ المبلغ الجديد مكان القديم' : 'الدين بعد التسجيل <b>' + amt(s.cur, U.round2(l.due[s.cur] + v)) + '</b>' + (f.limit && usd > f.limit ? '<span class="tag bad">فوق السقف</span>' : ''); }
     return P.bar(edit ? 'تعديل الدين' : pay ? 'تسجيل دفعة' : 'تسجيل دين', { x: true, end: !pay && !edit ? btn('بالباركود', 'to-invoice', { cls: 'sm', ic: 'barcode' }) : '' }) +
-      '<div class="recb" data-k="b"><button type="button" class="card row cust" data-act="rec-client"' + (edit ? ' disabled' : '') + '>' + P.avatar(c, f) + '<span class="tx"><b>' + esc(c.name) + '</b><small>' + (l.due.TRY > 0 && UI.w < 420 ? '' : 'الرصيد ') + pair(l.due, { sep: '&nbsp;&nbsp;' }) + '</small></span>' + (edit ? '' : '<span class="swap">تغيير</span>') + '</button>' +
-      '<div class="card amtbox' + (pay ? ' pay' : '') + (over ? ' over' : '') + (P.curs(s.cur, pay ? l.due : null).length > 2 ? ' tri' : '') + '"><small>' + (pay ? 'المبلغ المدفوع' : 'المبلغ') + '</small><div class="av1"><div class="val' + (s.x ? '' : ' none') + '" style="--n:' + Math.max(5, big.length) + '"><bdi dir="ltr">' + big + '<u></u></bdi></div>' + P.curSeg('rec-cur', s.cur, pay ? l.due : null) + '</div><p class="info">' + info + '</p></div>' +
+      '<div class="recb" data-k="b"><button type="button" class="card row cust" data-act="rec-client"' + (edit ? ' disabled' : '') + '>' + P.avatar(c, f) + '<span class="tx"><b>' + esc(c.name) + '</b><small>' + 'الرصيد ' + pair(L.live(l.due), { sep: '&nbsp;&nbsp;' }) + '</small></span>' + (edit ? '' : '<span class="swap">تغيير</span>') + '</button>' +
+      '<div class="card amtbox' + (pay ? ' pay' : '') + (over ? ' over' : '') + (P.curs(s.cur).length > 2 ? ' tri' : '') + '"><small>' + (pay ? 'المبلغ المدفوع' : 'المبلغ') + '</small><div class="av1"><div class="val' + (s.x ? '' : ' none') + '" style="--n:' + Math.max(5, big.length) + '"><bdi dir="ltr">' + big + '<u></u></bdi></div>' + P.curSeg('rec-cur', s.cur) + '</div><p class="info">' + info + '</p></div>' +
       (pay ? btn('تسديد كامل الدين ' + amt(s.cur, free), 'rec-all', { cls: 'gol', ic: 'done', off: !(free > 0) || v === free }) : s.noting ? fld('note', { id: 'rec-note', ic: 'pencil', ph: 'البيان، مثل: خبز وسكر', v: s.note, on: 'rec-note', max: 200, clear: true }) : '<button type="button" class="fld noter" data-act="rec-noting">' + ic('pencil') + '<span class="' + (s.note ? '' : 'ph') + '">' + (s.note ? esc(s.note) : 'البيان، ماذا اشترى؟ (اختياري)') + '</span></button>') +
       '<div class="sugg" data-k="sugg">' + (pay ? '' : P.suggest(s.note).map((t) => '<button type="button" class="chip" data-act="rec-sug" data-t="' + esc(t) + '">' + esc(t) + '</button>').join('')) + '</div>' +
       P.keys() + (s.err ? '<p class="err" role="alert">' + s.err + '</p>' : '') +
@@ -63,7 +65,7 @@ UI.on({
   'rec-cur': (d) => { const pg = UI.top(); pg.s.cur = d.v; pg.s.err = ''; UI.now(); },
   'rec-sug': (d) => { const pg = UI.top(), i = UI.$('#rec-note', pg.el); pg.s.note = d.t; if (i) { i.value = d.t; i.blur(); } UI.now(); },
   'rec-all': () => { const pg = UI.top(); pg.s.x = plain(D.sync.free(pg.p.id, pg.s.cur)); UI.now(); },
-  'rec-client': () => { const pg = UI.top(), pay = pg.p.kind === 'payment'; P.pick({ title: 'تغيير العميل', noAdd: pay, filter: pay ? inDebt : null, onPick: (c) => { pg.p.id = c.id; if (pay && !(L.of(c.id).due[pg.s.cur] > 0)) pg.s.cur = owed(c.id) || pg.s.cur; UI.now(); } }); },
+  'rec-client': () => { const pg = UI.top(), pay = pg.p.kind === 'payment'; P.pick({ title: 'تغيير العميل', noAdd: pay, filter: pay ? (c) => !!owed(c.id) : null, onPick: (c) => { pg.p.id = c.id; if (pay && !(L.of(c.id).due[pg.s.cur] > 0)) pg.s.cur = owed(c.id) || pg.s.cur; UI.now(); } }); },
   'to-invoice': () => { const pg = UI.top(); pg.leaving = true; UI.back2(); D.invoice.start(pg.p.id); },
   'rec-save': () => save(UI.top())
 });
@@ -123,11 +125,11 @@ const topSheet = () => UI.sheets[UI.sheets.length - 1];
 P.fx = (id) => {
   const c = O.client(id), key = U.uuid(); if (!(L.of(id).due.TRY > 0)) return;
   const h = UI.sheet({
-    title: 'تحويل الرصيد التركي', focus: 'input', state: { v: S.hasRate('TRY') ? U.qty(S.rate('TRY')) : '', err: '', busy: false },
+    title: 'تحويل إلى دولار', focus: 'input', state: { v: S.hasRate('TRY') ? U.qty(S.rate('TRY')) : '', err: '', busy: false },
     render: (s) => {
       const due = L.of(id).due, q = O.fxQuote(id, s.v), day = S.rate('TRY'), far = q && day > 0 && Math.abs(q.rate / day - 1) > .15;
       return '<form class="form" data-form="fx" id="fxform"><div class="big swapb">' + amt('TRY', due.TRY) + ic('left') + (q ? amt('USD', q.usd) : '<span class="no">$—</span>') + '</div>' +
-        fld('rate', { pre: 'سعر الدولار', ph: 'كم ليرة تركية؟', v: s.v, mode: 'decimal', after: '₺', on: 'fx-rate', bad: !!s.v && !q }) +
+        fld('rate', { pre: 'سعر الصرف، الدولار', ph: 'كم ليرة تركية؟', v: s.v, mode: 'decimal', after: '₺', on: 'fx-rate', bad: !!s.v && !q }) +
         (far ? UI.note('wait', 'سعر اليوم ' + amt('TRY', day) + '، والمكتوب بعيد عنه. تأكد منه قبل التحويل.') : '') +
         P.facts([['العميل', esc(c.name)], q ? ['دينه بالدولار بعد التحويل', amt('USD', U.round2(due.USD + q.usd))] : null, due.SYP > 0 ? ['دينه بالسوري', amt('SYP', due.SYP) + ' كما هو'] : null]) +
         (s.err ? '<p class="err" role="alert">' + s.err + '</p>' : '<p class="hint">يُصفّر رصيده التركي ويُضاف بدله الدولار. لا يُلغى التحويل بعد تأكيده.</p>') + '</form>';
