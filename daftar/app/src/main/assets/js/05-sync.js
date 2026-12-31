@@ -210,7 +210,7 @@ async function push(p, store, user, opts) {
     const token = e.syncDirty; mine(e.cloudId);
     const r = await call('PATCH', '/rest/v1/transactions?id=eq.' + q(e.cloudId), { description: e.description || null, original_currency: e.originalCurrency, original_amount: U.num(e.originalAmount), usd_amount: U.num(e.usdAmount), rate_to_usd: rateToUsd(e), rate_usd_try: U.num(e.rateUsdTry) || null, rate_usd_syp: U.num(e.rateUsdSyp) || null, paid_from_row_usd: U.num(e.paidUsd), remaining_usd: U.num(e.remainingUsd) });
     if (e.syncDirty === token) delete e.syncDirty; p.touched.add(e.clientId);
-    if (r.refused || !r.rows.length) { const wanted = U.moneyText(e.originalCurrency, e.originalAmount); for (const row of await byIds('transactions', TX, [e.cloudId])) takeTx(p, row, true); issue('لم يُحفظ تعديل شراء ' + (D.ops.client(e.clientId)?.name || '') + ' إلى ' + wanted + (r.refused ? ': ' + why(r.refused) : '') + '. رجع المبلغ الأصلي.'); }
+    if (r.refused || !r.rows.length) { const wanted = U.moneyText(e.originalCurrency, e.originalAmount); for (const row of await byIds('transactions', TX, [e.cloudId])) takeTx(p, row, true); issue('لم يُحفظ تعديل شراء ' + (D.ops.client(e.clientId)?.name || '') + ' إلى ' + wanted + (r.refused ? ': ' + why(r.refused) : '') + '. أُعيد المبلغ الأصلي.'); }
   }
   /* deletes: ledger rows first, then customers left empty */
   for (const t of S.data.tombstones.slice().sort((a, b) => (a.table === 'customers') - (b.table === 'customers'))) {

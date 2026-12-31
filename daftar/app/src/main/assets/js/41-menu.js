@@ -5,8 +5,8 @@ const D = window.Daftar, U = D.util, S = D.state, UI = D.ui, P = D.parts, SV = D
 const { ib, btn } = UI;
 /* Everything that has no place of its own on the bottom bar: [page, picture, name, colour]. The laptop view lists the same places. */
 const PLACES = (D.places = {
-  sales: ['receipt', 'سجل المبيعات', 'red'], stats: ['chart', 'التقارير', 'cyan'], deferred: ['clock', 'المؤجل', 'violet'], shortages: ['clip', 'نواقص المحل', 'amber'], paylog: ['wallet', 'سجل الدفعات', 'green'], rates: ['exchange', 'سعر الصرف', 'cyan'],
-  sync: ['link', 'الشركاء والمزامنة', 'blue'], whatsapp: ['chat', 'رسائل واتساب', 'green'], settings: ['settings', 'الإعدادات والأمان', 'slate'], backup: ['cloudUp', 'النسخ الاحتياطي', 'violet'], company: ['building', 'لوحة شركة أوتشيها', 'red'], service: ['key', 'تفعيل الخدمة', 'amber']
+  sales: ['receipt', 'سجل المبيعات', 'violet'], stats: ['chart', 'التقارير', 'cyan'], deferred: ['clock', 'المؤجل', 'blue'], shortages: ['clip', 'نواقص المحل', 'amber'], paylog: ['wallet', 'سجل الدفعات', 'green'], rates: ['exchange', 'سعر الصرف', 'cyan'],
+  sync: ['link', 'الشركاء والمزامنة', 'blue'], whatsapp: ['chat', 'رسائل واتساب', 'green'], settings: ['settings', 'الإعدادات والأمان', 'slate'], backup: ['cloudUp', 'النسخ الاحتياطي', 'violet'], company: ['building', 'لوحة شركة أوتشيها', 'blue'], service: ['key', 'تفعيل الخدمة', 'amber']
 });
 /* What waits in each place, as [words, tone]. */
 D.waiting = (k) => {
@@ -21,13 +21,13 @@ D.waiting = (k) => {
 D.shownPlaces = () => Object.keys(PLACES).filter((k) => (k === 'whatsapp' ? S.linked() && S.storeOwner() : k === 'company' ? SV.company() : true));
 UI.on({
   drawer: () => UI.sheet({
-    label: 'القائمة', side: true, tone: 'red',
+    label: 'القائمة', side: true, tone: 'slate',
     head: () => { const a = S.currentAccount(); return '<div class="me"><button type="button" class="mw" data-act="account"><span class="av">' + esc(U.initials(a?.name)) + '</span><span class="tx"><b>' + esc(a?.name || '') + '</b><small>' + P.role(a) + '</small></span></button>' + ib('x', 'sheet-close', 'إغلاق', { cls: 'cls' }) + '</div>'; },
     render: () => {
-      const seen = D.shownPlaces(), one = (k) => { const [i, t, c] = PLACES[k], w = D.waiting(k); return '<button type="button" class="mi k-' + c + '" data-act="menu-go" data-to="' + k + '">' + UI.mk(i) + '<span>' + t + '</span>' + (w ? '<em class="tag ' + w[1] + '">' + w[0] + '</em>' : '') + '</button>'; }, part = (a) => '<div class="mg">' + a.filter((k) => seen.includes(k)).map(one).join('') + '</div>';
-      return part(['sales', 'stats', 'deferred', 'shortages', 'paylog', 'rates']) + part(['sync', 'whatsapp', 'settings', 'backup', 'company', 'service']).replace(/<\/div>$/, '<button type="button" class="mi k-green" data-act="support">' + UI.mk('headset') + '<span>تواصل مع الإدارة</span></button></div>') + '<p class="ver"><b dir="ltr">UCHIHA<i>_</i></b><small>إصدار <bdi dir="ltr">' + SV.APP + '</bdi></small></p>';
+      const seen = D.shownPlaces(), one = (k) => { const [i, t, c] = PLACES[k], w = D.waiting(k); return '<button type="button" class="mi k-' + c + '" data-act="menu-go" data-to="' + k + '">' + UI.ic(i) + '<span>' + t + '</span>' + (w ? '<em class="tag ' + w[1] + '">' + w[0] + '</em>' : '') + '</button>'; }, part = (a) => '<div class="mg">' + a.filter((k) => seen.includes(k)).map(one).join('') + '</div>';
+      return part(['sales', 'stats', 'deferred', 'shortages', 'paylog', 'rates']) + part(['sync', 'whatsapp', 'settings', 'backup', 'company', 'service']).replace(/<\/div>$/, '<button type="button" class="mi k-green" data-act="support">' + UI.ic('headset') + '<span>تواصل مع الإدارة</span></button></div>') + '<p class="ver"><b dir="ltr">UCHIHA<i>_</i></b><small>إصدار <bdi dir="ltr">' + SV.APP + '</bdi></small></p>';
     },
-    foot: () => '<div class="mf">' + (UI.pc ? btn('قفل التطبيق', 'lock-now', { ic: 'lock' }) : btn('وضع اللابتوب', 'desk-on', { cls: 'ink k-cyan', ic: 'laptop' }) + ib('lock', 'lock-now', 'قفل التطبيق', { mk: true, cls: 'tint' })) + '</div>'
+    foot: () => '<div class="mf">' + (UI.pc ? btn('قفل التطبيق', 'lock-now', { ic: 'lock' }) : btn('وضع اللابتوب', 'desk-on', { cls: 'ink k-cyan', ic: 'laptop' }) + ib('lock', 'lock-now', 'قفل التطبيق')) + '</div>'
   }),
   'desk-on': () => { UI.closeSheets(); UI.view2(true); }, 'desk-off': () => { UI.closeSheets(); UI.view2(false); },
   'menu-go': (d) => { UI.closeSheets(); if (UI.isTab(d.to)) UI.tab(d.to); else UI.go(d.to); },

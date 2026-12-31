@@ -98,7 +98,7 @@ namespace Uchiha.Daftar
                 catch (Exception e)
                 {
                     App.Log(e);
-                    string why = e is DirectoryNotFoundException ? "المكان غير موجود الآن. هل الفلاشة موصولة؟" : "تعذرت الكتابة في المكان المختار";
+                    string why = e is DirectoryNotFoundException ? "المكان غير موجود الآن. هل وحدة التخزين موصولة؟" : "تعذرت الكتابة في المكان المختار";
                     now["last_error"] = why;
                     try { Keep(now); } catch (Exception also) { App.Log(also); }
                     return Json.Failed(why);

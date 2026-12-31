@@ -81,7 +81,7 @@ function sinceSettled(lines) { const due = L.blank(); let at = 0; lines.forEach(
 const X = (D.exports = {});
 X.statement = (id) => {
   const c = O.client(id), l = L.of(id), lines = l.lines.filter((x) => x.status !== 'archive'), cut = sinceSettled(lines), { fld, seg } = D.ui; if (!lines.length) { D.ui.toast('لا توجد حركات لهذا العميل'); return; }
-  const h = D.ui.sheet({ title: 'كشف حساب PDF', state: { range: cut > 0 && cut < lines.length ? 'new' : 'all', rate: { SYP: S.hasRate('SYP') ? U.qty(S.rate('SYP')) : '', TRY: S.hasRate('TRY') ? U.qty(S.rate('TRY')) : '' } }, render: (s) => '<form class="form" data-form="statement" id="stform">' + (cut > 0 && cut < lines.length ? seg('stmt-range', [['new', 'منذ آخر تسديد كامل'], ['all', 'كل الحركات']], s.range) : '') + '<p class="hint">' + (s.range === 'all' ? 'كل الحركات وعددها ' + U.fmt(lines.length) : U.nOps(lines.length - cut) + ' منذ صُفّي الحساب آخر مرة') + '.</p>' + ['SYP', 'TRY'].filter((k) => l.due[k] > 0).map((k) => fld(k, { pre: 'الدولار ' + (k === 'SYP' ? 'بالسوري' : 'بالتركي'), ph: 'اختياري', v: s.rate[k], mode: 'decimal', after: U.CUR[k].sym })).join('') + (l.due.SYP > 0 || l.due.TRY > 0 ? '<p class="hint">للمجموع التقريبي بالدولار فقط. كل رصيد يبقى بعملته.</p>' : '') + '</form>', foot: () => '<button type="submit" form="stform" class="btn ink"><span>تجهيز الكشف</span></button>' });
+  const h = D.ui.sheet({ title: 'كشف حساب PDF', state: { range: cut > 0 && cut < lines.length ? 'new' : 'all', rate: { SYP: S.hasRate('SYP') ? U.qty(S.rate('SYP')) : '', TRY: S.hasRate('TRY') ? U.qty(S.rate('TRY')) : '' } }, render: (s) => '<form class="form" data-form="statement" id="stform">' + (cut > 0 && cut < lines.length ? seg('stmt-range', [['new', 'منذ آخر تسديد كامل'], ['all', 'كل الحركات']], s.range) : '') + '<p class="hint">' + (s.range === 'all' ? 'كل الحركات وعددها ' + U.fmt(lines.length) : U.nOps(lines.length - cut) + ' منذ آخر تسوية للحساب') + '.</p>' + ['SYP', 'TRY'].filter((k) => l.due[k] > 0).map((k) => fld(k, { pre: 'الدولار ' + (k === 'SYP' ? 'بالسوري' : 'بالتركي'), ph: 'اختياري', v: s.rate[k], mode: 'decimal', after: U.CUR[k].sym })).join('') + (l.due.SYP > 0 || l.due.TRY > 0 ? '<p class="hint">للمجموع التقريبي بالدولار فقط. كل رصيد يبقى بعملته.</p>' : '') + '</form>', foot: () => '<button type="submit" form="stform" class="btn ink"><span>تجهيز الكشف</span></button>' });
   h.go = (v) => { const from = h.s.range === 'new' ? cut : 0; h.close(); draw(c, lines.slice(from), { SYP: U.num(v.SYP), TRY: U.num(v.TRY) }, from > 0); };
 };
 function draw(c, lines, rate, partial) {
@@ -157,7 +157,7 @@ const slipOf = (x) => {
 X.slipPicture = async (x, mm) => {
   await Promise.all(['500', '600'].map((w) => document.fonts.load(w + ' 25px Plex', 'A1أ'))); const v = slipOf(x), h = S.data.shop, s = new Slip(mm || S.data.settings.paper), has = U.CURS.filter((c) => v.total[c] > 0), small = { size: 23 };
   s.mid(h.name, { size: 38, w: 600 }); if (h.phone || h.village) s.mid([tel(h.phone), h.village].filter(Boolean).join('، '), small); s.rule(true);
-  s.pair(v.debt ? (v.no ? 'فاتورة على الحساب' : 'على الحساب') : 'وصل رقم ' + v.no, U.dmy(v.at) + '  ' + U.time(v.at), { size: 23, w: 600 }, { w: 500 }); if (v.who) s.line(v.who, { size: 28, w: 600 }); if (v.note && v.note !== v.who) s.line(v.note, small); s.rule();
+  s.pair(v.debt ? (v.no ? 'فاتورة على الحساب' : 'على الحساب') : 'إيصال رقم ' + v.no, U.dmy(v.at) + '  ' + U.time(v.at), { size: 23, w: 600 }, { w: 500 }); if (v.who) s.line(v.who, { size: 28, w: 600 }); if (v.note && v.note !== v.who) s.line(v.note, small); s.rule();
   for (const i of v.items) { s.pair(i.name, m(i.cur, U.round2(i.price * i.qty)), { size: 26, w: 600 }); if (i.qty !== 1) s.line(U.qty(i.qty) + ' × ' + m(i.cur, i.price), small); }
   s.rule(true); (has.length ? has : ['SYP']).forEach((c, i) => s.pair(i ? '' : 'المجموع', m(c, v.total[c] || 0), { size: 30, w: 600 }, { size: 40, w: 600 }));
   if (v.debt) { const due = L.of(v.debt.id).due; s.rule(); s.pair('الرصيد عليه بعدها', U.CURS.filter((c) => due[c]).map((c) => m(c, due[c])).join(' و ') || m('SYP', 0), { size: 24, w: 600 }); }
@@ -166,16 +166,16 @@ X.slipPicture = async (x, mm) => {
 const b64 = (c) => c.toDataURL('image/png').split(',')[1];
 /* Straight to the printer. Says what happened, because paper that never comes leaves everybody waiting. */
 X.slip = async (x) => { const c = await X.slipPicture(x); X.lastSlip = c; try { window.Android.printImage(b64(c), S.data.settings.printer || '', U.num(S.data.settings.paper) || 80); } catch (e) { console.error(e); D.ui.toast('تعذر الوصول إلى الطابعة.', { bad: true }); } };
-window.onPrinted = (ok, why) => { if (!ok) D.ui.toast(why || 'لم تطبع الطابعة. تأكد أنها شغالة وفيها ورق.', { bad: true, long: true }); };
+window.onPrinted = (ok, why) => { if (!ok) D.ui.toast(why || 'لم تستجب الطابعة. تأكد من تشغيلها ومن وجود الورق.', { bad: true, long: true }); };
 /* The slip on the screen first: to print it, or to send it to the customer. */
 X.slipSheet = async (x) => {
   const { sheet, btn } = D.ui, c = await X.slipPicture(x), v = slipOf(x), who = v.debt || O.client((x.sale || x).clientId), print = N.canPrint();
-  const h = sheet({ title: 'وصل للزبون', cls: 'slipw', render: () => '<div class="slipv"><img src="' + c.toDataURL('image/png') + '" alt="الوصل" width="' + Math.round(c.width / 2) + '" height="' + Math.round(c.height / 2) + '"></div>', foot: () => '<div class="' + (print ? 'three' : 'two') + '">' + (print ? btn('طباعة', 'slip-print', { cls: 'ink', ic: 'print' }) : '') + btn('واتساب', 'slip-wa', { cls: print ? 'tint k-green' : 'ink k-green', ic: 'chat' }) + btn('إرسال صورة', 'slip-pic', { ic: 'share' }) + '</div>' });
+  const h = sheet({ title: 'إيصال للعميل', cls: 'slipw', render: () => '<div class="slipv"><img src="' + c.toDataURL('image/png') + '" alt="الإيصال" width="' + Math.round(c.width / 2) + '" height="' + Math.round(c.height / 2) + '"></div>', foot: () => '<div class="' + (print ? 'three' : 'two') + '">' + (print ? btn('طباعة', 'slip-print', { cls: 'ink', ic: 'print' }) : '') + btn('واتساب', 'slip-wa', { cls: print ? 'tint k-green' : 'ink k-green', ic: 'chat' }) + btn('إرسال صورة', 'slip-pic', { ic: 'share' }) + '</div>' });
   h.slip = { x, c, who, v };
 };
 X.init = () => {
   const top = () => D.ui.sheets[D.ui.sheets.length - 1].slip; D.ui.on({
     'slip-print': () => { const t = top(); D.ui.closeSheets(); X.slip(t.x); }, 'slip-wa': () => { const t = top(); N.whatsapp(t.who ? t.who.whatsappNumber || t.who.phone : '', D.parts.slipText(t.v)); },
-    'slip-pic': () => { const t = top(), raw = atob(b64(t.c)); N.shareBytes(enc(raw), N.cleanName('وصل ' + (t.v.who || '') + ' ' + U.dayKey(t.v.at)) + '.png', 'image/png'); }
+    'slip-pic': () => { const t = top(), raw = atob(b64(t.c)); N.shareBytes(enc(raw), N.cleanName('إيصال ' + (t.v.who || '') + ' ' + U.dayKey(t.v.at)) + '.png', 'image/png'); }
   }); D.ui.form({ statement: (v) => D.ui.sheets[D.ui.sheets.length - 1].go(v) }); D.ui.on({ 'stmt-range': (d) => { const h = D.ui.sheets[D.ui.sheets.length - 1]; for (const k of ['SYP', 'TRY']) { const i = D.ui.$('[name=' + k + ']', h.el); if (i) h.s.rate[k] = i.value; } h.s.range = d.v; h.update(); } }); };
 })();

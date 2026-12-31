@@ -120,7 +120,7 @@ B.cash = (o) => {
 };
 /* Written on a person. Goods become an invoice, a bare amount a line in his account: the same rows partners on older versions already understand. */
 B.debt = (id, auth) => {
-  const c = B.now(), who1 = O.client(id || c.clientId); if (!S.can('purchase')) return no('حسابك لا يسمح بالتسجيل على العملاء.'); if (!c.items.length) return no('أضف صنفًا أو مبلغًا أولًا.'); if (!who1) return no('اختر الشخص.', { needPerson: true });
+  const c = B.now(), who1 = O.client(id || c.clientId); if (!S.can('purchase')) return no('حسابك لا يسمح بالتسجيل على العملاء.'); if (!c.items.length) return no('أضف صنفًا أو مبلغًا أولًا.'); if (!who1) return no('اختر العميل.', { needPerson: true });
   const t = B.sum(c), miss = U.CURS.find((k) => t[k] > 0 && !S.hasRate(k)); if (miss) return no('سجّل سعر الدولار أولًا.', { needRate: miss });
   const was = L.flags(who1), note = String(c.note || '').trim(), said = note && U.fold(note) !== U.fold(who1.name) ? note : '', out = { ok: true, client: who1, total: t, basket: c, entries: [] };
   if (c.items.some((i) => i.id)) {

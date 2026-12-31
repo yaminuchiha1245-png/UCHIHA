@@ -10,23 +10,25 @@ const tpl = document.createElement('template');
 
 /* ---- small building blocks ---- */
 const ic = (n, c) => '<svg class="ic' + (c ? ' ' + c : '') + '" viewBox="0 0 24 24" aria-hidden="true">' + (window.DaftarIcons[n] || '') + '</svg>';
-/* The picture of a thing, in its own colours or in the ink of a tone (r b g a v c q). Sizes: xs, s, the usual one, l. Drawn once, then kept. */
-const drawn = {};
-const pic = (n, t, c) => { const m = window.DaftarMarks[n]; if (!m) return ic(n, c); const k = n + (t || m[0]); return '<svg class="pic' + (c ? ' ' + c : '') + '" viewBox="0 0 48 48" aria-hidden="true">' + (drawn[k] || (drawn[k] = m[1](t || m[0]))) + '</svg>'; };
-const mk = (n) => pic(n, '', 'xs');
+/* The seven inks by their letter, and the ink a small icon usually stands in at the head of a row. Red is kept for the key that sells, for
+   what takes away, and for what is wrong. */
+const INK = { r: 'red', b: 'blue', g: 'green', a: 'amber', v: 'violet', c: 'cyan', q: 'slate' };
+const USUAL = {}; for (const [k, a] of Object.entries({ r: 'cashOut alert dn trash undo', b: 'ledger users user userPlus debt link cloud refresh shield building clock', g: 'cash cashIn pay wallet chat headset sheet unlock send', a: 'goods box clip key truck tally tag bell cloudOff note pad pin', v: 'receipt cloudUp drive download upload', c: 'chart exchange laptop mobile up', q: 'home store sell bag settings history print sound search pencil lock finger file barcode' })) for (const n of a.split(' ')) USUAL[n] = k;
+/* The picture of a section in its own ink, in that of a tone, or with '-' in the ink of the card it stands on. */
+const pic = (n, t, c) => { const m = window.DaftarMarks[n]; return m ? '<svg class="pic' + (t === '-' ? '' : ' k-' + INK[t || m[0]]) + (c ? ' ' + c : '') + '" viewBox="0 0 48 48" aria-hidden="true">' + m[1] + '</svg>' : ic(n, c); };
 /* The large drawing for a place with nothing in it, by the thing that would be there. */
-const ART = { search: 'find', users: 'book', user: 'book', receipt: 'slips', goods: 'shelf', box: 'done', sell: 'till', barcode: 'till', cash: 'drawer', clock: 'later', history: 'day', cloudOff: 'offline', cloud: 'shared', link: 'shared', wallet: 'purse', truck: 'van', key: 'pass', chart: 'figures', cloudUp: 'vault', store: 'street' };
-const art = (n, c) => { const f = window.DaftarArt[ART[n] || n]; return f ? '<svg class="art' + (c ? ' ' + c : '') + '" viewBox="0 0 160 120" aria-hidden="true">' + f() + '</svg>' : pic(n, '', 'l'); };
-document.body.insertAdjacentHTML('afterbegin', window.DaftarInks);
+const ART = { search: 'find', users: 'book', user: 'book', receipt: 'slips', goods: 'shelf', box: 'done', sell: 'till', barcode: 'till', cash: 'drawer', clock: 'later', history: 'day', cloudOff: 'offline', cloud: 'shared', link: 'shared', wallet: 'purse', truck: 'van', key: 'pass', chart: 'figures', cloudUp: 'vault' };
+const art = (n, c) => { const m = window.DaftarArt[ART[n] || n]; return m ? '<svg class="art k-' + INK[m[0]] + (c ? ' ' + c : '') + '" viewBox="0 0 160 120" aria-hidden="true">' + m[1] + '</svg>' : pic(n, '', 'l'); };
 const data = (d) => Object.entries(d || {}).map(([k, v]) => (v === undefined || v === null || v === false ? '' : ' data-' + k + '="' + esc(v) + '"')).join('');
 /* An amount. In a column that has cents, whole amounts carry a dim ".00", so the units stand under each other. */
 const amt = (cur, v, c, dot) => { const n = U.round2(v), a = U.fmt(Math.abs(n)) + (dot && Number.isInteger(n) ? '<s>.00</s>' : ''), sg = n < 0 ? '−' : ''; return '<bdi class="amt' + (c ? ' ' + c : '') + '" data-c="' + cur + '" dir="' + (cur === 'SYP' ? 'rtl"><span dir="ltr">' + sg + a + '</span> <i>ل.س</i>' : 'ltr">' + sg + '<i>' + U.CUR[cur].sym + '</i>' + a) + '</bdi>'; };
 /* Every currency there is something of; with none at all, a zero. Those after the first are quieter. */
 function pair(b, o) { o = o || {}; const show = U.CURS.filter((c) => b[c]); return (show.length ? show : [o.zero || 'SYP']).map((c, i) => amt(c, b[c] || 0, (o.cls || '') + (i && !o.sep ? ' second' : ''))).join(o.sep || ''); }
 const btn = (label, act, o) => { o = o || {}; return '<button type="' + (o.submit ? 'submit' : 'button') + '" class="btn' + (o.cls ? ' ' + o.cls : '') + '"' + (act ? ' data-act="' + act + '"' : '') + data(o.d) + (o.form ? ' form="' + o.form + '"' : '') + (o.off ? ' disabled' : '') + (o.k ? ' data-k="' + o.k + '"' : '') + '>' + (o.ic ? ic(o.ic) : '') + '<span>' + label + '</span>' + (o.kbd ? '<kbd>' + o.kbd + '</kbd>' : '') + '</button>'; };
-const ib = (icon, act, label, o) => { o = o || {}; return '<button type="button" class="sq' + (o.cls ? ' ' + o.cls : '') + '" data-act="' + act + '"' + data(o.d) + ' aria-label="' + esc(label) + '" data-hint="' + esc(label) + '"' + (o.off ? ' disabled' : '') + '>' + (o.mk ? mk(icon) : ic(icon)) + (o.n ? '<em class="n">' + o.n + '</em>' : o.dot ? '<em></em>' : '') + '</button>'; };
-/* The picture at the head of a row, in another ink when a tone is given; s is the small size. A small icon, or the sign of a currency, stands on a tile. */
-const ico = (name, tone) => { const t = /(?:^| )([rbgavcq])(?= |$)/.exec(tone || '')?.[1], s = / ?\bs\b/.test(tone || '') ? ' s' : ''; return window.DaftarMarks[name] ? '<span class="ico' + s + '">' + pic(name, t) + '</span>' : '<span class="ico t' + (tone ? ' ' + tone : '') + (window.DaftarIcons[name] ? '' : ' sym') + '">' + (window.DaftarIcons[name] ? ic(name) : esc(name)) + '</span>'; };
+const ib = (icon, act, label, o) => { o = o || {}; return '<button type="button" class="sq' + (o.cls ? ' ' + o.cls : '') + '" data-act="' + act + '"' + data(o.d) + ' aria-label="' + esc(label) + '" data-hint="' + esc(label) + '"' + (o.off ? ' disabled' : '') + '>' + ic(icon) + (o.n ? '<em class="n">' + o.n + '</em>' : o.dot ? '<em></em>' : '') + '</button>'; };
+/* The head of a row: a small icon, a letter or the sign of a currency, on a quiet tile. "tone" is the letter of an ink, with s for the small size;
+   where none is given it is the usual one of that icon, marked "own", and a list of choices leaves it out. */
+const ico = (name, tone) => { const w = String(tone || '').split(' ').filter(Boolean), t = w.find((x) => INK[x]), k = t || USUAL[name], known = window.DaftarIcons[name]; return '<span class="ico' + (k ? ' k-' + INK[k] : '') + (t ? '' : ' own') + (known ? '' : ' sym') + w.filter((x) => !INK[x]).map((x) => ' ' + x).join('') + '">' + (known ? ic(name) : esc(name)) + '</span>'; };
 /* One line per field, its name inside it. "pre" keeps the name in view at the start once a value is typed, "after" is a unit at the end. */
 function fld(name, o) {
   o = o || {}; const id = o.id || 'f-' + name;
@@ -37,9 +39,9 @@ function fld(name, o) {
 }
 const seg = (name, list, cur, o) => '<div class="seg' + (o && o.cls ? ' ' + o.cls : '') + '"' + (o && o.k ? ' data-k="' + o.k + '"' : '') + ' role="radiogroup"' + (o && o.label ? ' aria-label="' + esc(o.label) + '"' : '') + '><i style="--of:' + list.length + ';--at:' + Math.max(0, list.findIndex((x) => x[0] === cur)) + '"' + (list.some((x) => x[0] === cur) ? '' : ' data-off="1"') + '></i>' + list.map(([k, t, off]) => '<button type="button" role="radio" aria-checked="' + (k === cur) + '" data-act="' + name + '" data-v="' + k + '"' + (off ? ' disabled' : '') + '>' + t + '</button>').join('') + '</div>';
 const toggle = (act, on, title, sub, d, pic) => '<button type="button" class="tgl" role="switch" aria-checked="' + !!on + '" data-act="' + act + '"' + data(d) + '>' + (pic ? ico(pic) : '') + '<span><b>' + title + '</b>' + (sub ? '<small>' + sub + '</small>' : '') + '</span><i></i></button>';
-const empty = (icon, title, text, action) => '<div class="empty">' + art(icon, 'now') + '<b>' + title + '</b>' + (text ? '<p>' + text + '</p>' : '') + (action || '') + '</div>';
+const empty = (icon, title, text, action) => '<div class="empty">' + art(icon) + '<b>' + title + '</b>' + (text ? '<p>' + text + '</p>' : '') + (action || '') + '</div>';
 const note = (kind, text, action, k) => '<div class="note' + (kind ? ' ' + kind : '') + '"' + (k ? ' data-k="' + esc(k) + '"' : '') + '>' + ic(kind === 'good' ? 'check' : kind ? 'alert' : 'info') + '<p>' + text + '</p>' + (action || '') + '</div>';
-/* A row: a picture on the right, the words, and the money or a state at the far end. */
+/* A row: an icon or a letter on the right, the words, and the money or a state at the far end. */
 function row(o) {
   const b = o.act ? 'button' : 'div';
   return '<' + b + (o.act ? ' type="button"' : '') + ' class="row' + (o.lead ? '' : ' bare') + (o.cls ? ' ' + o.cls : '') + '"' + (o.act ? ' data-act="' + o.act + '"' : '') + data(o.d) + (o.k ? ' data-k="' + esc(o.k) + '"' : '') + '>' + (o.lead || '') + '<span class="tx"><b>' + o.t + '</b>' + (o.s ? '<small' + (/class="tag/.test(o.s) ? ' class="marks"' : '') + '>' + o.s + '</small>' : '') + '</span>' + (o.m ? '<span class="mn">' + o.m + '</span>' : o.end || '') + '</' + b + '>';
@@ -49,7 +51,7 @@ const list = (rows, cls, k) => '<div class="card list' + (cls ? ' ' + cls : '') 
 const strips = (rows, k) => '<div class="strips"' + (k ? ' data-k="' + k + '"' : '') + '>' + rows.join('') + '</div>';
 const sec = (title, end) => '<div class="sec"><h2>' + title + '</h2>' + (end || '') + '</div>';
 const skeleton = (n) => list(Array.from({ length: n || 6 }, (_x, i) => '<div class="row sk" data-k="sk' + i + '"><span class="ico"></span><span class="tx"><b></b><small></small></span></div>'));
-Object.assign(UI, { ic, pic, art, mk, ico, data, amt, pair, btn, ib, fld, seg, toggle, empty, note, row, list, strips, sec, skeleton });
+Object.assign(UI, { ic, pic, art, ico, INK, data, amt, pair, btn, ib, fld, seg, toggle, empty, note, row, list, strips, sec, skeleton });
 
 /* ---- patching ---- */
 const keyOf = (n) => (n.nodeType === 1 ? n.getAttribute('data-k') : null);
@@ -140,21 +142,19 @@ function setTab(name, o) {
 function resetPages() { for (const p of [...stack, ...Object.values(tabs)]) p.el.remove(); stack = []; tab = ''; for (const k in tabs) delete tabs[k]; closeSheets(); }
 const blur = () => { const a = document.activeElement; if (a && a !== document.body && !a.closest?.('#sheets')) a.blur(); };
 
-/* ---- the bottom bar: five sections, each in its own colour. Selling stands raised in the middle and opens over any of them ---- */
-const NAV = [['home', 'home', 'الرئيسية', 'violet'], ['clients', 'users', 'العملاء', 'blue'], ['sell', 'sell', 'بيع', 'red'], ['goods', 'goods', 'البضاعة', 'amber'], ['cash', 'cash', 'الصندوق', 'green']];
+/* ---- the bottom bar: five sections, each in its own ink. Selling is the key in the middle and opens over any of them ---- */
+const NAV = [['home', 'home', 'الرئيسية', 'slate'], ['clients', 'users', 'العملاء', 'blue'], ['sell', 'sell', 'بيع', 'red'], ['goods', 'goods', 'البضاعة', 'amber'], ['cash', 'cash', 'الصندوق', 'green']];
 UI.nav = () => {
   const n = $('#nav'), main = !stack.length && !!tab && !D.gate?.open && !UI.desk; if (!n) return;
-  if (!n.firstChild) n.innerHTML = '<div><span class="nt"><i></i><i></i></span>' + NAV.map(([k, i, t, c]) => '<button type="button" class="k-' + c + (k === 'sell' ? ' mid' : '') + '" data-act="' + (k === 'sell' ? 'sell' : 'tab') + '" data-v="' + k + '">' + (k === 'sell' ? '<i>' + ic(i) + '</i>' : mk(i)) + '<span>' + t + '</span></button>').join('') + '</div>';
+  if (!n.firstChild) n.innerHTML = '<div><span class="nt"><i></i><i></i></span>' + NAV.map(([k, i, t, c]) => '<button type="button" class="k-' + c + (k === 'sell' ? ' mid' : '') + '" data-act="' + (k === 'sell' ? 'sell' : 'tab') + '" data-v="' + k + '">' + (k === 'sell' ? '<i>' + ic(i) + '</i>' : ic(i)) + '<span>' + t + '</span></button>').join('') + '</div>';
   const at = NAV.findIndex((x) => x[0] === tab), mark = n.querySelector('.nt'); if (at >= 0) { mark.className = 'nt k-' + NAV[at][3]; mark.style.setProperty('--at', at); }
   n.classList.toggle('away', !main); const badge = UI.badges?.() || {};
-  for (const b of n.querySelectorAll('button')) { const k = b.dataset.v, e = b.querySelector('em'), v = badge[k] || ''; if (k === tab) { if (!b.hasAttribute('aria-current')) alive(b); b.setAttribute('aria-current', 'page'); } else b.removeAttribute('aria-current'); if (!v) e?.remove(); else if (e) { if (e.textContent !== v) e.textContent = v; } else b.insertAdjacentHTML('beforeend', '<em>' + v + '</em>'); }
+  for (const b of n.querySelectorAll('button')) { const k = b.dataset.v, e = b.querySelector('em'), v = badge[k] || ''; if (k === tab) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); if (!v) e?.remove(); else if (e) { if (e.textContent !== v) e.textContent = v; } else b.insertAdjacentHTML('beforeend', '<em>' + v + '</em>'); }
   UI.side?.();
 };
-/* The picture of what was just chosen moves once: a note rises, a lid lifts, the bars grow. */
-const alive = UI.alive = (el) => { const p = el?.querySelector?.('.pic'); if (!p || calm()) return; p.classList.remove('now'); void p.getBoundingClientRect(); p.classList.add('now'); setTimeout(() => p.classList.remove('now'), 800); };
 UI.isTab = (name) => UI.desk || NAV.some((x) => x[0] === name && name !== 'sell');
 /* The colour a sheet opened from here takes. */
-const toneNow = () => (D.gate?.open ? 'red' : top()?.v.tone || 'violet');
+const toneNow = () => (D.gate?.open ? 'red' : top()?.v.tone || 'slate');
 
 /* ---- refresh: one redraw per frame, however many changes arrive ---- */
 let queued = 0;

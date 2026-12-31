@@ -53,7 +53,7 @@ namespace Uchiha.Daftar
                 };
                 try { job.Print(); return null; }
                 catch (InvalidPrinterException e) { App.Log(e); return "تعذر الوصول إلى الطابعة."; }
-                catch (Win32Exception e) { App.Log(e); return "لم تطبع الطابعة. تأكد أنها شغالة وفيها ورق."; }
+                catch (Win32Exception e) { App.Log(e); return "لم تستجب الطابعة. تأكد من تشغيلها ومن وجود الورق."; }
             }
         }
     }

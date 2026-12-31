@@ -1,8 +1,8 @@
 /* Daftar 2.1 — reports: what was sold, what came into the hand, what was written on people, and what was earned, slot by slot. */
 (function () {
 'use strict';
-const D = window.Daftar, U = D.util, S = D.state, L = D.ledger, UI = D.ui, P = D.parts, T = D.periods, C = D.chart, G = D.goods, esc = U.esc;
-const { ico, ib, btn, amt, pair, list, row, sec } = UI;
+const D = window.Daftar, U = D.util, S = D.state, L = D.ledger, UI = D.ui, P = D.parts, T = D.periods, C = D.chart, G = D.goods;
+const { ib, btn, amt, pair, list, row, sec } = UI;
 const HOURS = ['12 ليلًا', '4 صباحًا', '8 صباحًا', '12 ظهرًا', '4 عصرًا', '8 مساءً'], H2 = ['12 ل', '4 ص', '8 ص', '12 ظ', '4 م', '8 م'], M2 = ['ك2', 'شباط', 'آذار', 'نيسان', 'أيار', 'حزيران', 'تموز', 'آب', 'أيلول', 'ت1', 'ت2', 'ك1'];
 const day0 = (d) => new Date(d.getFullYear(), d.getMonth(), d.getDate()), add = (d, n) => { const x = new Date(d); x.setDate(x.getDate() + n); return x; };
 function slots(per, at) {
@@ -39,11 +39,11 @@ UI.view('stats', {
     const r = read(s), t = r.t, sel = s.sel >= 0 ? r.all[s.sel] : null, net = U.round2(t.b - t.p), rate = t.b ? Math.round(t.p / t.b * 100) : 0, g = P.gain(t), picked = sel ? slotList(sel) : [];
     const top = S.data.clients.map((c) => ({ c, v: L.toUsd(L.of(c.id).due) })).filter((x) => x.v > 0).sort((a, b) => b.v - a.v).slice(0, 5).map((x) => x.c);
     return P.bar('التقارير') +
-      P.sc(P.reportSeg(s) + P.reportStep(s, r.last) + (r.here ? '' : UI.note('', 'نجمع أرقام الأشهر السابقة، لحظات وتكتمل.')) +
+      P.sc(P.reportSeg(s) + P.reportStep(s, r.last) + (r.here ? '' : UI.note('', 'جارٍ جمع أرقام الأشهر السابقة.')) +
         P.hero({ k: 'net', pic: 'chart', t: 'المبيعات', s: U.count(t.ns + t.nb, 'عملية واحدة', 'عمليتان', 'عمليات', 'عملية') + '، مقبوضة وعلى الحساب', body: P.balances({ ...r.sold, TRY: 0 }) }) +
         P.sums([['مقبوض', t.taken, 'go', U.fmt(t.ns + t.np)], ['دين جديد', t.buy, '', U.fmt(t.nb)]], { k: 'tot' }) +
-        '<div class="two" data-k="more"><div class="card sum"><small>الربح التقريبي</small><b class="' + (g.any ? (g.v >= 0 ? 'go' : 'badt') : 'no') + '">' + (g.any ? P.inOne(g.v) : '—') + '</b><small class="wrap">' + g.note + '</small></div><div class="card sum"><small>تحصيل الدين</small><b class="' + (!t.b ? 'no' : rate >= 70 ? 'go' : rate < 35 ? 'badt' : 'waitt') + '">' + (t.b ? rate + '%' : '—') + '</b><small class="wrap">' + (net > 0 ? 'زاد الدين ' : net < 0 ? 'نقص الدين ' : 'الدين كما هو') + (net ? amt('USD', Math.abs(net)) : '') + '</small></div></div>' +
-        '<section class="card pad" data-k="chart"><div class="ch"><b>' + { day: 'خلال اليوم', week: 'خلال الأسبوع', month: 'يومًا بيوم', year: 'شهرًا بشهر' }[s.per] + '</b>' + P.reportKeys + '</div>' + P.reportChart(r, s, C.room(58), 176) + '<small class="cap">' + (t.nb + t.np + t.ns ? 'الارتفاع حسب القيمة بالدولار. اضغط على أي عمود لترى حركاته.' : 'لا حركات في هذه الفترة.') + '</small></section>' +
+        '<div class="two" data-k="more"><div class="card sum"><small>الربح التقريبي</small><b class="' + (g.any ? (g.v >= 0 ? 'go' : 'badt') : 'no') + '">' + (g.any ? P.inOne(g.v) : '—') + '</b><small class="wrap">' + g.note + '</small></div><div class="card sum"><small>تحصيل الدين</small><b class="' + (!t.b ? 'no' : rate >= 70 ? 'go' : rate < 35 ? 'badt' : 'waitt') + '">' + (t.b ? rate + '%' : '—') + '</b><small class="wrap">' + (net > 0 ? 'زاد الدين ' : net < 0 ? 'نقص الدين ' : 'الدين دون تغيير') + (net ? amt('USD', Math.abs(net)) : '') + '</small></div></div>' +
+        '<section class="card pad" data-k="chart"><div class="ch"><b>' + { day: 'خلال اليوم', week: 'خلال الأسبوع', month: 'يومًا بيوم', year: 'شهرًا بشهر' }[s.per] + '</b>' + P.reportKeys + '</div>' + P.reportChart(r, s, C.room(58), 176) + '<small class="cap">' + (t.nb + t.np + t.ns ? 'الارتفاع حسب القيمة بالدولار. اضغط أي عمود لعرض حركاته.' : 'لا حركات في هذه الفترة.') + '</small></section>' +
         (sel ? sec(sel.full, '<button type="button" class="lnk" data-act="st-clear">إخفاء</button>') + (picked.length ? P.sums([['مقبوض', sel.taken, 'go', U.fmt(sel.ns + sel.np)], ['دين جديد', sel.buy, '', U.fmt(sel.nb)]], { k: 'selsum' }) + list(picked.slice(0, s.n).map((x) => P.saleLine(x)), '', 'sel') + (picked.length > s.n ? btn('عرض الباقي، ' + U.fmt(picked.length - s.n), 'st-more') : '') : '<p class="hint">لا حركات فيه.</p>') : '') +
         (r.all.goods.length ? sec('الأكثر بيعًا') + P.topGoods(r.all.goods, 6) : '') +
         (top.length ? sec('أعلى العملاء دينًا', '<button type="button" class="lnk" data-act="st-top">كل العملاء</button>') + P.clients(top, { k: 'top' }) : ''));

@@ -91,7 +91,7 @@ function snapshot() { D.service?.autoBackup?.(); if (!has('driveBackup')) return
 document.addEventListener('visibilitychange', () => { if (document.hidden && snapDue) writeSnapshot(); });
 function pickDrive() { if (!has('pickDriveBackup')) { toast('Google Drive يعمل داخل التطبيق.'); return; } safe(() => A().pickDriveBackup()); }
 function dropDrive() { safe(() => A().disconnectDriveBackup?.()); D.ui?.refresh?.(); }
-window.onNativeDriveFolderSelected = (ok) => { if (!ok) toast('لم يُختر مكان للنسخة'); else { writeSnapshot(); const pc = D.ui?.pc; if (drive().place === 'phone') toast('هذا المكان على الجهاز نفسه. الأفضل ' + (pc ? 'فلاشة أو مجلد Google Drive.' : 'اختيار Google Drive.'), { bad: true }); else toast(pc ? 'بدأت النسخة التلقائية' : 'رُبط Google Drive وبدأت أول نسخة', { good: true }); } D.ui?.refresh?.(); };
+window.onNativeDriveFolderSelected = (ok) => { if (!ok) toast('لم يُختر مكان للنسخة'); else { writeSnapshot(); const pc = D.ui?.pc; if (drive().place === 'phone') toast('هذا المكان على الجهاز نفسه. الأفضل ' + (pc ? 'ذاكرة خارجية أو مجلد Google Drive.' : 'اختيار Google Drive.'), { bad: true }); else toast(pc ? 'بدأت النسخة التلقائية' : 'رُبط Google Drive وبدأت أول نسخة', { good: true }); } D.ui?.refresh?.(); };
 window.onNativeDriveBackupResult = (r) => { if (r && !r.ok && r.error !== 'NOT_CONNECTED') toast('تعذر حفظ النسخة التلقائية. نعيد المحاولة مع التسجيل التالي.', { bad: true }); D.ui?.refresh?.(); };
 
 /* A computer with printers: which ones it knows, and which it takes by itself. */

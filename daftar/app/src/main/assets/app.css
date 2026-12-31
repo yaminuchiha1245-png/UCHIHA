@@ -8,33 +8,35 @@
   --rule:rgba(255,248,235,.08);--edge:rgba(255,248,235,.14);
   /* words: ivory, then two quieter steps that still read at 4.5 to 1 */
   --t1:#F6F4EF;--t2:#B9B6AE;--t3:#949188;
-  --mint:#63DDAA;--rose:#FF9A92;--gold:#F8C266;--sky:#93B8FF;
+  --mint:#7AD3AC;--rose:#F39C97;--gold:#E8BC74;--sky:#9CBBF5;
   /* letters: twelve sizes, and no others. What is fitted to its place (a large amount, the money columns) starts from one of them. */
   --s11:11px;--s12:12px;--s13:13px;--s14:14px;--s15:15px;--s16:16px;--s17:17px;--s20:20px;--s22:22px;--s28:28px;--s34:34px;--s44:44px;
   /* radius, space, height */
-  --r1:8px;--r2:12px;--r3:14px;--r4:18px;--r5:22px;--r6:28px;
+  --r1:6px;--r2:8px;--r3:10px;--r4:12px;--r5:14px;--r6:18px;
   --pad:16px;--gap:12px;--tall:50px;--navh:72px;
   /* depth: one light from above, and a shadow that grows with the height */
   --lift1:inset 0 1px 0 rgba(255,250,240,.06),0 1px 2px rgba(0,0,0,.3);
   --lift2:inset 0 1px 0 rgba(255,250,240,.08),0 1px 2px rgba(0,0,0,.35),0 10px 24px -14px rgba(0,0,0,.7);
   --lift3:inset 0 1px 0 rgba(255,250,240,.1),0 4px 10px -2px rgba(0,0,0,.4),0 28px 60px -18px rgba(0,0,0,.8);
   --sunk:inset 0 0 0 1px var(--edge),inset 0 2px 4px rgba(0,0,0,.32);
-  --key:inset 0 1px 0 rgba(255,255,255,.26),inset 0 -1px 0 rgba(0,0,0,.18),0 1px 2px rgba(0,0,0,.4);
+  --key:inset 0 1px 0 rgba(255,255,255,.12),0 1px 2px rgba(0,0,0,.35);
   /* motion */
-  --fast:.12s;--mid:.2s;--slow:.3s;--out:cubic-bezier(.2,.8,.2,1);--in:cubic-bezier(.5,0,.9,.4);--spring:cubic-bezier(.32,1.32,.5,1);
+  --fast:.12s;--mid:.2s;--slow:.3s;--out:cubic-bezier(.2,.8,.2,1);--in:cubic-bezier(.5,0,.9,.4);
   --vw:min(100vw,560px); /* how wide one column is */
   --sat:0px;--sab:0px /* covered by the status bar and by the phone's navigation */
 }
-/* The seven inks. --c letters and small icons, --f1 --f2 a filled button, --on what is written on it, --x for tints, --h1 --h2 a deep field. */
-:root,.k-red,.ico.r{--c:#FF9A92;--f1:#D1353F;--f2:#B52936;--on:#FFFBF4;--x:229,72,77;--h1:#A2303B;--h2:#74202B}
-.k-blue,.ico.b{--c:#93B8FF;--f1:#2F67DB;--f2:#2553B8;--on:#FFFBF4;--x:78,133,245;--h1:#26529F;--h2:#1B3B78}
-.k-green,.ico.g{--c:#63DDAA;--f1:#15845C;--f2:#0F6C4B;--on:#FFFBF4;--x:58,190,138;--h1:#14694C;--h2:#0D4C38}
-.k-amber,.ico.a{--c:#F8C266;--f1:#F7B443;--f2:#E29721;--on:#2A1800;--x:240,168,52;--h1:#895A17;--h2:#63400F}
-.k-violet,.ico.v{--c:#BFAEFF;--f1:#7557DC;--f2:#6043C2;--on:#FFFBF4;--x:140,115,240;--h1:#52409F;--h2:#392C73}
-.k-cyan,.ico.c{--c:#62D3E2;--f1:#0F7D92;--f2:#0B6577;--on:#FFFBF4;--x:48,184,205;--h1:#106678;--h2:#0B4957}
-.k-slate,.ico.q{--c:#C5CBD3;--f1:#4C5768;--f2:#3B4555;--on:#FFFBF4;--x:148,160,176;--h1:#465061;--h2:#313947}
+/* The seven inks, all of one depth. --c letters, icons and the line of a picture; --k1 --k2 --k3 its three flat tints; --f a filled key and
+   --on what is written on it; --x for washes; --h1 --h2 the deep field of a large card; --fo the ring around the field being written in, which is
+   never red: a red ring says that something is wrong. */
+:root,.k-red{--fo:#D8D2C5;--c:#F29F9A;--k1:#3A1B20;--k2:#5E282F;--k3:#87404A;--f:#B02D38;--on:#FFFBF4;--x:219,84,88;--h1:#67242D;--h2:#4C1A22}
+.k-blue{--fo:#9CBBF5;--c:#9CBBF5;--k1:#1A2947;--k2:#29406F;--k3:#3F5D96;--f:#2B5BBD;--on:#FFFBF4;--x:92,138,232;--h1:#234278;--h2:#182F58}
+.k-green{--fo:#7AD3AC;--c:#7AD3AC;--k1:#143025;--k2:#1E4E3C;--k3:#2F7459;--f:#13704E;--on:#FFFBF4;--x:70,182,138;--h1:#165641;--h2:#0E3D2E}
+.k-amber{--fo:#E8BC74;--c:#E8BC74;--k1:#38270F;--k2:#604216;--k3:#8A6124;--f:#D29A3C;--on:#241600;--x:224,164,70;--h1:#674713;--h2:#4A320D}
+.k-violet{--fo:#BBAEF2;--c:#BBAEF2;--k1:#282046;--k2:#40346E;--k3:#5C4D97;--f:#6249B4;--on:#FFFBF4;--x:142,122,226;--h1:#43377F;--h2:#2F2760}
+.k-cyan{--fo:#7FCBD9;--c:#7FCBD9;--k1:#112E35;--k2:#1C4B56;--k3:#2D6F7D;--f:#0E6B7E;--on:#FFFBF4;--x:66,172,190;--h1:#125564;--h2:#0C3D49}
+.k-slate{--fo:#D8D2C5;--c:#BCC3CD;--k1:#22262D;--k2:#373D47;--k3:#525A67;--f:#465061;--on:#FFFBF4;--x:148,160,176;--h1:#3C4552;--h2:#2B323C}
 /* Paper: what is given to a customer is written in ink on ivory. */
-.paper{--page:#F6F1E6;--card:#FCF9F2;--up:#EFE8DA;--high:#E3DAC7;--well:#F3EDE0;--rule:rgba(64,50,20,.15);--edge:rgba(64,50,20,.26);--t1:#23262D;--t2:#696353;--t3:#7D7664;--mint:#0E6B49;--rose:#B32836;--gold:#87560A;--sky:#2450B0;--lift1:none;--sunk:inset 0 0 0 1px var(--edge);color:var(--t1);color-scheme:light}
+.paper{--page:#F6F1E6;--card:#FCF9F2;--up:#EFE8DA;--high:#E3DAC7;--well:#F3EDE0;--rule:rgba(64,50,20,.15);--edge:rgba(64,50,20,.26);--t1:#23262D;--t2:#696353;--t3:#7D7664;--mint:#0E6B49;--rose:#B32836;--gold:#87560A;--sky:#2450B0;--lift1:none;--sunk:inset 0 0 0 1px var(--edge);--fo:#2450B0;color:var(--t1);color-scheme:light}
 .paper,.paper .k-red{--c:#B32836}.paper.k-blue,.paper .k-blue{--c:#2450B0}.paper.k-green,.paper .k-green{--c:#0E6B49}.paper .k-amber{--c:#87560A}.paper .k-violet{--c:#5539B0}.paper .k-cyan{--c:#0B6577}
 
 /* ---- base ---- */
@@ -49,16 +51,20 @@ small{font-size:var(--s13);color:var(--t2)}
 bdi{unicode-bidi:isolate}
 [hidden]{display:none!important}
 :focus{outline:none}
-:focus-visible{outline:2px solid var(--c);outline-offset:2px}
+:focus-visible{outline:2px solid var(--fo);outline-offset:2px}
 .row:focus-visible,.tr:focus-visible,.tgl:focus-visible,.mi:focus-visible{outline-offset:-3px;border-radius:var(--r2)}
-/* Small icons take the colour of the words beside them. "a" is the light inside a shape, "d" its solid point. */
+/* One line of 1.75 pixels for every drawing in the book, from the smallest icon to the largest picture.
+   Small icons take the colour of the words beside them: "a" is the light inside a shape, "d" its solid point. */
 .ic{display:block;width:22px;height:22px;flex:none;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round}
 .ic .a{fill:currentColor;fill-opacity:.2}.ic .d{fill:currentColor;stroke:none;color:inherit}
-/* The pictures and the large drawings carry their own colours. */
-.pic{display:block;width:40px;height:40px;flex:none;overflow:visible}.pic.xs{width:26px;height:26px}.pic.s{width:32px;height:32px}.pic.l{width:56px;height:56px}
-.pic.xs .fine,.pic.s .fine{display:none}
-.art{display:block;width:176px;height:132px;overflow:visible}
-.inks{position:absolute;width:0;height:0;overflow:hidden}
+/* The pictures of the sections and the large drawings: the same line, three flat tints of one ink (f1 f2 f3), what is printed solid (i), and
+   the hatching (h), which a small picture leaves out. "pl" and "pm" are the ruled page behind a drawing and its margin. */
+.pic,.art{display:block;flex:none;overflow:visible;fill:none;stroke:var(--c);stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round}
+.pic *,.art *{vector-effect:non-scaling-stroke}
+.pic{width:40px;height:40px}.pic.l{width:60px;height:60px}.pic:not(.l) .h{display:none}
+.art{width:168px;height:126px}
+.pic .f1,.art .f1{fill:var(--k1)}.pic .f2,.art .f2{fill:var(--k2)}.pic .f3,.art .f3{fill:var(--k3)}.pic .o{stroke:none}.pic .i,.art .i{fill:var(--c);stroke:none}.art .ray{opacity:.14}
+.pic .h,.art .h{stroke-width:1;opacity:.5}.art .ds{stroke-dasharray:3 4;opacity:.7}.art .pl{stroke:var(--t1);stroke-width:1;opacity:.1}.art .pm{stroke:#E5484D;stroke-width:1;opacity:.5}
 /* Money: every digit has one width and one design, and the sign of the currency steps back. */
 .amt{font-variant-numeric:tabular-nums;font-weight:600;white-space:nowrap;display:inline-block}
 /* A number with its unit: never parted at the end of a line, never cut in the middle. */
@@ -107,10 +113,10 @@ bdi{unicode-bidi:isolate}
 .bar .ttl small{display:block;font-size:var(--s13);font-weight:400;line-height:1.45;overflow:hidden;text-overflow:ellipsis}
 .fo,.folded .fa{display:none!important}.folded .fo{display:block!important;color:var(--t1);animation:comeup .2s var(--out)}
 /* A square button: its icon always stands in the exact middle. */
-.sq{width:44px;height:44px;border-radius:var(--r3);display:grid;place-items:center;flex:none;position:relative;background:var(--card);box-shadow:var(--lift1);transition:transform var(--fast) var(--out),background-color var(--fast)}
+.sq{width:44px;height:44px;border-radius:var(--r3);color:var(--t1);display:grid;place-items:center;flex:none;position:relative;background:var(--card);box-shadow:var(--lift1);transition:transform var(--fast) var(--out),background-color var(--fast)}
 .sq:active{transform:scale(.92);background:var(--high)}
-.sq em{position:absolute;top:-3px;left:-3px;width:13px;height:13px;border-radius:8px;background:#D1353F;border:2.5px solid var(--page);font-style:normal}
-.sq em.n{width:auto;min-width:21px;height:21px;top:-7px;left:-7px;border-radius:11px;border-width:2px;padding:0 4px;font-size:var(--s11);font-weight:700;line-height:17px;text-align:center;color:#FFFBF4;display:block}
+.sq em{position:absolute;top:-3px;left:-3px;width:13px;height:13px;border-radius:8px;background:#C93843;border:2.5px solid var(--page);font-style:normal}
+.sq em.n{width:auto;min-width:21px;height:21px;top:-7px;left:-7px;border-radius:7px;border-width:2px;padding:0 4px;font-size:var(--s11);font-weight:700;line-height:17px;text-align:center;color:#FFFBF4;display:block}
 .sq:disabled{opacity:.38}
 .sq.mini{width:36px;height:36px;margin:0 -6px;color:var(--t2);background:none;box-shadow:none}
 .sq.tint{color:var(--c);background:rgba(var(--x),.17)}
@@ -124,22 +130,21 @@ bdi{unicode-bidi:isolate}
 #nav::before{content:"";position:absolute;inset:0 0 auto;height:1px;background:var(--edge)}
 #nav.away{transform:translateY(calc(100% + 44px));visibility:hidden;pointer-events:none;transition:transform .26s var(--out),visibility 0s .26s}
 #nav>div{position:relative;height:var(--navh);display:grid;grid-template-columns:repeat(5,minmax(0,1fr));padding:0 6px}
-.nt{position:absolute;top:0;right:6px;width:calc((100% - 12px)/5);height:calc(100% - 7px);transform:translateX(calc(var(--at,0)*-100%));transition:transform .36s var(--spring)}
-.nt::before{content:"";position:absolute;inset:0 3px;background:var(--page);border-radius:0 0 15px 15px;box-shadow:inset 0 -3px 0 var(--c);transition:box-shadow var(--slow)}
-.nt i{position:absolute;top:0;width:10px;height:10px;right:calc(100% - 3px);background:radial-gradient(circle at 0 100%,transparent 9.5px,var(--page) 10px)}
-.nt i+i{right:auto;left:calc(100% - 3px);background:radial-gradient(circle at 100% 100%,transparent 9.5px,var(--page) 10px)}
+.nt{position:absolute;top:0;right:6px;width:calc((100% - 12px)/5);height:calc(100% - 7px);transform:translateX(calc(var(--at,0)*-100%));transition:transform .28s var(--out)}
+.nt::before{content:"";position:absolute;inset:0 3px;background:var(--page);border-radius:0 0 10px 10px;box-shadow:inset 0 -2.5px 0 var(--c);transition:box-shadow var(--slow)}
+.nt i{position:absolute;top:0;width:8px;height:8px;right:calc(100% - 3px);background:radial-gradient(circle at 0 100%,transparent 7.5px,var(--page) 8px)}
+.nt i+i{right:auto;left:calc(100% - 3px);background:radial-gradient(circle at 100% 100%,transparent 7.5px,var(--page) 8px)}
 #nav button{position:relative;display:grid;align-content:center;justify-items:center;gap:4px;padding-bottom:6px;font-size:var(--s12);font-weight:500;line-height:1.35;color:var(--t2);white-space:nowrap;transition:color var(--mid)}
-#nav .pic{width:29px;height:29px;transition:transform var(--slow) var(--spring)}
-#nav button:active .pic{transform:scale(.88)}
+#nav .ic{width:25px;height:25px}
+#nav button:active{color:var(--t1)}
 #nav button[aria-current=page]{color:var(--t1);font-weight:600}
-#nav button[aria-current=page] .pic{transform:translateY(-1px) scale(1.07)}
-#nav .mid{align-content:end;gap:4px;color:var(--c);font-weight:700;font-size:var(--s12)}
-#nav .mid>i{width:60px;height:56px;border-radius:19px;margin-top:-30px;display:grid;place-items:center;color:var(--on);background:linear-gradient(180deg,#E8505A,var(--f2));box-shadow:var(--key),0 0 0 5px var(--cover),0 12px 22px -8px rgba(0,0,0,.8);transition:transform var(--fast) var(--out)}
-#nav .mid .ic{width:28px;height:28px}
-#nav .mid:active>i{transform:scale(.93)}
-#nav em{position:absolute;top:7px;left:calc(50% - 25px);min-width:19px;height:19px;border-radius:10px;padding:0 6px;background:#D1353F;color:#FFFBF4;box-shadow:0 0 0 2px var(--cover);font-style:normal;font-size:var(--s11);font-weight:700;line-height:19px;text-align:center}
-#nav .mid em{top:-24px;left:calc(50% - 37px);background:#FFFBF4;color:#A32636;animation:land .32s var(--spring)}
-@keyframes land{from{transform:scale(.4)}}
+#nav button[aria-current=page] .ic{color:var(--c)}
+/* The key that sells: filled, and as high as the bar allows. */
+#nav .mid{color:var(--t1);font-weight:600}
+#nav .mid>i{width:56px;height:35px;margin:-7px 0 -3px;border-radius:var(--r3);display:grid;place-items:center;color:var(--on);background:var(--f);box-shadow:var(--key);transition:background-color var(--fast)}
+#nav .mid:active>i{background:var(--k3)}
+#nav em{position:absolute;top:6px;left:calc(50% - 25px);min-width:19px;height:19px;border-radius:6px;padding:0 5px;background:#C93843;color:#FFFBF4;box-shadow:0 0 0 2px var(--cover);font-style:normal;font-size:var(--s11);font-weight:700;line-height:19px;text-align:center}
+#nav .mid em{top:3px;left:calc(50% - 36px);background:#FFFBF4;color:#8E2430}
 
 /* ---- cards, pictures, people ---- */
 .card{background:var(--card);box-shadow:var(--lift1);border-radius:var(--r4);position:relative}
@@ -148,25 +153,26 @@ bdi{unicode-bidi:isolate}
 .sec h2{font-size:var(--s17);font-weight:700;line-height:1.45;flex:1;min-width:0}
 .sec .sq{width:40px;height:40px;border-radius:var(--r2);margin:-6px 0}.sec .sq .ic{width:20px;height:20px}
 .sec .btns{display:flex;gap:8px}
-/* A picture stands by itself; a small icon or a sign stands on a tile of its ink. */
-.ico{width:40px;height:40px;display:grid;place-items:center;flex:none;color:var(--c)}
-.ico.t{border-radius:var(--r2);background:rgba(var(--x),.17)}
-.ico.s{width:36px;height:36px}.ico.s .pic{width:36px;height:36px}.ico.s .ic{width:20px;height:20px}
+/* The head of a row: a small icon, or a sign, on a quiet tile of its ink. */
+.ico{width:40px;height:40px;border-radius:var(--r3);display:grid;place-items:center;flex:none;color:var(--c);background:rgba(var(--x),.14)}
+.ico.s{width:34px;height:34px;border-radius:var(--r2)}.ico.s .ic{width:19px;height:19px}
 /* A person: his letter on a tab of the index, in an ink that stays his. */
-.av{width:44px;height:44px;border-radius:var(--r3);display:grid;place-items:center;flex:none;font-size:var(--s17);font-weight:700;line-height:1;color:var(--c);background:linear-gradient(180deg,rgba(var(--x),.3),rgba(var(--x),.17));box-shadow:inset 0 1px 0 rgba(255,250,240,.12);position:relative}
+.av{width:44px;height:44px;border-radius:var(--r3);display:grid;place-items:center;flex:none;font-size:var(--s17);font-weight:700;line-height:1;color:var(--c);background:rgba(var(--x),.18);position:relative}
 .av.none{color:var(--t3);background:var(--up)}
-.av.lg{width:54px;height:54px;border-radius:17px;font-size:var(--s20)}
+.av.lg{width:54px;height:54px;border-radius:var(--r4);font-size:var(--s20)}
 .av.live::after{content:"";position:absolute;left:-3px;bottom:-3px;width:13px;height:13px;border-radius:50%;background:#3ABE8A;border:2.5px solid var(--card)}
-.tag{display:inline-flex;align-items:center;font-size:var(--s13);font-weight:600;border-radius:7px;padding:0 8px;line-height:22px;background:var(--high);color:var(--t2);white-space:nowrap}
-.tag.bad{color:var(--rose);background:rgba(229,72,77,.2)}.tag.wait{color:var(--gold);background:rgba(240,168,52,.17)}.tag.good{color:var(--mint);background:rgba(58,190,138,.17)}.tag.blue{color:var(--sky);background:rgba(78,133,245,.19)}.tag.tint{color:var(--c);background:rgba(var(--x),.18)}
+.tag{display:inline-flex;align-items:center;font-size:var(--s13);font-weight:600;border-radius:var(--r1);padding:0 8px;line-height:22px;background:var(--high);color:var(--t2);white-space:nowrap}
+.tag.bad{color:var(--rose);background:rgba(219,84,88,.18)}.tag.wait{color:var(--gold);background:rgba(224,164,70,.15)}.tag.good{color:var(--mint);background:rgba(70,182,138,.15)}.tag.blue{color:var(--sky);background:rgba(92,138,232,.18)}.tag.tint{color:var(--c);background:rgba(var(--x),.18)}
 
-/* ---- ruled rows: a picture, the words, and the money at the far end ---- */
+/* ---- ruled rows: an icon, the words, and the money at the far end ---- */
 .list,.strips{background:var(--card);box-shadow:var(--lift1);border-radius:var(--r4);overflow:clip;position:relative}
 .row{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:12px;width:100%;min-height:66px;padding:10px 14px;position:relative;text-align:right;transition:background-color var(--fast)}
 .row.bare{grid-template-columns:minmax(0,1fr) auto}
-/* The line begins under the words, at the margin, and leaves the pictures free. */
+/* The line begins under the words, at the margin. */
 .row+.row::before,.tgl+.tgl::before,.tgl+.row::before,.row+.tgl::before,.shr+.shr::before,.it+.it::before,.opt+.opt::before{content:"";position:absolute;top:0;right:66px;left:0;height:1px;background:var(--rule)}
-.row+.row.bare::before,.it+.it::before{right:14px;left:14px}
+.row+.row.bare::before,.it+.it::before,.gl+.gl::before{right:14px;left:14px}
+/* The group of a product: a tab of its ink, set in the edge of the row. */
+.gt{width:5px;height:34px;margin-right:-14px;border-radius:3px 0 0 3px;background:var(--c)}
 button.row:active{background:var(--up)}
 .tx{min-width:0}
 .tx b{display:block;font-size:var(--s16);line-height:1.5;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -216,15 +222,15 @@ button.tr:active{background:var(--up)}
 
 /* ---- buttons ---- */
 .btn{min-height:var(--tall);width:100%;border-radius:var(--r3);padding:0 16px;font-weight:600;font-size:var(--s16);line-height:1.4;display:flex;align-items:center;justify-content:center;gap:8px;text-align:center;position:relative;background:var(--up);box-shadow:var(--lift1);transition:transform var(--fast) var(--out),filter var(--fast),background-color var(--fast)}
-.btn:active{transform:scale(.972);filter:brightness(1.1)}
+.btn:active{transform:scale(.985);filter:brightness(1.12)}
 .btn .ic{width:21px;height:21px}
 .btn>span{min-width:0;overflow:hidden;text-overflow:ellipsis}
-.btn.ink,.btn.go,.btn.bad{background:linear-gradient(180deg,var(--f1),var(--f2));color:var(--on);box-shadow:var(--key)}
-.btn.go{--f1:#15845C;--f2:#0F6C4B;--on:#FFFBF4}
-.btn.bad{--f1:#D1353F;--f2:#B52936;--on:#FFFBF4}
+.btn.ink,.btn.go,.btn.bad{background:var(--f);color:var(--on);box-shadow:var(--key)}
+.btn.go{--f:#13704E;--on:#FFFBF4}
+.btn.bad{--f:#B02D38;--on:#FFFBF4}
 .btn.badl{color:var(--rose)}
-.btn.gol{color:var(--mint);background:rgba(58,190,138,.15)}
-.btn.tint{color:var(--c);background:rgba(var(--x),.16)}
+.btn.gol{color:var(--mint);background:rgba(70,182,138,.15)}
+.btn.tint{color:var(--c);background:rgba(var(--x),.15)}
 .btn.text{background:none;box-shadow:none;color:var(--c);font-size:var(--s15);min-height:46px}
 .btn.sm{width:auto;min-height:42px;padding:0 14px;font-size:var(--s15);border-radius:var(--r2);flex:none}
 .btn:disabled{background:var(--card);box-shadow:inset 0 0 0 1px var(--rule);color:#7B7870}
@@ -247,8 +253,8 @@ kbd{font:500 var(--s11)/19px Plex,system-ui,sans-serif;display:none;min-width:21
 .fld input[dir=ltr]:placeholder-shown{text-align:right;direction:rtl}
 .fld textarea{padding:12px 0;resize:none;line-height:1.65}
 .fld ::placeholder{color:var(--t3);opacity:1}
-.fld:focus-within{box-shadow:inset 0 0 0 1.5px var(--c),0 0 0 4px rgba(var(--x),.2)}
-.fld:focus-within>.ic{color:var(--c)}
+.fld:focus-within{box-shadow:inset 0 0 0 1.5px var(--fo)}
+.fld:focus-within>.ic{color:var(--fo)}
 .fld.bad{box-shadow:inset 0 0 0 1.5px var(--rose)}
 .fld input:disabled{color:var(--t2);-webkit-text-fill-color:var(--t2);opacity:1}
 .sfx{color:var(--t3);font-size:var(--s14);white-space:nowrap}
@@ -258,35 +264,34 @@ kbd{font:500 var(--s11)/19px Plex,system-ui,sans-serif;display:none;min-width:21
 .err{color:var(--rose);font-size:var(--s14);line-height:1.6}
 .hint{color:var(--t2);font-size:var(--s14);line-height:1.75;padding:0 4px}
 .say{color:var(--t2);font-size:var(--s15);line-height:1.8}.say b,.say.strong{color:var(--t1)}
-/* One of a few: a key that slides under the chosen word. */
+/* One of a few: a raised piece slides under the chosen word, with a line of the ink at its foot, like the tab of the bar. */
 .seg{position:relative;display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);padding:4px;border-radius:var(--r3);background:var(--well);box-shadow:var(--sunk)}
-.seg>i{position:absolute;top:4px;bottom:4px;right:4px;width:calc((100% - 8px)/var(--of,1));border-radius:10px;background:linear-gradient(180deg,var(--h1),var(--h2));box-shadow:inset 0 1px 0 rgba(255,255,255,.16),0 1px 3px rgba(0,0,0,.4);transform:translateX(calc(var(--at,0)*-100%));transition:transform .3s var(--spring),opacity var(--mid)}
+.seg>i{position:absolute;top:4px;bottom:4px;right:4px;width:calc((100% - 8px)/var(--of,1));border-radius:var(--r1);background:var(--high);box-shadow:inset 0 -2.5px 0 var(--c),0 1px 2px rgba(0,0,0,.35);transform:translateX(calc(var(--at,0)*-100%));transition:transform .24s var(--out),opacity var(--mid)}
 .seg>i[data-off]{opacity:0}
-.seg button{position:relative;z-index:1;min-height:42px;border-radius:10px;text-align:center;font-size:var(--s15);font-weight:500;color:var(--t2);padding:0 4px;white-space:nowrap;transition:color var(--mid)}
+.seg button{position:relative;z-index:1;min-height:42px;border-radius:var(--r1);text-align:center;font-size:var(--s15);font-weight:500;color:var(--t2);padding:0 4px;white-space:nowrap;transition:color var(--mid)}
 .seg button:active{color:var(--t1)}
 .seg button b{font-weight:600;font-variant-numeric:tabular-nums}
-.seg button[aria-checked=true]{color:#FFFBF4;font-weight:600}
+.seg button[aria-checked=true]{color:var(--t1);font-weight:600}
 .seg button:disabled{color:#6E6B64}
 .tgl{display:flex;align-items:center;gap:12px;width:100%;min-height:64px;padding:10px 14px;position:relative;text-align:right;transition:background-color var(--fast)}
 .tgl:active{background:var(--up)}
 .tgl>.ico+span,.tgl>span:not(.ico){flex:1;min-width:0}.tgl b{display:block;font-size:var(--s16);line-height:1.5}.tgl small{display:block;line-height:1.6}
 .tgl>i{width:50px;height:30px;border-radius:15px;background:var(--well);box-shadow:var(--sunk);flex:none;position:relative;transition:background-color var(--mid)}
-.tgl>i::after{content:"";position:absolute;top:3px;right:3px;width:24px;height:24px;border-radius:50%;background:linear-gradient(180deg,#D9D6CE,#A9A69D);box-shadow:0 1px 3px rgba(0,0,0,.5);transition:transform .28s var(--spring),filter var(--mid)}
-.tgl[aria-checked=true]>i{background:#15845C}
-.tgl[aria-checked=true]>i::after{transform:translateX(-20px);filter:brightness(1.25)}
-.tgl:active>i::after{width:28px}.tgl[aria-checked=true]:active>i::after{transform:translateX(-16px)}
-.chip{min-height:38px;border-radius:11px;padding:0 14px;background:var(--card);box-shadow:var(--lift1);font-size:var(--s14);white-space:nowrap;transition:transform var(--fast) var(--out),background-color var(--mid)}
-.chip:active{transform:scale(.95)}
-.chip[aria-pressed=true]{background:linear-gradient(180deg,var(--h1),var(--h2));color:#FFFBF4;font-weight:600}
+.tgl>i::after{content:"";position:absolute;top:3px;right:3px;width:24px;height:24px;border-radius:50%;background:#A9A69D;box-shadow:0 1px 3px rgba(0,0,0,.5);transition:transform .22s var(--out),background-color var(--mid)}
+.tgl[aria-checked=true]>i{background:#13704E}
+.tgl[aria-checked=true]>i::after{transform:translateX(-20px);background:#FFFBF4}
+.chip{min-height:38px;border-radius:var(--r2);padding:0 14px;background:var(--card);box-shadow:var(--lift1);font-size:var(--s14);white-space:nowrap;transition:background-color var(--mid)}
+.chip:active{background:var(--high)}
+.chip[aria-pressed=true]{background:var(--high);box-shadow:inset 0 -2.5px 0 var(--c);color:var(--t1);font-weight:600}
 /* Chips on one line that the finger pushes along. */
 .chips{display:flex;gap:8px;overflow:auto hidden;scrollbar-width:none;margin:-4px calc(-1*var(--pad));padding:4px var(--pad)}.chips::-webkit-scrollbar{display:none}.chips .chip{flex:none}
 
 /* ---- notes and empty places ---- */
 .note{display:flex;align-items:center;gap:12px;padding:12px 14px;border-radius:var(--r4);background:var(--card);box-shadow:var(--lift1);font-size:var(--s14);line-height:1.7}
 .note p{flex:1;min-width:0}.note>.ic{color:var(--c)}
-.note.bad{background:rgba(229,72,77,.14)}.note.bad>.ic{color:var(--rose)}
-.note.wait{background:rgba(240,168,52,.12)}.note.wait>.ic{color:var(--gold)}
-.note.good{background:rgba(58,190,138,.13)}.note.good>.ic{color:var(--mint)}
+.note.bad{background:rgba(219,84,88,.14)}.note.bad>.ic{color:var(--rose)}
+.note.wait{background:rgba(224,164,70,.12)}.note.wait>.ic{color:var(--gold)}
+.note.good{background:rgba(70,182,138,.13)}.note.good>.ic{color:var(--mint)}
 .note button{color:var(--c);font-weight:600;min-height:40px;margin:-8px 0;padding:0 4px;white-space:nowrap}
 .empty{padding:26px 20px 28px;text-align:center;display:grid;justify-items:center;gap:6px;color:var(--t2)}
 .empty .art{margin-bottom:10px}
@@ -300,7 +305,7 @@ kbd{font:500 var(--s11)/19px Plex,system-ui,sans-serif;display:none;min-width:21
 .keys{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;direction:ltr;flex:1;min-height:214px;max-height:312px}
 .keys button{border-radius:var(--r3);font-size:var(--s28);font-weight:600;line-height:1;display:grid;place-items:center;background:var(--up);box-shadow:inset 0 1px 0 rgba(255,250,240,.07),inset 0 -2px 0 rgba(0,0,0,.2),0 1px 2px rgba(0,0,0,.3);min-height:46px;touch-action:manipulation;transition:transform .09s,background-color .09s}
 .keys button.op{background:none;box-shadow:none;color:var(--t2)}
-.keys button.hit{transform:translateY(1px) scale(.965);background:rgba(var(--x),.46)}
+.keys button.hit{background:rgba(var(--x),.42)}
 .keys .ic{width:28px;height:28px}
 
 /* ---- sheets ---- */
@@ -308,7 +313,7 @@ kbd{font:500 var(--s11)/19px Plex,system-ui,sans-serif;display:none;min-width:21
 .dim{position:absolute;inset:0;background:rgba(4,4,6,.68);animation:fade .22s ease-out;transition:opacity .22s}
 .sh{position:relative;will-change:transform;background:var(--sheet);box-shadow:inset 0 1px 0 rgba(255,250,240,.12),0 -20px 60px rgba(0,0,0,.5);border-radius:var(--r6) var(--r6) 0 0;max-height:min(92%,calc(100% - var(--sat) - 24px));display:flex;flex-direction:column;animation:rise .34s cubic-bezier(.2,.9,.24,1);transition:transform .24s var(--out);outline:0!important;overflow:hidden}
 .sh.full{height:min(94%,calc(100% - var(--sat) - 10px));max-height:none}
-.sh .card,.sh .list,.sh .strips,.sh .facts,.sh .chip{background:var(--up)}.sh .chip[aria-pressed=true]{background:linear-gradient(180deg,var(--h1),var(--h2))}
+.sh .card,.sh .list,.sh .strips,.sh .facts,.sh .chip{background:var(--up)}.sh .chip[aria-pressed=true]{background:var(--high)}
 .sh .btn:not(.ink,.go,.bad,.gol,.tint,.text){background:var(--high)}.sh .btn:disabled{background:var(--up)!important}
 .sh .row:active,.sh .tgl:active{background:var(--high)}
 .out .sh{transform:translateY(100%)}.out .dim{opacity:0}
@@ -319,7 +324,7 @@ kbd{font:500 var(--s11)/19px Plex,system-ui,sans-serif;display:none;min-width:21
 .sht{display:flex;align-items:center;gap:12px;min-height:40px}
 .sht h2{flex:1;min-width:0;font-size:var(--s20);font-weight:700;line-height:1.45}
 .sht h2 small{display:block;font-size:var(--s14);font-weight:400;line-height:1.55}
-.sht .sq{width:36px;height:36px;border-radius:50%;color:var(--t2);background:var(--up)}.sht .sq .ic{width:18px;height:18px}
+.sht .sq{width:36px;height:36px;border-radius:var(--r2);color:var(--t2);background:var(--up)}.sht .sq .ic{width:18px;height:18px}
 .shs{display:flex;gap:8px;margin-top:12px}.shs .fld{flex:1}.shs>.sq{width:50px;height:50px;color:var(--c);background:var(--up)}
 .shb{padding:4px 18px 18px;flex:0 1 auto;display:grid;gap:var(--gap);grid-template-columns:minmax(0,1fr);grid-auto-rows:max-content;align-content:start}.shb:last-child{padding-bottom:calc(20px + var(--sab))}
 .sh.full .shb{flex:1}
@@ -329,14 +334,14 @@ kbd{font:500 var(--s11)/19px Plex,system-ui,sans-serif;display:none;min-width:21
 .opt{display:flex;align-items:center;gap:12px;width:100%;min-height:58px;padding:10px 14px;text-align:right;position:relative;transition:background-color var(--fast)}
 .opt:active{background:var(--high)}
 .opt>span:not(.ico){flex:1;min-width:0}.opt b{display:block;font-size:var(--s16);line-height:1.5}.opt small{display:block;line-height:1.5}
-.opt .ico{width:36px;height:36px}.opt .ico.t{background:none;color:var(--t2)}.opt .ico.t.r,.opt .ico.t.g,.opt .ico.t.a,.opt .ico.t.v,.opt .ico.t.c,.opt .ico.t.b{color:var(--c)}
+.opt .ico{width:36px;height:36px;background:none}.opt .ico.own,.opt .ico:not([class*=k-]){color:var(--t2)}
 .opt+.opt::before{right:62px}
 .opt[aria-current=true]{background:rgba(var(--x),.2)}
 .opt>.ic{color:var(--t3);width:18px;height:18px}
-.opt .ok{width:22px;height:22px;border-radius:50%;display:grid;place-items:center;flex:none;color:transparent;transform:scale(.4);transition:transform var(--mid) var(--spring)}.opt .ok .ic{width:13px;height:13px;stroke-width:3.2}
-.opt[aria-current=true] .ok{background:var(--f1);color:var(--on);transform:none}
+.opt .ok{width:22px;height:22px;border-radius:50%;display:grid;place-items:center;flex:none;color:transparent}.opt .ok .ic{width:13px;height:13px;stroke-width:3.2}
+.opt[aria-current=true] .ok{background:var(--f);color:var(--on)}
 .opts.duo{display:grid;gap:8px;grid-template-columns:repeat(2,minmax(0,1fr));background:none;box-shadow:none;border-radius:0;overflow:visible}
-.duo .opt{gap:8px;padding:8px 10px;min-height:60px;border-radius:var(--r3);background:var(--up);box-shadow:var(--lift1)}.duo .opt b{font-size:var(--s15)}.duo .opt:first-child{grid-column:1/-1}.duo .opt+.opt::before{display:none}.duo .opt[aria-current=true]{background:linear-gradient(180deg,var(--h1),var(--h2))}.duo .opt[aria-current=true] small{color:rgba(255,251,242,.8)}
+.duo .opt{gap:8px;padding:8px 10px;min-height:60px;border-radius:var(--r3);background:var(--up);box-shadow:var(--lift1)}.duo .opt b{font-size:var(--s15)}.duo .opt:first-child{grid-column:1/-1}.duo .opt+.opt::before{display:none}.duo .opt[aria-current=true]{background:rgba(var(--x),.18);box-shadow:inset 0 0 0 1.5px rgba(var(--x),.6)}
 .ico.sym{font-size:var(--s20);font-weight:700;line-height:1}.ico.sym.sy{font-size:min(14px,calc(16px/var(--zoom,1)))}
 
 /* ---- the side menu: the inside of the cover ---- */
@@ -350,22 +355,17 @@ kbd{font:500 var(--s11)/19px Plex,system-ui,sans-serif;display:none;min-width:21
 
 /* ---- messages: a slip of paper, written in ink ---- */
 #toast{position:absolute;z-index:60;bottom:calc(var(--navh) + 40px + var(--sab));left:14px;right:14px;display:grid;justify-items:center;pointer-events:none}
-.toast{pointer-events:auto;color:#23262D;background:linear-gradient(180deg,#FFFEFB,#F0EADC);border-radius:var(--r3);min-height:52px;padding:8px 16px;display:flex;align-items:center;gap:12px;font-size:var(--s15);font-weight:500;line-height:1.6;max-width:490px;box-shadow:0 2px 6px rgba(0,0,0,.35),0 18px 36px -10px rgba(0,0,0,.75);animation:toast .32s var(--spring)}
+.toast{pointer-events:auto;color:#23262D;background:#FBF8F1;border-radius:var(--r3);min-height:52px;padding:8px 16px;display:flex;align-items:center;gap:12px;font-size:var(--s15);font-weight:500;line-height:1.6;max-width:490px;box-shadow:0 2px 6px rgba(0,0,0,.35),0 18px 36px -10px rgba(0,0,0,.75);animation:toast .24s var(--out)}
 .toast .ic{width:22px;height:22px;stroke-width:2.2;color:#696353}.toast.good .ic{color:#0F6C4B;stroke-dasharray:24;animation:write .34s .12s ease-out backwards}
-.toast.bad{color:#7A1521;background:linear-gradient(180deg,#FFF1EE,#FBDAD6)}.toast.bad .ic{color:#B32836}
+.toast.bad{color:#7A1521;background:#FBE1DD}.toast.bad .ic{color:#B32836}
 .toast button{color:#2450B0;font-weight:700;min-height:44px;padding:0 8px;margin:-6px 4px -6px -10px;white-space:nowrap}
 .toast.bad button{color:#8E1D2B}
 .toast.out{opacity:0;transform:translateY(12px);transition:.2s}
-@keyframes toast{from{opacity:0;transform:translateY(22px) scale(.97)}}
+@keyframes toast{from{opacity:0;transform:translateY(14px)}}
 @keyframes write{from{stroke-dashoffset:24}}
 
-/* ---- the moving part of a picture ---- */
-.mv{transform-box:fill-box;transform-origin:50% 50%}
-.now .mv.rise,.now .mv.lid{animation:mrise .5s var(--spring)}.now .mv.drop{animation:mdrop .5s var(--spring)}.now .mv.hop{animation:mhop .5s var(--spring)}.now .mv.roll{animation:mroll .5s var(--out);transform-origin:50% 0}
-.now .mv.grow{animation:mgrow .5s var(--out);transform-origin:50% 100%}.now .mv.turn{animation:mturn .6s var(--out)}.now .mv.swing{animation:mswing .7s var(--out);transform-origin:50% 0}.now .mv.pulse{animation:mpulse .5s var(--spring)}
-.now .mv.scan{animation:mscan .7s ease-in-out}.now .mv.look{animation:mlook .7s var(--out)}.now .mv.write{animation:mwrite .7s var(--out)}.now .mv.shut{animation:mshut .4s var(--spring)}
-@keyframes mrise{from{transform:translateY(22%)}}@keyframes mdrop{from{transform:translateY(-14%)}}@keyframes mhop{40%{transform:translateY(-12%)}}@keyframes mroll{from{transform:scaleY(.55)}}@keyframes mgrow{from{transform:scaleY(.35)}}@keyframes mturn{from{transform:rotate(-80deg)}}
-@keyframes mswing{20%{transform:rotate(9deg)}50%{transform:rotate(-7deg)}75%{transform:rotate(3deg)}}@keyframes mpulse{40%{transform:scale(1.18)}}@keyframes mscan{0%{transform:translateY(-140%)}60%{transform:translateY(120%)}}@keyframes mlook{40%{transform:translate(-5%,-4%)}}@keyframes mwrite{from{transform:translate(-9%,-3%)}50%{transform:translate(4%,2%)}}@keyframes mshut{from{transform:translateY(-14%)}}
+/* The columns of a chart rise from their line. */
+@keyframes grow{from{transform:scaleY(.35)}}
 
 /* A phone with its animations turned off: everything takes its place at once and stands still, but for the ring that says "wait". */
 @media (prefers-reduced-motion:reduce){*,::before,::after{animation:none!important;transition:none!important}.btn[data-wait]::after,#pull.spin .ic{animation:turn .9s linear infinite!important}}

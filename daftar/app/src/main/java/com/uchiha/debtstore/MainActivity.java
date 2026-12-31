@@ -138,13 +138,15 @@ public class MainActivity extends Activity {
                 keyboard = insets.getInsets(WindowInsets.Type.ime()).bottom;
             } else {
                 /* Before Android 11 an open keyboard is counted as part of the bottom bar; the stable size is the bar alone. */
-                left = insets.getSystemWindowInsetLeft(); right = insets.getSystemWindowInsetRight(); up = insets.getSystemWindowInsetTop(); down = full ? 0 : insets.getStableInsetBottom();
+                left = insets.getSystemWindowInsetLeft(); right = insets.getSystemWindowInsetRight(); up = insets.getSystemWindowInsetTop(); down = insets.getStableInsetBottom();
                 keyboard = insets.getSystemWindowInsetBottom();
             }
+            float dp = getResources().getDisplayMetrics().density;
+            /* The laptop view keeps only a little room for the thin line of gesture navigation. Buttons that can be touched keep all of theirs. */
+            if (full && Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) down = Math.max(touched(insets), Math.min(down, Math.round(10 * dp)));
             boolean typing = keyboard > down;
             /* Above the keyboard there is no bar left to avoid. */
             view.setPadding(left, 0, right, typing ? keyboard : 0);
-            float dp = getResources().getDisplayMetrics().density;
             int top = Math.round(up / dp), bottom = typing ? 0 : Math.round(down / dp);
             beside = Math.round(left / dp);
             if (top != above || bottom != below) {
@@ -165,15 +167,22 @@ public class MainActivity extends Activity {
         if (full != (wide && !tablet)) { full = !full; bars(); }
     }
 
-    /** A phone on its side is low: the laptop view has the whole of it, and the phone's bars come with a swipe from the edge. */
+    /** How much of the bottom is taken by buttons of the phone that a finger can press. */
+    @SuppressWarnings("deprecation") // the older call serves Android 10
+    private static int touched(WindowInsets insets) {
+        return Build.VERSION.SDK_INT >= Build.VERSION_CODES.R ? insets.getInsets(WindowInsets.Type.tappableElement()).bottom : Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q ? insets.getTappableElementInsets().bottom : 0;
+    }
+
+    /** A phone on its side is low: the laptop view takes the bar of the clock, which comes back with a swipe from the edge. The bar the phone is steered with stays:
+        when an app hides it, Android lays a note of its own over the page the first time. */
     @SuppressWarnings("deprecation") // the older call serves Android 8 to 10
     private void bars() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
             WindowInsetsController bars = getWindow().getInsetsController();
             if (bars == null) return;
             bars.setSystemBarsBehavior(WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);
-            if (full) bars.hide(WindowInsets.Type.systemBars()); else bars.show(WindowInsets.Type.systemBars());
-        } else getWindow().getDecorView().setSystemUiVisibility(full ? BEHIND | View.SYSTEM_UI_FLAG_FULLSCREEN | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION | View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY : BEHIND);
+            if (full) bars.hide(WindowInsets.Type.statusBars()); else bars.show(WindowInsets.Type.statusBars());
+        } else getWindow().getDecorView().setSystemUiVisibility(full ? BEHIND | View.SYSTEM_UI_FLAG_FULLSCREEN | View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY : BEHIND);
     }
 
     /** The camera belongs to whoever is in front. */

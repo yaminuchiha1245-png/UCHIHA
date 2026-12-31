@@ -462,7 +462,7 @@ namespace Uchiha.Daftar
         {
             string file = App.Env("DAFTAR_COPY");
             if (file == null)
-                using (var ask = new SaveFileDialog { Title = "اختر مكان النسخة: مجلد Google Drive أو فلاشة", FileName = "UCHIHA-نسخة-الدفتر.json", Filter = "نسخة الدفتر (*.json)|*.json", OverwritePrompt = false, AddExtension = true, DefaultExt = "json" })
+                using (var ask = new SaveFileDialog { Title = "اختر مكان النسخة: مجلد Google Drive أو ذاكرة خارجية", FileName = "UCHIHA-نسخة-الدفتر.json", Filter = "نسخة الدفتر (*.json)|*.json", OverwritePrompt = false, AddExtension = true, DefaultExt = "json" })
                     if (ask.ShowDialog(this) == DialogResult.OK) file = ask.FileName;
             if (file != null) files.UseCopy(file);
             Call("onNativeDriveFolderSelected", file == null ? "false" : "true");

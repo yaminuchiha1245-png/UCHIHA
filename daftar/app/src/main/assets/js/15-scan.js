@@ -37,7 +37,7 @@ N.stop = () => { N.on = false; S.data.settings.camera = false; N.torch = false; 
 /* The page that scans comes and goes; whoever used the camera last time finds it open again. */
 N.enter = () => { if (S.data.settings.camera && has('scanShow')) N.on = true; setTimeout(N.place, UI.calm() ? 0 : 300); }; N.leave = () => { N.on = false; N.place(); };
 /* One code for a form that asks for it, in a sheet of its own. */
-N.once = () => new Promise((done) => { const h = UI.sheet({ title: 'وجّه الكاميرا على الباركود', tone: 'red', scan: (code, x) => x.close(code), onClose: (v) => { done(typeof v === 'string' ? v : ''); }, render: () => '<div class="cam tall" id="cam" data-own="1"></div><p class="hint">قرّبه حتى يملأ عرض الصورة، ويُقرأ وحده.</p>' }); h.camera = true; setTimeout(N.place, UI.calm() ? 0 : 320); });
+N.once = () => new Promise((done) => { const h = UI.sheet({ title: 'وجّه الكاميرا على الباركود', tone: 'slate', scan: (code, x) => x.close(code), onClose: (v) => { done(typeof v === 'string' ? v : ''); }, render: () => '<div class="cam tall" id="cam" data-own="1"></div><p class="hint">قرّبه حتى يملأ عرض الصورة، ويُقرأ تلقائيًا.</p>' }); h.camera = true; setTimeout(N.place, UI.calm() ? 0 : 320); });
 N.light = () => { N.torch = !N.torch; try { A().scanTorch?.(N.torch); } catch (_e) {} return N.torch; };
 window.onScanCode = (code) => N.got(code, 'camera');
 window.onScanState = (state, why) => { if (state === 'on') return; if (state === 'ready') { shown = ''; N.place(); return; } if (state === 'off') { shown = ''; return; } N.on = false; shown = ''; if (UI.sheets[UI.sheets.length - 1]?.camera) UI.sheets[UI.sheets.length - 1].close(); UI.now(); UI.toast(state === 'denied' ? 'اسمح للتطبيق باستخدام الكاميرا من إعدادات الهاتف، ثم جرّب من جديد.' : why || 'تعذر فتح الكاميرا.', { bad: true, long: true }); };
@@ -54,6 +54,7 @@ function letter(e) { const c = e.code || ''; let m = /^(?:Digit|Numpad)(\d)$/.ex
 /* Quick fingers on the number keys are not a scanner after all: what was held back goes where it was meant to. */
 const replay = (t) => { const sh = UI.sheets[UI.sheets.length - 1], h = sh ? [sh.o, sh] : [UI.top()?.v, UI.top()]; for (const c of t) if (/[\d.]/.test(c)) h[0]?.key?.(c, h[1]); };
 const forget = () => { buf = ''; box = null; before = ''; passed = 0; clearTimeout(wait); wait = 0; };
+const settle = () => { const rest = buf.slice(passed), el = box; forget(); if (!rest) return; if (!el || !el.isConnected) { replay(rest); return; } try { el.setRangeText(rest, el.selectionStart, el.selectionEnd, 'end'); } catch (_e) { el.value += rest; } el.dispatchEvent(new Event('input', { bubbles: true })); };
 function finish() {
   const code = buf, el = box, was = before, n = passed; forget();
   /* The first two letters had already been typed somewhere before it was clear who was typing. */
@@ -65,15 +66,16 @@ document.addEventListener('keydown', (e) => {
   if (e.key === 'Enter' || e.key === 'Tab') {
     if (buf.length >= 4 && gap < GAP * 2) { e.preventDefault(); e.stopImmediatePropagation(); finish(); return; }
     /* A scanner whose Enter comes late: the code is already in, and Enter must not press whatever was touched last. */
-    if (!buf && N.last && performance.now() - N.last.at < 700) { e.preventDefault(); e.stopImmediatePropagation(); return; } forget(); return;
+    if (!buf && N.last && performance.now() - N.last.at < 700) { e.preventDefault(); e.stopImmediatePropagation(); return; } settle(); return;
   }
-  if (e.key === 'Shift' || e.key === 'CapsLock') return; const ch = letter(e); if (ch === null) { forget(); return; }
+  if (e.key === 'Shift' || e.key === 'CapsLock') return; const ch = letter(e); if (ch === null) { settle(); return; }
   if (gap > GAP || !buf) {
-    forget(); const a = document.activeElement; box = a && /^(input|textarea)$/.test(a.localName) ? a : null; before = box ? box.value : '';
+    settle(); const a = document.activeElement; box = a && /^(input|textarea)$/.test(a.localName) ? a : null; before = box ? box.value : '';
   }
   /* The page may have moved the first letter into a box of its own accord; it is taken out of there again. */
   else if (!box) { const a = document.activeElement; if (a && /^(input|textarea)$/.test(a.localName)) { box = a; before = a.value.endsWith(buf) ? a.value.slice(0, -buf.length) : a.value; } }
-  buf += ch; last = now; if (buf.length < SURE) { passed++; return; }
-  e.preventDefault(); e.stopImmediatePropagation(); clearTimeout(wait); wait = setTimeout(() => { if (buf.length >= 6) finish(); else if (box) { box.value = before + buf; box.dispatchEvent(new Event('input', { bubbles: true })); forget(); } else { const rest = buf.slice(passed); forget(); replay(rest); } }, GAP * 2 + 20);
+  /* Letters alone are a word being typed, never a code: they are not held back at all. */
+  buf += ch; last = now; if (buf.length < SURE || !/\d/.test(buf)) { passed++; return; }
+  e.preventDefault(); e.stopImmediatePropagation(); clearTimeout(wait); wait = setTimeout(() => { if (buf.length >= 6) finish(); else settle(); }, GAP * 2 + 20);
 }, true);
 })();

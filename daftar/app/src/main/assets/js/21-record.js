@@ -2,7 +2,7 @@
 (function () {
 'use strict';
 const D = window.Daftar, U = D.util, S = D.state, L = D.ledger, O = D.ops, UI = D.ui, P = D.parts, esc = U.esc;
-const { ic, ico, btn, amt, pair, fld } = UI;
+const { ic, btn, amt, pair, fld } = UI;
 
 /* The number pad: digits, a decimal point and a delete key. */
 P.keys = () => '<div class="keys" data-nodrag="1">' + ['1', '2', '3', '4', '5', '6', '7', '8', '9', '.', '0', 'del'].map((k) => '<button type="button" data-key="' + k + '"' + (k === 'del' ? ' class="op" aria-label="مسح"' : '') + '>' + (k === 'del' ? ic('back') : k) + '</button>').join('') + '</div>';
@@ -67,7 +67,7 @@ UI.on({
   'to-invoice': () => { const pg = UI.top(); pg.leaving = true; UI.back2(); D.invoice.start(pg.p.id); },
   'rec-save': () => save(UI.top())
 });
-const needRate = (cur) => P.rateForm({ cur, text: 'سعر الصرف لازم لحساب السقف والتقارير.' });
+const needRate = (cur) => P.rateForm({ cur, text: 'سعر الصرف مطلوب لحساب السقف والتقارير.' });
 async function save(pg) {
   const p = pg.p, s = pg.s, v = U.round2(s.x), c = O.client(p.id); if (!(v > 0) || !c) return;
   if (!S.hasRate(s.cur)) { if (!(await needRate(s.cur))) return; UI.now(); }
@@ -76,8 +76,8 @@ async function save(pg) {
   if (!pay) { finishPurchase(O.addPurchase({ clientId: c.id, amount: v, currency: s.cur, description: s.note, opKey: p.key, auth: how, deferredId: p.deferredId }), c, v, s.cur, () => { pg.leaving = true; UI.back2(); }, (e) => { s.err = e; UI.now(); }); return; }
   const r = await D.sync.pay({ clientId: c.id, amount: v, currency: s.cur, opKey: p.key, auth: how, deferredId: p.deferredId });
   if (UI.top() !== pg) { if (r.ok) UI.toast('سُجّلت دفعة ' + c.name, { good: true }); return; }
-  if (r.ok) { UI.glow(r.entry.id); pg.leaving = true; UI.back2(); D.native.haptic('ok'); const left = L.of(c.id).due[s.cur]; UI.toast('دفعة ' + U.moneyText(s.cur, v) + ' من ' + c.name + (left > 0 ? '، بقي ' + U.moneyText(s.cur, left) : '، صُفّي دينه'), { good: true, action: c.phone ? 'إرسال' : '', run: () => D.native.whatsapp(c.whatsappNumber || c.phone, P.receipt(c, v, s.cur)) }); return; }
-  if (r.waiting) { pg.leaving = true; UI.back2(); D.native.haptic('bad'); UI.sheet({ title: 'الدفعة بانتظار الاتصال', render: () => '<p class="say">حفظنا دفعة ' + amt(s.cur, v) + ' من ' + esc(c.name) + ' على هذا الجهاز. تُخصم من دينه فور تأكيد السيرفر، وهذا يحدث تلقائيًا عند عودة الإنترنت. لا تسجّلها مرة ثانية.</p>' + btn('فهمت', 'sheet-close', { cls: 'ink' }) }); return; }
+  if (r.ok) { UI.glow(r.entry.id); pg.leaving = true; UI.back2(); D.native.haptic('ok'); const left = L.of(c.id).due[s.cur]; UI.toast('دفعة ' + U.moneyText(s.cur, v) + ' من ' + c.name + (left > 0 ? '، بقي ' + U.moneyText(s.cur, left) : '، سُدّد دينه كاملًا'), { good: true, action: c.phone ? 'إرسال' : '', run: () => D.native.whatsapp(c.whatsappNumber || c.phone, P.receipt(c, v, s.cur)) }); return; }
+  if (r.waiting) { pg.leaving = true; UI.back2(); D.native.haptic('bad'); UI.sheet({ title: 'الدفعة بانتظار الاتصال', render: () => '<p class="say">حفظنا دفعة ' + amt(s.cur, v) + ' من ' + esc(c.name) + ' على هذا الجهاز. تُخصم من دينه فور تأكيد السيرفر، وهذا يحدث تلقائيًا عند عودة الإنترنت. لا تسجّلها مرة ثانية.</p>' + btn('حسنًا', 'sheet-close', { cls: 'ink' }) }); return; }
   s.err = esc(r.error); D.native.haptic('bad'); if (r.needRate) needRate(); UI.now(); if (r.rejected) { p.key = 'payment:' + U.uuid(); D.sync.run({ quiet: true }); }
 }
 /* Shared by the form and held items: the row is marked, the phone taps, and there are a few seconds to take it back. */
@@ -129,7 +129,7 @@ P.fx = (id) => {
       return '<form class="form" data-form="fx" id="fxform"><div class="big swapb">' + amt('TRY', due.TRY) + ic('left') + (q ? amt('USD', q.usd) : '<span class="no">$—</span>') + '</div>' +
         fld('rate', { pre: 'سعر الدولار', ph: 'كم ليرة تركية؟', v: s.v, mode: 'decimal', after: '₺', on: 'fx-rate', bad: !!s.v && !q }) +
         (far ? UI.note('wait', 'سعر اليوم ' + amt('TRY', day) + '، والمكتوب بعيد عنه. تأكد منه قبل التحويل.') : '') +
-        P.facts([['العميل', esc(c.name)], q ? ['يصير دينه بالدولار', amt('USD', U.round2(due.USD + q.usd))] : null, due.SYP > 0 ? ['دينه بالسوري', amt('SYP', due.SYP) + ' كما هو'] : null]) +
+        P.facts([['العميل', esc(c.name)], q ? ['دينه بالدولار بعد التحويل', amt('USD', U.round2(due.USD + q.usd))] : null, due.SYP > 0 ? ['دينه بالسوري', amt('SYP', due.SYP) + ' كما هو'] : null]) +
         (s.err ? '<p class="err" role="alert">' + s.err + '</p>' : '<p class="hint">يُصفّر رصيده التركي ويُضاف بدله الدولار. لا يُلغى التحويل بعد تأكيده.</p>') + '</form>';
     },
     foot: (s) => { const q = O.fxQuote(id, s.v); return btn(s.busy ? 'جاري التحويل…' : q ? 'تحويل إلى ' + amt('USD', q.usd) : 'تحويل', '', { submit: true, form: 'fxform', cls: 'ink', ic: 'check', off: !q || s.busy }); }
@@ -140,7 +140,7 @@ P.fx = (id) => {
     h.s.busy = true; h.s.err = ''; h.update(); const r = await D.sync.convert({ clientId: id, rate: q.rate, amount: q.amount, usd: q.usd, key, auth: how }); h.s.busy = false;
     if (!r.ok) { D.native.haptic('bad'); if (h.closed) UI.toast(r.error, { bad: true, long: true }); else { h.s.err = r.error; h.update(); } return; }
     for (const e of S.data.entries) if (e.syncKey === L.FX + key + ':TRY' || e.syncKey === L.FX + key + ':USD') UI.glow(e.id);
-    h.close(); D.native.haptic('ok'); UI.now(); UI.toast('صار ' + U.moneyText('TRY', q.amount) + ' على ' + c.name + ' ' + U.moneyText('USD', q.usd), { good: true });
+    h.close(); D.native.haptic('ok'); UI.now(); UI.toast('حُوّل ' + U.moneyText('TRY', q.amount) + ' على ' + c.name + ' ' + U.moneyText('USD', q.usd), { good: true });
   };
   return h;
 };
