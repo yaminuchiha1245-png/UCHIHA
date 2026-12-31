@@ -17,9 +17,9 @@
 .oweh{position:relative}.oweh::after{content:"";position:absolute;inset:-8px 0}
 .owebox .cts{--cw:calc((var(--vw) - 24px - 26px - 10px)/2 - 18px)}
 .owebox .ct{min-height:104px;border-radius:18px;padding:12px 8px}.owebox .ct b{font-size:min(var(--s27),calc(var(--cw)/(var(--l,6)*.6*var(--zoom,1))))}.owebox .ct small{font-size:var(--s14)}
-.keys2{gap:12px}
-.bigk{display:grid;align-content:center;justify-items:center;gap:9px;min-height:132px;border-radius:24px;color:#fff;background:linear-gradient(200deg,var(--g1),var(--g2) 88%);box-shadow:inset 0 1px 0 rgba(255,255,255,.28),0 16px 26px -18px rgba(16,24,40,.7);transition:transform var(--fast) var(--out)}
-.bigk .ic{width:46px;height:46px}.bigk b{font-size:var(--s20);font-weight:800;line-height:1.35}.bigk:active{transform:scale(.97)}
+.keys2{gap:10px}
+.bigk{display:grid;align-content:center;justify-items:center;grid-auto-flow:column;justify-content:center;gap:9px;min-height:58px;padding:0 12px;border-radius:16px;color:#fff;background:linear-gradient(200deg,var(--f1),var(--f) 88%);box-shadow:inset 0 1px 0 rgba(255,255,255,.28),0 8px 16px -12px rgba(16,24,40,.6);transition:transform var(--fast) var(--out)}
+.bigk{align-items:center}.bigk .ic{width:25px;height:25px}.bigk b{white-space:nowrap;font-size:var(--s16);font-weight:800;line-height:1.35}.bigk:active{transform:scale(.97)}
 .recbox{padding:12px;display:grid;gap:11px;grid-template-columns:minmax(0,1fr)}
 .rech{display:flex;align-items:center;justify-content:space-between;padding:0 4px}.rech h2{font-size:var(--s18);font-weight:800}
 .kd{display:inline-block;width:10px;height:10px;border-radius:50%;background:var(--c);margin-left:6px}
@@ -250,7 +250,7 @@ button.cust:active{background:var(--up)}
 .h-mid{--toph:54px}.h-mid .hb,.h-mid .hrate,.h-mid .hshop{height:42px}.h-mid .bar{min-height:46px;padding-top:6px}.h-mid .bar .ttl{font-size:var(--s20)}
 .h-mid .val{--top:38px;height:46px}.h-mid .recb{gap:8px}.h-mid .keys{gap:7px}.h-mid .cust{min-height:58px;padding-block:6px}
 .h-mid .ltop{min-height:180px;padding:6px 0 30px;gap:0}.h-mid #gate::before{height:calc(var(--sat) + 180px)}.h-mid .mark{width:66px;height:66px;border-radius:20px}.h-mid .ltop h1{margin-top:6px;font-size:var(--s20)}.h-mid .whois{min-height:58px;padding-block:7px;margin-bottom:6px}.h-mid .lmid{min-height:54px}.h-mid .lmid .err{margin-top:4px}
-.h-mid .bn{min-height:150px}.h-mid .bigk{min-height:112px;gap:6px}.h-mid .bigk .ic{width:40px;height:40px}.h-mid .owebox .ct{min-height:86px}.h-mid{--navh:82px}.h-mid #nav .ic{width:27px;height:27px}
+.h-mid .bn{min-height:150px}.h-mid .owebox .ct{min-height:86px}.h-mid{--navh:60px}
 .h-mid .sh .keys{min-height:196px}.h-mid .sh .shf{padding-top:10px}.h-mid .sh .amtbox{padding-block:8px}.h-mid .sh .amtbox>small{display:none}.h-short .sh .chips[data-k=w]{display:none}.h-short .shw:not(.side) .shh{padding-top:4px}.h-short .sh .shf{padding-top:8px;padding-bottom:10px}.h-short .sh .keys{min-height:170px}
 .h-mid .cam{height:120px}.h-mid .pay2 .btn{min-height:50px}.h-mid .sumb{font-size:var(--s23)}
 /* A 360x640 phone leaves about 570px once its own bars are taken off: the save key must still be on screen. */
@@ -260,8 +260,8 @@ button.cust:active{background:var(--up)}
 .h-mid .gbox>.art{width:66px;height:66px}
 .h-short .gbox>.mark{display:block;width:56px;height:56px;border-radius:17px}
 .h-short .cam{height:96px}.h-short .tcov{height:64px}.h-short .foot{padding-top:7px;padding-bottom:calc(8px + var(--sab))}.h-short .nline{margin-bottom:6px}.h-short .nline .fld,.h-short .pill{min-height:42px}.h-short .nline .fld input{min-height:38px}.h-short .total{padding-bottom:7px;min-height:36px}.h-short .pay2 .btn{min-height:46px}
-.h-short .bn{min-height:138px;padding-block:11px}.h-short .bigk{min-height:92px;border-radius:20px}.h-short .bigk .ic{width:34px;height:34px}.h-short .bigk b{font-size:var(--s18)}.h-short .owebox .ct{min-height:74px}.h-short{--navh:72px}.h-short #nav>div{padding-block:7px}.h-short #nav button{border-radius:15px;gap:0}.h-short #nav .ic{width:25px;height:25px}
-@media (max-width:374px){:root{--pad:10px}.three .btn{font-size:var(--s13)}.ch{gap:8px}.it{gap:8px;padding-inline:12px}.qt{grid-template-columns:34px minmax(28px,auto) 34px}.seg button{font-size:var(--s13)}.row{gap:10px;padding-inline:12px}.hrate{padding:0 2px}}
+.h-short .bn{min-height:138px;padding-block:11px}.h-short .bigk{min-height:52px}.h-short .owebox .ct{min-height:74px}.h-short{--navh:56px}.h-short #nav button{gap:1px}
+@media (max-width:374px){:root{--pad:10px}.bigk{padding:0 6px;gap:7px}.bigk b{font-size:var(--s15)}.bigk .ic{width:22px;height:22px}.three .btn{font-size:var(--s13)}.ch{gap:8px}.it{gap:8px;padding-inline:12px}.qt{grid-template-columns:34px minmax(28px,auto) 34px}.seg button{font-size:var(--s13)}.row{gap:10px;padding-inline:12px}.hrate{padding:0 2px}}
 @media (max-width:349px){.bar .btn.sm .ic{display:none}.seg.cur2 button{min-width:42px}.btn{font-size:var(--s14);gap:6px;padding-inline:12px}.sumb{font-size:var(--s23)}.facts div{font-size:var(--s14)}.hshop b{display:none}.bn em{display:none}.ct small{font-size:var(--s12)}}
 /* A window wider than a phone that is not in the laptop view: one column in the middle. */
 @media (min-width:640px){html:not(.desk) #app,html:not(.desk) #sheets .shw,html:not(.desk) #gate{max-width:560px;margin-inline:auto}html:not(.desk) #toast{max-width:532px;margin-inline:auto}}

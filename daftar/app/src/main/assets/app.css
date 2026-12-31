@@ -14,7 +14,7 @@
   /* letters and measures */
   --s11:11px;--s12:12px;--s13:13px;--s14:14px;--s15:15px;--s16:16px;--s17:17px;--s18:18px;--s20:20px;--s23:23px;--s27:27px;--s34:34px;
   --r1:8px;--r2:12px;--r3:14px;--r4:16px;--r5:20px;--r6:26px;
-  --pad:12px;--gap:12px;--tall:52px;--navh:92px;--toph:60px;
+  --pad:12px;--gap:12px;--tall:52px;--navh:64px;--toph:60px;
   --fast:.12s;--mid:.2s;--out:cubic-bezier(.2,.8,.25,1);--in:cubic-bezier(.5,0,.9,.4);
   --vw:min(100vw,560px);--sat:0px;--sab:0px /* covered by the status bar and by the phone's navigation */
 }
@@ -136,14 +136,15 @@ bdi{unicode-bidi:isolate}
 /* Two pixels past the edge: where the phone's pixels do not divide evenly, a line of the page would show under it. */
 #nav{position:absolute;z-index:8;inset:auto 0 -2px;padding-bottom:calc(var(--sab) + 2px);background:var(--card);border-top:1px solid var(--rule);box-shadow:0 -6px 20px rgba(16,24,40,.06);transition:transform .24s var(--out)}
 #nav.away{transform:translateY(calc(100% + 44px));visibility:hidden;pointer-events:none;transition:transform .24s var(--out),visibility 0s .24s}
-#nav>div{height:var(--navh);display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:9px;padding:9px var(--pad)}
-#nav button{position:relative;display:grid;align-content:center;justify-items:center;gap:3px;border-radius:18px;background:var(--veil);border:1px solid var(--rule);font-size:var(--s13);font-weight:800;line-height:1.45;color:var(--t1);white-space:nowrap;transition:background-color var(--mid),transform var(--fast) var(--out)}
-#nav button>i{display:grid;color:var(--c)}
-#nav .ic{width:30px;height:30px}
-#nav button:active{transform:scale(.96);background:var(--up)}
-#nav button[aria-current=page]{color:#fff;border-color:transparent;background:linear-gradient(200deg,var(--f1),var(--f) 85%)}
-#nav button[aria-current=page]>i{color:#fff}
-#nav em{position:absolute;top:6px;left:8px;min-width:20px;height:20px;border-radius:10px;padding:0 5px;background:#D32F2F;color:#fff;font-style:normal;font-size:var(--s12);font-weight:800;line-height:20px;text-align:center}
+#nav>div{height:var(--navh);display:grid;grid-template-columns:repeat(5,minmax(0,1fr));padding:0 6px}
+#nav button{position:relative;display:grid;align-content:center;justify-items:center;gap:3px;font-size:var(--s12);font-weight:700;line-height:1.5;color:var(--t2);white-space:nowrap;transition:color var(--mid)}
+#nav button>i{display:grid}
+#nav .ic{width:25px;height:25px}
+#nav button::before{content:"";position:absolute;top:-1px;right:50%;width:34px;height:3px;margin-right:-17px;border-radius:0 0 3px 3px;background:var(--bt);transform:scaleX(0);transition:transform var(--mid) var(--out)}
+#nav button:active{color:var(--t1)}
+#nav button[aria-current=page]{color:var(--bt);font-weight:800}
+#nav button[aria-current=page]::before{transform:none}
+#nav em{position:absolute;top:6px;left:calc(50% - 25px);min-width:18px;height:18px;border-radius:9px;padding:0 5px;background:#D32F2F;color:#fff;font-style:normal;font-size:var(--s11);font-weight:800;line-height:18px;text-align:center}
 
 /* ---- cards and people ---- */
 .card{background:var(--card);border:1px solid var(--hair);box-shadow:var(--lift1);border-radius:var(--r5);position:relative}

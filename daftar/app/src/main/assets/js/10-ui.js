@@ -148,9 +148,9 @@ function setTab(name, o) {
 function resetPages() { for (const p of [...stack, ...Object.values(tabs)]) p.el.remove(); stack = []; tab = ''; for (const k in tabs) delete tabs[k]; closeSheets(); }
 const blur = () => { const a = document.activeElement; if (a && a !== document.body && !a.closest?.('#sheets')) a.blur(); };
 
-/* ---- the bar at the foot: four squares side by side, the four things a shop opens most. It stays on every page, but for those that have keys of
-   their own there. Home is the name of the shop in the bar above, and the way back from every section ---- */
-const NAV = [['sell', 'sell', 'بيع', 'blue'], ['clients', 'users', 'العملاء', 'violet'], ['goods', 'goods', 'البضاعة', 'amber'], ['cash', 'cash', 'الصندوق', 'green']];
+/* ---- the bar at the foot: one strip with the five places a shop opens most. It stays on every page, but for those that have keys of
+   their own there. ---- */
+const NAV = [['home', 'home', 'الرئيسية', 'blue'], ['clients', 'users', 'العملاء', 'violet'], ['sell', 'sell', 'بيع', 'blue'], ['goods', 'goods', 'البضاعة', 'amber'], ['cash', 'cash', 'الصندوق', 'green']];
 UI.nav = () => {
   const n = $('#nav'), v = top()?.v, main = !!tab && !D.gate?.open && !UI.desk && !(stack.length && (v?.foot || v?.quiet)); if (!n) return;
   if (!n.firstChild) n.innerHTML = '<div>' + NAV.map(([k, i, t, c]) => '<button type="button" class="k-' + c + '" data-act="' + (k === 'sell' ? 'sell' : 'tab') + '" data-v="' + k + '"><i>' + ic(i) + '</i><span>' + t + '</span></button>').join('') + '</div>';
