@@ -2,11 +2,11 @@
 (function () {
 'use strict';
 const D = window.Daftar, U = D.util, S = D.state;
-const PHONE = '963942586044', APP = '2.1.0';
+const PHONE = '963942586044', APP = '2.2.0';
 let meta = {}, seq = 0; const waiting = new Map();
 try { meta = JSON.parse(window.Android?.serviceStatus?.() || '{}'); } catch (_e) {}
 /* The test app has a name and a book of its own, and can be tried without a code. */
-const TEST = meta.test === true; delete meta.test;
+const TEST = meta.test === true, NAME = String(meta.app_name || 'دفتر الديون'); delete meta.test; delete meta.app_name;
 window.onDebtServiceResult = (id, r) => { const w = waiting.get(id); if (!w) return; clearTimeout(w.t); waiting.delete(id); w.done(r || { ok: false }); };
 function call(action, args) {
   return new Promise((done) => {
@@ -22,7 +22,7 @@ const active = () => licensed() && meta.active !== false;
 const company = () => active() && meta.role === 'owner' && !!S.account;
 async function refresh() { if (!licensed()) return; const r = await call('status'); if (r.ok) meta = { ...meta, ...r, reauth_required: false }; else if (r.error === 'SESSION_REQUIRED') { meta.active = false; meta.reauth_required = true; } D.ui?.refresh?.(); }
 async function activate(code) {
-  const r = await call('activate', { code: U.latin(code) }); if (!r.ok) return { ok: false, error: errorText(r) };
+  const r = await call('activate', { code: U.latin(code) }); if (!r.ok) return { ok: false, error: errorText(r), code: r.error };
   const partner = r.partner; meta = { ...r, reauth_required: false }; delete meta.partner; return { ok: true, partner };
 }
 /* A partner code signs this phone in to the owner's shop. */
@@ -43,5 +43,5 @@ function autoBackup() { if (!meta.backup_consent) return; clearTimeout(backupTim
 async function consent(enabled) { const r = await call('consent', { enabled }); if (!r.ok) return { ok: false, error: errorText(r) }; meta.backup_consent = enabled; return { ok: true }; }
 const codeText = (c) => String(c || '').match(/.{1,8}/g)?.join('-') || '';
 window.addEventListener('online', () => { refresh(); backupNow(true); });
-D.service = { APP, PHONE, TEST, meta: () => meta, call, errorText, licensed, active, company, refresh, activate, joinAsPartner, backupNow, autoBackup, consent, codeText, supportText: () => 'مرحبًا، أحتاج مساعدة بخصوص تطبيق دفتر الديون.' + (meta.license_id ? '\nرقم الترخيص: ' + meta.license_id : '') };
+D.service = { APP, PHONE, TEST, NAME, meta: () => meta, call, errorText, licensed, active, company, refresh, activate, joinAsPartner, backupNow, autoBackup, consent, codeText, supportText: () => 'مرحبًا، أحتاج مساعدة بخصوص تطبيق دفتر الديون.' + (meta.license_id ? '\nرقم الترخيص: ' + meta.license_id : '') };
 })();

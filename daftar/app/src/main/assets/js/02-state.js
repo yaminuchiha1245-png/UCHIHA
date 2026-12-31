@@ -11,7 +11,7 @@ function base() {
     shop: { name: 'دفتر الديون', phone: '', village: '', address: '', pdfFooter: 'شكراً لتعاملكم معنا' },
     rates: { usdTry: 0, usdSyp: 0, trySyp: 0, updatedAt: null, source: 'غير محدد', manual: false },
     accounts: [], activeAccountId: null, clients: [], entries: [], deferred: [], shortages: [], products: [], invoices: [],
-    settings: { autoRates: true, rateRefreshHours: 8, rateAlertTry: 0.25, requireBiometricPayment: true, requireBiometricPurchase: false,
+    settings: { look: 'dark', brand: 'blue', autoRates: true, rateRefreshHours: 8, rateAlertTry: 0.25, requireBiometricPayment: true, requireBiometricPurchase: false,
       rateTemplate: 'سعر الصرف — {SHOP}\n1 دولار = {USD_SYP} ليرة سورية\n1 دولار = {USD_TRY} ليرة تركية\nآخر تحديث: {TIME}', rateAlertSyp: 0, tryPurchases: false, lockMinutes: 5, clientSort: 'pinned_name' },
     audit: []
   };

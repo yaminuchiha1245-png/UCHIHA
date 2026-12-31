@@ -1,4 +1,4 @@
-/* Daftar 2.1 — selling. Scan or tap the goods, then one of two buttons: the money was taken, or it goes on a person.
+/* Daftar 2.2 — selling. Scan or tap the goods, then one of two buttons: the money was taken, or it goes on a person.
    One note belongs to every sale, and a name typed in it finds the person by itself. */
 (function () {
 'use strict';
@@ -8,16 +8,16 @@ const topSheet = () => UI.sheets[UI.sheets.length - 1], CUR2 = { SYP: 'ل.س', U
 const nItems = (n) => U.count(n, 'صنف واحد', 'صنفان', 'أصناف', 'صنفًا');
 
 /* ---- pieces both views share ---- */
-/* One product to tap: its name, its price, what is left of it, and how many are already in the basket. */
-P.goodTile = (p, n, o) => { const left = G.left(p), st = G.state(p); return '<button type="button" class="tile k-' + G.tone(p.cat) + (n ? ' in' : '') + '" data-act="' + (o?.act || 'sell-add') + '" data-id="' + p.id + '" data-k="' + p.id + '"><b>' + U.words(p.name) + '</b><span class="pr">' + (o?.cost ? (U.num(p.cost) > 0 ? amt(p.costCur || p.currency, p.cost) : '<span class="no">بدون تكلفة</span>') : amt(p.currency, U.num(p.price))) + '</span>' + (left === null ? '' : '<small class="' + (st === 'out' ? 'badt' : st === 'low' ? 'waitt' : '') + '">' + (st === 'out' ? 'نفد' : 'متوفر ' + U.qty(left)) + '</small>') + (n ? '<em>' + U.qty(n) + '</em>' : '') + '</button>'; };
+/* One product to tap: its cover, its name, its price, what is left of it, and how many are already in the basket. */
+P.goodTile = (p, n, o) => { const left = G.left(p), st = G.state(p); return '<button type="button" class="tile k-' + G.tone(p.cat) + (n ? ' got' : '') + '" data-act="' + (o?.act || 'sell-add') + '" data-id="' + p.id + '" data-k="' + p.id + '"><span class="tcov">' + ic('goods') + (left === null ? '' : '<small class="' + (st || 'in1') + '">' + (st === 'out' ? 'نفد' : 'متوفر ' + U.qty(left)) + '</small>') + '</span><b>' + U.words(p.name) + '</b><span class="pr">' + (o?.cost ? (U.num(p.cost) > 0 ? amt(p.costCur || p.currency, p.cost) : '<span class="no">بدون تكلفة</span>') : amt(p.currency, U.num(p.price))) + '</span>' + (n ? '<em>' + U.qty(n) + '</em>' : '') + '</button>'; };
 /* Which goods stand there to be tapped: the most sold, all of them, or one group. */
 P.shelf = (s) => { const q = String(s.q || '').trim(); if (q) return G.search(q); if (s.cat === '*') return G.all(); if (s.cat) return G.all().filter((p) => p.cat === s.cat); return G.frequent(UI.desk ? 60 : 24); };
 P.shelfChips = (s, act) => { const cats = G.cats(); return '<div class="chips" data-k="cats">' + [['', 'الأكثر بيعًا'], ['*', 'الكل'], ...cats.map((c) => [c, c])].map(([k, t]) => '<button type="button" class="chip' + (k && k !== '*' ? ' dotted k-' + G.tone(k) : '') + '" aria-pressed="' + ((s.cat || '') === k) + '" data-act="' + act + '" data-v="' + esc(k) + '">' + esc(t) + '</button>').join('') + '</div>'; };
 P.tiles = (a, n) => { const m = new Map(); for (const i of B.now().items) if (i.id) m.set(i.id, (m.get(i.id) || 0) + i.qty); return '<div class="tiles" data-k="tiles">' + a.slice(0, n).map((p) => P.goodTile(p, m.get(p.id))).join('') + '</div>'; };
 /* A line of the basket. */
 P.basketLine = (i) => '<div class="it' + (UI.isNewest(i.k) ? ' fresh' : '') + '" data-k="' + i.k + '"><button type="button" class="nm1" data-act="line" data-k2="' + i.k + '"><b>' + U.words(i.name) + '</b><small>' + (i.id || i.qty !== 1 ? amt(i.cur, i.price) + ' للقطعة' : 'مبلغ بدون صنف') + '</small></button><div class="qt"><button type="button" data-act="line-less" data-k2="' + i.k + '" aria-label="إنقاص">' + ic(i.qty > 1 ? 'minus' : 'trash') + '</button><button type="button" class="n" data-act="line" data-k2="' + i.k + '" aria-label="تغيير الكمية">' + U.qty(i.qty) + '</button><button type="button" data-act="line-more" data-k2="' + i.k + '" aria-label="زيادة">' + ic('plus') + '</button></div><span class="sum1">' + amt(i.cur, i.price * i.qty) + '</span></div>';
-/* The invoice being written, on paper, like the slip it will become. */
-P.basket = (a) => '<section class="open1" data-k="open"><div class="slip paper open">' + list(a.map(P.basketLine), 'basket', 'items') + '</div></section>';
+/* The invoice being written. */
+P.basket = (a) => '<section class="open1" data-k="open"><div class="slip open">' + list(a.map(P.basketLine), 'basket', 'items') + '</div></section>';
 /* The note. A customer whose name is being typed is offered beside it. */
 P.saleNote = () => {
   const c = B.now(), who = O.client(c.clientId), w = P.words(c.note), hits = !who && String(c.note || '').trim().length > 1 ? S.data.clients.filter((x) => P.match(x, w)).sort(P.byName).slice(0, 4) : [];
@@ -30,7 +30,7 @@ P.saleTotal = (big) => {
   return '<div class="total' + (big ? ' big' : '') + '" data-k="total"><span class="tx"><small>' + (n ? nItems(n) : 'المجموع') + (c.paid !== null && c.paid !== undefined ? '، <span class="waitt">معدّل</span>' : '') + '</small>' + (mixed ? '<small class="mix">' + pair(t, { sep: ' + ' }) + '</small>' : other ? '<small class="mix">يساوي ' + (cur === 'USD' ? amt('SYP', Math.round(other.syp)) : amt('USD', other.usd)) + '</small>' : '') + '</span>' +
     (both ? UI.seg('sell-cur', [['SYP', CUR2.SYP], ['USD', CUR2.USD]], cur, { cls: 'mini2', label: 'العملة المقبوضة' }) : '') + '<button type="button" class="sumb" data-act="sell-total"' + (n ? '' : ' disabled') + ' aria-label="تعديل المبلغ المقبوض">' + (v === null ? '<span class="badt">بدون سعر</span>' : amt(cur, v)) + '</button></div>';
 };
-P.payButtons = (kb) => { const c = B.now(), who = O.client(c.clientId), off = !c.items.length; return '<div class="two pay2" data-k="pay">' + btn('مقبوض', 'sell-cash', { cls: 'go', ic: 'cash', off, kbd: kb ? 'F9' : '' }) + btn(who ? 'على ' + esc(who.name) : 'على الحساب', 'sell-debt', { cls: 'ink k-blue', ic: 'debt', off, kbd: kb ? 'F8' : '' }) + '</div>'; };
+P.payButtons = (kb) => { const c = B.now(), who = O.client(c.clientId), off = !c.items.length; return '<div class="two pay2" data-k="pay">' + btn('مقبوض', 'sell-cash', { cls: 'go', ic: 'cash', off, kbd: kb ? 'F9' : '' }) + btn(who ? 'على ' + esc(who.name) : 'على الحساب', 'sell-debt', { cls: 'ink', ic: 'debt', off, kbd: kb ? 'F8' : '' }) + '</div>'; };
 
 /* ---- the page on the phone ---- */
 UI.view('sell', {
@@ -39,11 +39,11 @@ UI.view('sell', {
   render(_p, s, pg) {
     const c = B.now(), n = c.items.length, held = B.held().length, q = String(s.q || '').trim(), a = s.pane === 'shelf' || q ? P.shelf(s) : [], cam = D.scan.on, any = G.all().length; pg.more = a.length > s.n ? () => { s.n += 45; UI.now(); } : null;
     const none = () => (q ? UI.empty('search', 'لا يوجد صنف بهذا الاسم', '', S.storeOwner() ? btn('إضافة «' + esc(q) + '»', 'sell-new', { cls: 'ink', ic: 'plus' }) : '') : UI.empty('goods', 'لا توجد بضاعة مسجلة بعد', S.storeOwner() ? 'سجّل الصنف مرة واحدة بسعره، أو بِع بمبلغ مباشرة.' : 'صاحب المحل يضيف الأصناف. يمكنك البيع بمبلغ مباشرة.', '<div class="two">' + btn('بيع بمبلغ', 'sell-free', { cls: 'ink', ic: 'pad' }) + (S.storeOwner() ? btn('صنف جديد', 'sell-new', { ic: 'plus' }) : '') + '</div>'));
-    return P.bar('بيع', { end: (n || held ? ib('clock', 'sell-hold', n ? 'تعليق الفاتورة' : 'الفواتير المعلّقة', { n: held || '' }) : '') + (n ? ib('trash', 'sell-clear', 'تفريغ الفاتورة') : '') }) +
+    const pane = UI.seg('sell-pane', [['shelf', 'البضاعة'], ['cart', 'الفاتورة' + (n ? ' <b>' + U.fmt(n) + '</b>' : '')]], s.pane, { cls: 'inbar', label: 'ما يظهر' });
+    return P.bar('بيع', { end: (held ? ib('clock', 'sell-hold', 'الفواتير المعلّقة', { n: held }) : '') + pane }) +
       '<div class="tools" data-k="tools">' + (cam ? '<div class="cam" data-k="cam" id="cam" data-own="1"></div>' : '') +
-        '<div class="tl sell">' + fld('q', { id: 'sell-q', ic: 'search', ph: UI.w < 350 ? 'صنف أو باركود' : 'اسم الصنف أو الباركود', v: s.q, on: 'sell-q', clear: true, enter: 'done' }) + (D.native.canScan() ? ib('barcode', 'sell-cam', cam ? 'إيقاف الكاميرا' : 'مسح بالكاميرا', { cls: cam ? 'lit' : '' }) : '') + ib('pad', 'sell-free', 'بيع بمبلغ') + '</div>' +
-        (q ? '' : UI.seg('sell-pane', [['shelf', 'البضاعة'], ['cart', 'الفاتورة' + (n ? ' <b>' + U.fmt(n) + '</b>' : '')]], s.pane, { label: 'ما يظهر' })) + '</div>' +
-      P.sc(s.pane === 'cart' && !q ? (n ? P.basket(c.items) : UI.empty('sell', 'الفاتورة فارغة', 'امسح باركود الصنف، أو اختره من البضاعة.', D.native.canScan() ? btn(cam ? 'إيقاف الكاميرا' : 'مسح بالكاميرا', 'sell-cam', { cls: cam ? '' : 'ink', ic: cam ? 'x' : 'barcode' }) : ''))
+        '<div class="tl sell">' + fld('q', { id: 'sell-q', ic: 'search', ph: UI.w / UI.zoom < 345 ? 'صنف أو باركود' : 'اسم الصنف أو الباركود', v: s.q, on: 'sell-q', clear: true, enter: 'done' }) + (D.native.canScan() ? ib('barcode', 'sell-cam', cam ? 'إيقاف الكاميرا' : 'مسح بالكاميرا', { cls: cam ? 'lit' : 'tint' }) : '') + ib('pad', 'sell-free', 'بيع بمبلغ') + '</div></div>' +
+      P.sc(s.pane === 'cart' && !q ? (n ? '<div class="sec" data-k="ch"><h2>' + nItems(n) + '</h2>' + btn('تعليق', 'sell-hold', { cls: 'sm', ic: 'clock' }) + btn('تفريغ', 'sell-clear', { cls: 'sm badl', ic: 'trash' }) + '</div>' + P.basket(c.items) : UI.empty('sell', 'الفاتورة فارغة', 'امسح باركود الصنف، أو اختره من البضاعة.', D.native.canScan() ? btn(cam ? 'إيقاف الكاميرا' : 'مسح بالكاميرا', 'sell-cam', { cls: cam ? '' : 'ink', ic: cam ? 'x' : 'barcode' }) : ''))
         : !any && !q ? none() : (q ? '' : P.shelfChips(s, 'sell-cat')) + (a.length ? P.tiles(a, s.n) : none()), 'tight') +
       P.foot(P.saleNote() + P.saleTotal() + P.payButtons());
   },
@@ -156,14 +156,16 @@ const short = (a) => { const n = a.map((i) => i.name).filter((x) => x !== 'مب�
 P.saleWords = short;
 /* One sale, of any kind, as a line: who or what, how it was settled, and the amount. */
 P.saleLine = (x, o) => {
-  o = o || {}; const me = S.currentAccount()?.name, by = (n) => (S.linked() && n && n !== me ? '، ' + esc(n) : ''), t = P.at(x.at);
-  if (x.k === 'cash' || x.k === 'sale') { const s = x.s, who = s.person || s.note; return row({ k: s.id, act: o.act || 'sale', d: { id: s.id }, cls: (UI.isFresh(s.id) ? 'fresh' : '') + (s.void ? ' gone' : '') + (o.sel === s.id ? ' sel' : ''), lead: ico('cash', s.void ? 'q' : 'g'), t: U.words(who || short(s.items)), s: (s.void ? '<span class="tag bad">ملغاة</span>' : 'مقبوض، ') + (who ? U.words(short(s.items)) + '، ' : '') + t + by(s.by), m: amt(s.cur, s.amount, s.void ? 'dimm' : 'go') }); }
-  if (x.k === 'invoice') { const v = x.v, c = O.client(v.clientId), dead = v.status === 'void'; return row({ k: v.id, act: o.act || 'go', d: o.act ? { id: v.id } : { to: 'invoice', id: v.id }, cls: (S.data.entries.some((e) => e.invoiceId === v.id && UI.isFresh(e.id)) ? 'fresh' : '') + (dead ? ' gone' : '') + (o.sel === v.id ? ' sel' : ''), lead: ico('receipt', dead ? 'q' : 'b'), t: esc(c?.name || 'عميل محذوف'), s: (dead ? '<span class="tag bad">ملغاة</span>' : 'على الحساب، ') + U.words(short(v.items)) + '، ' + t + by(v.createdBy), end: '<span class="mn">' + pair(v.totals || O.totalsOf(v.items)) + '</span>' }); }
-  const e = x.e, pay = e.type === 'payment'; return row({ k: e.id, act: 'entry', d: { id: e.id }, cls: (UI.isFresh(e.id) ? 'fresh' : '') + (o.sel === e.id ? ' sel' : ''), lead: ico(pay ? 'wallet' : 'debt'), t: esc(O.client(e.clientId)?.name || 'عميل محذوف'), s: P.opState(e) + (pay ? 'دفعة، ' : 'على الحساب، ' + (L.describe(e) === 'شراء' ? '' : U.words(L.describe(e)) + '، ')) + t + by(e.createdBy), m: amt(e.originalCurrency, e.originalAmount, pay ? 'go' : '') });
+  o = o || {}; const me = S.currentAccount()?.name, t = P.at(x.at), by = (n) => '<small>' + t + (S.linked() && n && n !== me ? '، ' + esc(n) : '') + '</small>', st = (dead, good, words) => (dead ? '<span class="tag bad">' + ic('wrong') + 'ملغاة</span>' : '<span class="tag ' + (good ? 'good' : 'blue') + '">' + ic(good ? 'done' : 'debt') + words + '</span>'), cls = (fresh, dead, id) => (fresh ? 'fresh' : '') + (dead ? ' gone' : '') + (o.sel === id ? ' sel' : '');
+  if (x.k === 'cash' || x.k === 'sale') { const s = x.s, who = s.person || s.note; return row({ k: s.id, act: o.act || 'sale', d: { id: s.id }, cls: cls(UI.isFresh(s.id), s.void, s.id), t: U.words(who || short(s.items)), s: who ? U.words(short(s.items)) : nItems(s.items.length), md: st(s.void, true, 'مقبوض') + by(s.by), m: amt(s.cur, s.amount, s.void ? 'dimm' : 'go') }); }
+  if (x.k === 'invoice') { const v = x.v, c = O.client(v.clientId), dead = v.status === 'void'; return row({ k: v.id, act: o.act || 'go', d: o.act ? { id: v.id } : { to: 'invoice', id: v.id }, cls: cls(S.data.entries.some((e) => e.invoiceId === v.id && UI.isFresh(e.id)), dead, v.id), t: esc(c?.name || 'عميل محذوف'), s: U.words(short(v.items)), md: st(dead, false, 'على الحساب') + by(v.createdBy), m: pair(v.totals || O.totalsOf(v.items), dead ? { cls: 'dimm' } : null) }); }
+  const e = x.e, pay = e.type === 'payment'; return row({ k: e.id, act: 'entry', d: { id: e.id }, cls: cls(UI.isFresh(e.id), false, e.id), t: esc(O.client(e.clientId)?.name || 'عميل محذوف'), s: pay ? 'دفعة من حسابه' : L.describe(e) === 'شراء' ? 'دين' : U.words(L.describe(e)), md: (P.opState(e) || (pay ? '<span class="tag good">' + ic('done') + 'دفعة</span>' : '<span class="tag blue">' + ic('debt') + 'على الحساب</span>')) + by(e.createdBy), m: amt(e.originalCurrency, e.originalAmount, pay ? 'go' : '') });
 };
 /* Days with something sold, newest first; each is read only when the list reaches it. */
 P.saleDays = () => [...new Set([...J.days(), ...D.periods.byDay().keys()])].sort().reverse(); const J = D.journal;
-const KIND = { cash: (x) => x.k === 'cash', debt: (x) => x.k !== 'cash' };
+const off = (x) => !!(x.s?.void || x.v?.status === 'void'), KIND = { cash: (x) => x.k === 'cash' && !off(x), debt: (x) => x.k !== 'cash' && !off(x), void: off };
+/* How many of each kind there are in the whole log. Counted once for every state of the book. */
+let counted = null; P.saleCount = () => { if (counted?.rev === S.rev && counted.days === J.days().length) return counted; const c = { rev: S.rev, days: J.days().length, n: 0, cash: 0, debt: 0, off: 0 }; for (const k of P.saleDays()) for (const x of X.sold(k)) { c.n++; if (off(x)) c.off++; else if (x.k === 'cash') c.cash++; else c.debt++; } return (counted = c); };
 P.saleMatch = (x, w) => { if (!w.length) return true; const s = x.s, v = x.v, e = x.e, h = U.fold([s?.person, s?.note, s && 'رقم ' + s.no, s?.by, v?.number, v?.note, v?.createdBy, e?.description, e?.createdBy, (v || e) && O.client((v || e).clientId)?.name, ...((s || v)?.items || []).map((i) => i.name + ' ' + (i.barcode || ''))].filter(Boolean).join(' ')) + ' ' + (s?.amount ?? e?.originalAmount ?? ''); return w.every((q) => h.includes(q)); };
 /* Lines of the log, day by day, until n of them are found. */
 P.saleLog = (s, n) => {
@@ -171,16 +173,20 @@ P.saleLog = (s, n) => {
 };
 P.dayTotal = (a) => { const t = L.blank(); for (const x of a) { if (x.off) continue; if (x.s) t[x.s.cur] = U.round2(t[x.s.cur] + x.s.amount); else if (x.v) { if (x.v.status !== 'void') for (const c of U.CURS) t[c] = U.round2(t[c] + U.num((x.v.totals || {})[c])); } else t[x.e.originalCurrency] = U.round2(t[x.e.originalCurrency] + U.num(x.e.originalAmount)); } return t; };
 UI.view('sales', {
-  tone: 'violet', state: () => ({ kind: '', q: '', find: false, n: 50 }),
+  tone: 'violet', state: () => ({ kind: '', q: '', n: 50 }),
   render(_p, s, pg) {
     const r = P.saleLog(s, s.n); pg.more = r.more ? () => { s.n += 60; UI.now(); } : null;
-    return P.bar('سجل المبيعات', { end: ib(s.find ? 'x' : 'search', 'sales-find', s.find ? 'إغلاق البحث' : 'بحث') }) +
-      '<div class="tools" data-k="tools">' + (s.find ? fld('q', { id: 'sales-q', ic: 'search', ph: 'اسم أو ملاحظة أو صنف أو مبلغ', v: s.q, on: 'sales-q', clear: true, enter: 'search' }) : '') + UI.seg('sales-kind', [['', 'الكل'], ['cash', 'مقبوض'], ['debt', 'على الحساب']], s.kind, { label: 'نوع البيع' }) + '</div>' +
-      P.sc(r.days.length ? r.days.map(([k, a, all]) => '<div class="dayh" data-k="h' + k + '"><b>' + U.dayName(k) + '</b><span>' + pair(P.dayTotal(all), { sep: ' و ' }) + '</span></div>' + list(a.map((x) => P.saleLine(x)), '', 'd' + k)).join('') : '<div class="card">' + (s.q ? UI.empty('search', 'لا توجد عملية مطابقة') : UI.empty('receipt', 'لا توجد مبيعات بعد', 'كل بيع تسجله يظهر هنا، مقبوضًا كان أو على الحساب.', btn('بيع جديد', 'sell', { cls: 'ink k-red', ic: 'sell' }))) + '</div>', 'tight');
+    const all = P.saleCount();
+    return P.bar('سجل المبيعات', { end: ib('sell', 'sell', 'بيع جديد', { cls: 'ink' }) }) +
+      P.sc('<div data-k="find">' + fld('q', { id: 'sales-q', ph: 'اسم أو ملاحظة أو صنف أو مبلغ', v: s.q, on: 'sales-q', clear: true, enter: 'search', srch: true }) + '</div>' +
+        UI.seg('sales-kind', [['', 'الكل <b>' + U.fmt(all.n) + '</b>'], ['cash', 'مقبوض <b class="k-green">' + U.fmt(all.cash) + '</b>'], ['debt', 'على الحساب <b class="k-amber">' + U.fmt(all.debt) + '</b>'], ['void', 'ملغاة <b class="k-red">' + U.fmt(all.off) + '</b>', !all.off]], s.kind, { label: 'نوع البيع' }) +
+        (r.days.length ?
+          r.days.map(([k, x, whole]) => '<div class="dayh" data-k="h' + k + '"><b>' + U.dayName(k) + '</b><span>' + pair(P.dayTotal(whole), { sep: ' و ' }) + '</span></div>' + UI.strips(x.map((y) => P.saleLine(y)), 'd' + k)).join('')
+          : '<div class="card">' + (s.q || s.kind ? UI.empty('search', 'لا توجد عملية مطابقة') : UI.empty('receipt', 'لا توجد مبيعات بعد', 'كل بيع تسجله يظهر هنا، مقبوضًا كان أو على الحساب.', btn('بيع جديد', 'sell', { cls: 'ink', ic: 'sell' }))) + '</div>'));
   }
 });
 UI.input({ 'sales-q': (v) => { const s = page().s; s.q = v; s.n = 50; redraw(); } });
-UI.on({ 'sales-find': () => { const s = page().s; s.find = !s.find; s.q = ''; redraw(); if (s.find) UI.$('#sales-q', page().el)?.focus(); }, 'sales-kind': (d) => { const s = page().s; s.kind = d.v; s.n = 50; redraw(); const sc = UI.$('.sc', page().el); if (sc) sc.scrollTop = 0; }, sale: (d) => UI.go('sale', { id: d.id }) });
+UI.on({ 'sales-kind': (d) => { const s = page().s; s.kind = d.v; s.n = 50; redraw(); const sc = UI.$('.sc', page().el); if (sc) sc.scrollTop = 0; }, sale: (d) => UI.go('sale', { id: d.id }) });
 
 /* ---- one cash sale ---- */
 P.itemLine = (i, cur) => row({ k: i.k || i.id + i.name, lead: '<span class="ico q num">' + U.qty(i.qty) + '</span>', t: U.words(i.name), s: i.qty === 1 ? (i.barcode ? '<bdi dir="ltr">' + esc(i.barcode) + '</bdi>' : '') : amt(i.cur || cur, i.price) + ' للقطعة', m: amt(i.cur || cur, U.num(i.price) * U.num(i.qty)) });

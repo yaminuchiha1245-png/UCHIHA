@@ -62,7 +62,10 @@ public class MainActivity extends Activity {
     private static final String RATES = "https://lirascope.syria-cloud.sy/api/v1/rates/";
     private static final String CHANNEL = "debt_alerts";
     private static final int PICK_BACKUP = 4107, PICK_COPY = 4112, PHOTO = 4312;
-    private static final int NIGHT = Color.rgb(11, 11, 13);
+    /** What shows behind the pages while they open: the ground of their dark and of their light look. */
+    private static final int DARK = Color.rgb(16, 21, 27), LIGHT = Color.rgb(243, 245, 249);
+    /** The app this one grew out of. Where both are on the phone, its book can be brought over. */
+    private static final String FIRST = "com.uchiha.debtstore";
     /** The pages lie behind the phone's bars. */
     @SuppressWarnings("deprecation") private static final int BEHIND = View.SYSTEM_UI_FLAG_LAYOUT_STABLE | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION;
 
@@ -80,12 +83,13 @@ public class MainActivity extends Activity {
     private Barcode barcode;
     private ConnectivityManager.NetworkCallback watcher;
     private volatile boolean unreadable;
-    private boolean full;
+    private boolean full, light;
     private volatile int above, below, beside;
 
     /* ---- the window ---- */
     @Override protected void onCreate(Bundle saved) {
         super.onCreate(saved);
+        light = getSharedPreferences("look", MODE_PRIVATE).getBoolean("light", false);
         book = new Vault(new File(getFilesDir(), "book"), keys);
         blocks = new Blocks(new File(getFilesDir(), "days"), keys);
         turn(false);
@@ -121,9 +125,9 @@ public class MainActivity extends Activity {
         getWindow().setNavigationBarColor(Color.TRANSPARENT);
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) getWindow().setNavigationBarContrastEnforced(false);
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) getWindow().setDecorFitsSystemWindows(false);
-        else getWindow().getDecorView().setSystemUiVisibility(BEHIND);
+        bars();
         FrameLayout root = new FrameLayout(this);
-        root.setBackgroundColor(NIGHT);
+        root.setBackgroundColor(light ? LIGHT : DARK);
         web = pages();
         root.addView(web, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
         scanner = new Scanner(this, root, new Scanner.Out() {
@@ -158,6 +162,7 @@ public class MainActivity extends Activity {
         });
         setContentView(root);
         root.requestApplyInsets();
+        bars();
     }
 
     /** Upright on a phone, on its side for the laptop view. A tablet turns as it is held. */
@@ -173,6 +178,16 @@ public class MainActivity extends Activity {
         return Build.VERSION.SDK_INT >= Build.VERSION_CODES.R ? insets.getInsets(WindowInsets.Type.tappableElement()).bottom : Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q ? insets.getTappableElementInsets().bottom : 0;
     }
 
+    /** The person chose the dark or the light look. The clock always lies on the bar in the colour of the shop; the phone's own buttons lie on the page. */
+    private void look(boolean day) {
+        if (light != day) getSharedPreferences("look", MODE_PRIVATE).edit().putBoolean("light", day).apply();
+        light = day;
+        if (web == null) return;
+        web.setBackgroundColor(day ? LIGHT : DARK);
+        ((View) web.getParent()).setBackgroundColor(day ? LIGHT : DARK);
+        bars();
+    }
+
     /** A phone on its side is low: the laptop view takes the bar of the clock, which comes back with a swipe from the edge. The bar the phone is steered with stays:
         when an app hides it, Android lays a note of its own over the page the first time. */
     @SuppressWarnings("deprecation") // the older call serves Android 8 to 10
@@ -182,7 +197,14 @@ public class MainActivity extends Activity {
             if (bars == null) return;
             bars.setSystemBarsBehavior(WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);
             if (full) bars.hide(WindowInsets.Type.statusBars()); else bars.show(WindowInsets.Type.statusBars());
-        } else getWindow().getDecorView().setSystemUiVisibility(full ? BEHIND | View.SYSTEM_UI_FLAG_FULLSCREEN | View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY : BEHIND);
+            bars.setSystemBarsAppearance(light ? WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS : 0, WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS | WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS);
+        } else getWindow().getDecorView().setSystemUiVisibility(BEHIND | (light ? View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR : 0) | (full ? View.SYSTEM_UI_FLAG_FULLSCREEN | View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY : 0));
+    }
+
+    /** A copy of a book was handed in at the {@link Door}. Pages that are only now opening ask for it themselves. */
+    @Override protected void onResume() {
+        super.onResume();
+        if (Door.any()) call("onNativeIncoming");
     }
 
     /** The camera belongs to whoever is in front. */
@@ -201,7 +223,7 @@ public class MainActivity extends Activity {
 
     private WebView pages() {
         WebView view = new WebView(this);
-        view.setBackgroundColor(NIGHT);
+        view.setBackgroundColor(light ? LIGHT : DARK);
         view.setOverScrollMode(WebView.OVER_SCROLL_NEVER);
         WebSettings settings = view.getSettings();
         settings.setJavaScriptEnabled(true);
@@ -390,7 +412,7 @@ public class MainActivity extends Activity {
     private void notice(String title, String body) {
         PendingIntent open = PendingIntent.getActivity(this, 0, new Intent(this, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP), PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
         getSystemService(NotificationManager.class).notify((int) (System.currentTimeMillis() & 0xFFFFFFF), new Notification.Builder(this, CHANNEL)
-                .setSmallIcon(R.drawable.ic_notice).setColor(Color.rgb(225, 59, 77)).setContentTitle(title).setContentText(body)
+                .setSmallIcon(R.drawable.ic_notice).setColor(Color.rgb(47, 91, 199)).setContentTitle(title).setContentText(body)
                 .setStyle(new Notification.BigTextStyle().bigText(body)).setAutoCancel(true).setContentIntent(open).build());
     }
 
@@ -471,7 +493,7 @@ public class MainActivity extends Activity {
         /* activation and the company's service */
         @JavascriptInterface public String serviceStatus() {
             JSONObject now = service.status();
-            try { now.put("test", test()); } catch (JSONException ignored) { }
+            try { now.put("test", test()).put("app_name", getString(R.string.app_name)); } catch (JSONException ignored) { }
             return now.toString();
         }
         @JavascriptInterface public void serviceRequest(String action, String values, String id) {
@@ -501,6 +523,15 @@ public class MainActivity extends Activity {
             runOnUiThread(() -> open(pick, PICK_BACKUP, "لا يوجد مدير ملفات على هذا الهاتف"));
         }
 
+        /* the first app, where it is on this phone too, and the copy of its book */
+        @JavascriptInterface public String takeIncoming() { return Door.take(); }
+        @JavascriptInterface public boolean oldApp() { return first() != null; }
+        @JavascriptInterface public void openOldApp() {
+            Intent there = first();
+            if (there != null) runOnUiThread(() -> { try { startActivity(there); } catch (ActivityNotFoundException | SecurityException e) { say("تعذر فتح التطبيق القديم"); } });
+        }
+        private Intent first() { return FIRST.equals(getPackageName()) ? null : getPackageManager().getLaunchIntentForPackage(FIRST); }
+
         /* the automatic copy */
         @JavascriptInterface public String driveBackupStatus() { return files.copyStatus().toString(); }
         @JavascriptInterface public void pickDriveBackup() { runOnUiThread(() -> open(files.pickCopy(), PICK_COPY, "لا يوجد مكان متاح للحفظ على هذا الهاتف")); }
@@ -509,6 +540,7 @@ public class MainActivity extends Activity {
 
         /* the phone */
         @JavascriptInterface public String insets() { return "{\"top\":" + above + ",\"bottom\":" + below + ",\"left\":" + beside + "}"; }
+        @JavascriptInterface public void bars(boolean day) { runOnUiThread(() -> look(day)); }
         @JavascriptInterface public void refreshRates() { later(net, () -> call("onNativeRates", rates())); }
         @JavascriptInterface public void notifyUser(String title, String body) { notice(title, body); }
         @JavascriptInterface public void copyText(String text) {

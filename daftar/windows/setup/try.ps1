@@ -7,7 +7,7 @@ function Shot($name) {
   $m = New-Object IO.MemoryStream; $i.Save($m, [System.Drawing.Imaging.ImageFormat]::Jpeg); $t = [Convert]::ToBase64String($m.ToArray())
   for ($k = 0; $k -lt $t.Length; $k += 3000) { "PIC $name " + $t.Substring($k, [Math]::Min(3000, $t.Length - $k)) }
 }
-foreach ($v in @(@{ file = 'Daftar-Setup-2.1.0.exe'; folder = 'Daftar'; title = 'دفتر الديون' }, @{ file = 'Daftar-Setup-2.1.0-TEST.exe'; folder = 'Daftar-Trial'; title = 'دفتر تجريبي' })) {
+foreach ($v in @(@{ file = 'Daftar-Setup.exe'; folder = 'Daftar'; title = 'دفتر الديون' }, @{ file = 'Daftar-Setup-Test.exe'; folder = 'Daftar-Trial'; title = 'دفتر تجريبي' })) {
   $setup = Join-Path $PSScriptRoot "out\$($v.file)"; $home1 = "$env:LOCALAPPDATA\Programs\UCHIHA\$($v.folder)"; $exe = "$home1\Daftar.exe"; $data = "$env:LOCALAPPDATA\UCHIHA\$($v.folder)"
   $links = @("$env:APPDATA\Microsoft\Windows\Start Menu\Programs\$($v.title).lnk", "$([Environment]::GetFolderPath('Desktop'))\$($v.title).lnk")
   $p = Start-Process $setup -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', '/LOG=setup.log' -Wait -PassThru

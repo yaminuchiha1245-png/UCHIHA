@@ -1,4 +1,4 @@
-/* Daftar 2.0 — the company's own panel: activation codes, devices and support copies. Only the owner code opens it. */
+/* Daftar 2.2 — the company's own panel: activation codes, devices and support copies. Only the owner code opens it. */
 (function () {
 'use strict';
 const D = window.Daftar, U = D.util, UI = D.ui, P = D.parts, SV = D.service, N = D.native, esc = U.esc;
@@ -7,7 +7,7 @@ const topSheet = () => UI.sheets[UI.sheets.length - 1];
 const st = (l) => (!l.active ? ['موقوف', 'badt', 'bad'] : l.expires_at && Date.parse(l.expires_at) < Date.now() ? ['منتهي', 'waitt', 'wait'] : l.activated_at ? ['مستخدم', 'go', 'good'] : ['جديد', 'link', 'blue']);
 async function load(pg, more) { const s = pg.s, q = s.q; s.err = ''; s.busy = true; const r = await SV.call('owner_list', { search: q.slice(0, 120), offset: more ? s.a.length : 0 }); if (s.q !== q) return; s.busy = false; if (r.ok) { s.a = more ? [...s.a, ...(r.licenses || [])] : r.licenses || []; s.full = (r.licenses || []).length < 100; } else s.err = SV.errorText(r); UI.refresh(); }
 const later = U.debounce((pg) => load(pg), 350);
-P.codeState = st; P.codeFace = (l) => '<span class="av k-' + (l.active ? P.tone(l.id) : 'slate') + '">' + esc(U.initials(l.label)) + '</span>';
+P.codeState = st; P.codeFace = (l) => UI.face(l.label, 'k-' + (l.active ? P.tone(l.id) : 'slate'));
 UI.view('company', {
   tone: 'blue',
   state: () => ({ a: null, q: '', err: '', full: true }), enter: (pg) => { if (!pg.s.a) load(pg); },
@@ -15,8 +15,7 @@ UI.view('company', {
     if (!SV.company()) return P.bar('لوحة الشركة') + P.sc(note('bad', 'هذه الصفحة لإدارة الشركة فقط.'));
     const a = s.a || [], n = a.filter((l) => l.active && l.activated_at).length;
     return P.bar('لوحة شركة أوتشيها', { sub: s.a ? U.count(a.length, 'عميل واحد', 'عميلان', 'عملاء', 'عميلًا') + '، ' + U.fmt(n) + ' يستخدمون التطبيق' : 'أكواد العملاء والنسخ الاحتياطية', end: ib('history', 'go', 'سجل الإدارة', { d: { to: 'companylog' } }) }) +
-      '<div class="tools" data-k="tools"><div class="tl">' + fld('q', { id: 'co-q', ic: 'search', ph: 'اسم العميل أو رقمه', v: s.q, on: 'co-q', clear: true, enter: 'search' }) + btn('كود جديد', 'code-new', { cls: 'ink', ic: 'plus' }) + '</div></div>' +
-      P.sc(s.err ? UI.empty('cloudOff', s.err, '', btn('إعادة المحاولة', 'co-reload', { ic: 'refresh' })) : !s.a ? UI.skeleton(7) : a.length ? list(a.map((l) => { const t = st(l); return UI.row({ k: l.id, act: 'code-open', d: { id: l.id }, lead: P.codeFace(l), t: esc(l.label), s: (l.phone ? '<bdi dir="ltr">' + esc(l.phone) + '</bdi>، ' : '') + 'الأجهزة ' + U.fmt(l.devices) + ' من ' + U.fmt(l.max_devices) , end: '<span class="tag ' + t[2] + '">' + t[0] + '</span>' }); })) + (s.full ? '' : btn('عرض المزيد', 'co-more')) : s.q ? UI.empty('search', 'لا يوجد عميل مطابق') : UI.empty('key', 'لم تُنشئ أكوادًا بعد', '', btn('إنشاء كود', 'code-new', { cls: 'ink', ic: 'plus' })), 'tight');
+      P.sc('<div class="tl" data-k="tools">' + fld('q', { id: 'co-q', ph: 'اسم العميل أو رقمه', v: s.q, on: 'co-q', clear: true, enter: 'search', srch: true }) + ib('plus', 'code-new', 'كود جديد', { cls: 'ink' }) + '</div>' + (s.err ? UI.empty('cloudOff', s.err, '', btn('إعادة المحاولة', 'co-reload', { ic: 'refresh' })) : !s.a ? UI.skeleton(7) : a.length ? UI.strips(a.map((l) => { const t = st(l); return UI.row({ k: l.id, act: 'code-open', d: { id: l.id }, lead: P.codeFace(l), t: esc(l.label), s: (l.phone ? '<bdi dir="ltr">' + esc(l.phone) + '</bdi>، ' : '') + 'الأجهزة ' + U.fmt(l.devices) + ' من ' + U.fmt(l.max_devices) , end: '<span class="tag ' + t[2] + '">' + t[0] + '</span>' }); })) + (s.full ? '' : btn('عرض المزيد', 'co-more')) : s.q ? UI.empty('search', 'لا يوجد عميل مطابق') : UI.empty('key', 'لم تُنشئ أكوادًا بعد', '', btn('إنشاء كود', 'code-new', { cls: 'ink', ic: 'plus' }))));
   }
 });
 UI.input({ 'co-q': (v) => { const pg = UI.top(); pg.s.q = v; UI.now(); later(pg); } });

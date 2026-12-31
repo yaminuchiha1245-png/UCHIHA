@@ -4,7 +4,7 @@
 (function () {
 'use strict';
 const D = window.Daftar, U = D.util, S = D.state, L = D.ledger;
-const ENGINE = '2.1.0', DAY = 864e5, OVERLAP = 26 * 36e5, FULL_EVERY = 20 * 36e5;
+const ENGINE = '2.2.0', DAY = 864e5, OVERLAP = 26 * 36e5, FULL_EVERY = 20 * 36e5;
 const TX = 'id,source_key,customer_id,kind,description,original_currency,original_amount,usd_amount,rate_usd_try,rate_usd_syp,recorded_by_name,auth_method,invoice_id,created_at,updated_at,is_deleted';
 const net = { online: true, realtime: false, busy: false, progress: null, error: '', got: 0 };
 const cs = () => (S.data.cloudSync = S.data.cloudSync || {});
@@ -455,8 +455,32 @@ async function link(d) {
   if (!r.ok) return { ok: false, error: authErr(r) }; const row = Array.isArray(r.data) ? r.data[0] : r.data, store = d.join ? row?.store_id : row?.id; if (!store) return { ok: false, error: 'تعذر تحديد المتجر.' };
   attach(store, s.userId, d.email); return { ok: true, store };
 }
+/* A book brought over from another device, or from the first app, may belong to a shared shop. Here it works on its own, and remembers which
+   shop that was, until its owner signs in to it again or says that the book stays on this device. */
+const former = () => (!S.linked() && S.data.cloudWas?.storeId ? S.data.cloudWas : null);
+/* What the other shop's server called these rows means nothing to a new one: there every row would look sent already, and then deleted.
+   Payments that still waited for an answer were handed over in the shop all the same, so they count. */
+function unname() {
+  const d = S.data;
+  for (const a of attempts()) {
+    if (a.status !== 'pending') continue; a.status = 'confirmed'; const c = D.ops.client(a.clientId), w = c && !d.entries.some((e) => e.operationKey === a.key) && D.ops.amounts(a.amount, a.currency);
+    if (w) d.entries.push({ id: a.localId || U.uid('PAY'), clientId: a.clientId, type: 'payment', date: U.dayKey(a.startedAt), createdAt: a.startedAt || U.nowIso(), description: 'دفعة', originalAmount: a.amount, originalCurrency: a.currency, ...w, paidUsd: w.usdAmount, remainingUsd: 0, allocations: [], createdBy: d.accounts.find((x) => x.id === a.accountId)?.name || '', authMethod: a.authMethod || 'pin', operationKey: a.key });
+  }
+  for (const c of d.clients) { for (const k of ['cloudId', 'remoteId', 'syncKey', 'syncError', 'goneFromServer']) delete c[k]; c.restoreLegacy = true; }
+  for (const e of d.entries) { const fx = L.isFx(e) ? e.syncKey : ''; for (const k of ['cloudId', 'remoteId', 'syncKey', 'syncError', 'syncRetry', 'invoiceRemoteId']) delete e[k]; if (e.paymentStatusV195 !== 'rejected') delete e.paymentStatusV195; if (fx) { e.remoteId = U.uuid(); e.syncKey = fx; } else e.restoreLegacy = true; }
+  for (const x of d.products) { delete x.remoteId; D.ops.mark(x); } for (const i of d.invoices) { i.remoteId = U.uuid(); for (const t of i.items) delete t.remoteId; D.ops.mark(i); }
+  for (const a of d.accounts) delete a.remoteUserId; d.tombstones = []; L.changed();
+}
+function stayHere() { if (!former()) return; unname(); delete S.data.cloudWas; S.audit('الدفتر على هذا الجهاز فقط', ''); S.touch(); }
+async function rejoin(email, password) {
+  const w = former(); if (!w) return { ok: false, error: 'لا يوجد متجر سابق لهذا الدفتر.' }; const s = await signIn('signin', String(email).trim(), password); if (!s.ok) return s;
+  const r = await request('GET', '/rest/v1/store_members?select=id&store_id=eq.' + q(w.storeId) + '&user_id=eq.' + q(s.userId)); if (!r.ok) return { ok: false, error: authErr(r) };
+  if (!r.data?.length) return { ok: false, error: 'هذا الحساب ليس عضوًا في المتجر الذي كان عليه هذا الدفتر.' }; attach(w.storeId, s.userId, email); return { ok: true };
+}
 function attach(store, user, email) {
-  S.data.cloudSync = { storeId: store, userId: user, linked: true, needFull: true }; Object.assign(S.data.cloud, { linked: true, storeId: store, userId: user, email: email || '', pending: [] });
+  const w = S.data.cloudWas, at = S.linked() ? cs().storeId || S.data.cloud.storeId : w?.storeId || '', same = at === store; if (!same && (at || S.data.entries.some((e) => e.cloudId) || S.data.clients.some((c) => c.cloudId))) unname();
+  delete S.data.cloudWas; if (same && w) S.data.tombstones = [...(w.tombstones || []), ...S.data.tombstones];
+  S.data.cloudSync = { storeId: store, userId: user, linked: true, needFull: true }; Object.assign(S.data.cloud, { linked: true, storeId: store, userId: user, email: email || '', pending: (same && w?.pending) || [] });
   for (const e of S.data.entries) if (e.type === 'payment' && !e.cloudId && !e.paymentStatusV195) e.paymentStatusV195 = 'pending'; L.changed(); const a = S.currentAccount(); if (a) a.remoteUserId = user; S.touch();
 }
 async function relogin(email, password) { const s = await signIn('signin', email, password); if (!s.ok) return s; if (cs().userId && s.userId !== cs().userId) return { ok: false, error: 'هذا حساب آخر غير الحساب المرتبط بهذا الدفتر.' }; streaming = ''; const ok = await run({ full: true }); return ok ? { ok: true } : { ok: false, error: statusView().sub }; }
@@ -469,6 +493,7 @@ function pendingCount() {
   return n(d.entries, (e) => (!e.cloudId && e.paymentStatusV195 !== 'rejected') || e.syncDirty) + n(d.clients, (c) => !c.cloudId || c.syncDirty) + n(d.products, (x) => x.syncDirty) + n(d.invoices, (x) => x.syncDirty) + d.tombstones.length + waitingPayments().length + (D.share?.pending() || 0);
 }
 function statusView() {
+  if (former()) return { state: 'auth', title: 'المتجر المشترك ينتظر دخولك', sub: 'سجّل الدخول ليعود التزامن مع شركائك' };
   if (!S.linked()) return { state: 'local', title: 'الدفتر على هذا الجهاز فقط', sub: 'اربطه ليعمل عليه شريكك من جهازه' };
   const n = pendingCount(), last = cs().lastSuccess ? 'آخر مزامنة ' + U.ago(cs().lastSuccess) : 'لم تكتمل أول مزامنة بعد';
   if (net.error === 'AUTH') return { state: 'auth', title: 'سجّل الدخول من جديد', sub: 'انتهى دخول هذا الجهاز إلى المتجر', n };
@@ -484,5 +509,5 @@ window.addEventListener('offline', () => { net.online = false; net.error = net.e
 document.addEventListener('visibilitychange', () => { if (!S.linked()) return; if (document.hidden) { try { S.native()?.cloudRealtimeStop?.(); } catch (_e) {} streaming = ''; } else { rerun = false; stale = true; D.share?.missed(); schedule(250); } });
 setInterval(() => { if (document.hidden || !S.linked()) return; if (cs().storeId && cs().userId) beat(cs().storeId, cs().userId); if (Date.now() - ms(cs().lastSuccess) > 170000) schedule(0); }, 60000);
 
-D.sync = { call, turn, newGoods, heldLeft, issue, why, stream: () => { streaming = ''; }, net, first, run, schedule, hold, isHeld, pay, convert, free, waitingPayments, cancelPayment, verifyPending, link, attach, relogin, signIn, setMember, saveWhatsapp, statusView, pendingCount, online, session, request, onChange: (f) => watchers.push(f), dismissIssue: (id) => { cs().issues = (cs().issues || []).filter((x) => x.id !== id); S.touch(); }, issues: () => cs().issues || [], ENGINE };
+D.sync = { call, turn, newGoods, heldLeft, issue, why, stream: () => { streaming = ''; }, net, first, run, schedule, hold, isHeld, pay, convert, free, waitingPayments, cancelPayment, verifyPending, link, attach, relogin, former, rejoin, stayHere, signIn, setMember, saveWhatsapp, statusView, pendingCount, online, session, request, onChange: (f) => watchers.push(f), dismissIssue: (id) => { cs().issues = (cs().issues || []).filter((x) => x.id !== id); S.touch(); }, issues: () => cs().issues || [], ENGINE };
 })();

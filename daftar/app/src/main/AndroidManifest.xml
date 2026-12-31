@@ -8,8 +8,9 @@
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-feature android:name="android.hardware.camera.any" android:required="false" />
 
-    <!-- Since Android 11 an app only sees the apps it names here: the camera that photographs a barcode, and the dialer. -->
+    <!-- Since Android 11 an app only sees the apps it names here: the camera that photographs a barcode, the dialer, and the first version of this app. -->
     <queries>
+        <package android:name="com.uchiha.debtstore" />
         <intent>
             <action android:name="android.media.action.IMAGE_CAPTURE" />
         </intent>
@@ -37,6 +38,29 @@
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+
+        <!-- Receives a copy of a book from the first app's share list, or from a file manager. -->
+        <activity
+            android:name=".Door"
+            android:configChanges="keyboard|keyboardHidden|navigation|uiMode|density|smallestScreenSize|screenSize|screenLayout|orientation"
+            android:excludeFromRecents="true"
+            android:exported="true"
+            android:taskAffinity=""
+            android:theme="@style/NoScreen">
+            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="application/json" />
+                <data android:mimeType="text/json" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:scheme="content" />
+                <data android:mimeType="application/json" />
+                <data android:mimeType="text/json" />
             </intent-filter>
         </activity>
 

@@ -1,45 +1,66 @@
-/* Daftar 2.1 — home, customers, one customer's page. */
+/* Daftar 2.2 — home, what asks for a look, customers, one customer's page. */
 (function () {
 'use strict';
 const D = window.Daftar, U = D.util, S = D.state, L = D.ledger, O = D.ops, UI = D.ui, P = D.parts, T = D.periods, esc = U.esc;
-const { ic, pic, ico, ib, btn, amt, pair, fld, list, sec } = UI;
+const { ic, ico, ib, btn, amt, pair, fld, sec } = UI, sech = P.sech;
 
 /* ---- home ---- */
 /* Customers to follow up: over their limit, or late in paying. */
 const owes = (c) => L.owes(L.of(c.id).due), follow = (c) => { const f = L.flags(c); return f.over || f.late; };
 function attention() { let over = 0, late = 0, n = 0, owe = 0; for (const c of S.data.clients) { if (!owes(c)) continue; owe++; const f = L.flags(c); if (f.over) over++; if (f.late) late++; if (f.over || f.late) n++; } return { over, late, n, owe }; }
-/* The state of the shared book, as one line that opens its page. Shown only while there is something to know. */
-const CLOUD = { busy: ['refresh', ''], wait: ['cloudUp', 'a'], off: ['cloudOff', 'a'], auth: ['lock', 'r'] };
-function strip(v) { const [i, tone] = CLOUD[v.state] || ['cloud', 'g']; return '<button type="button" class="card strip ' + v.state + '" data-k="strip" data-act="menu-go" data-to="sync">' + ico(i, tone) + '<span class="tx"><b>' + v.title + '</b><small>' + v.sub + '</small></span>' + ic('left', 'chev') + '</button>'; }
-/* A way from the home page: the picture of the section, its name, and how many things wait there. */
-const corner = (to, i, t, tone, n) => '<button type="button" class="qk k-' + tone + '" data-act="menu-go" data-to="' + to + '"><i>' + pic(i) + (n ? '<em>' + U.fmt(n) + '</em>' : '') + '</i><span>' + t + '</span></button>';
-/* A line that asks for a look, in the one card such lines share. */
-const ask = (k, act, d, i, tone, t, x) => '<button type="button" class="row" data-k="' + k + '" data-act="' + act + '"' + UI.data(d) + '>' + ico(i, tone) + '<span class="tx"><b>' + t + '</b><small>' + x + '</small></span>' + ic('left', 'chev') + '</button>';
-/* Today, in two halves: what was written on people and what came into the hand, each with the button that adds to it. */
-const half = (tone, i, t, b, kind, label, to) => '<section class="half k-' + tone + '" data-k="' + kind + '"><button type="button" class="hf" data-act="menu-go" data-to="' + to + '">' + ico(i, 's') + '<small>' + t + '</small><b>' + pair(b) + '</b></button>' + btn(label, 'record', { cls: 'ink', ic: 'plus', d: { kind } }) + '</section>';
+P.attention = attention;
+/* Everything that asks for a look, the most pressing first: [key, what it opens, its data, icon, tone, title, words, a short form]. */
+const CLOUD = { busy: ['refresh', 'b'], wait: ['cloudUp', 'a'], off: ['cloudOff', 'a'], auth: ['lock', 'r'] };
+P.alerts = () => {
+  const w = attention(), v = D.sync.statusView(), low = D.goods.short(), a = [], held = S.data.deferred.length + D.sync.waitingPayments().length, need = S.data.shortages.filter((x) => x.status !== 'bought').length, age = D.native.rateAge?.() || 0;
+  if (v.state !== 'ok' && v.state !== 'local' && v.state !== 'busy') a.push(['sync', 'menu-go', { to: 'sync' }, ...(CLOUD[v.state] || ['cloud', 'b']), v.title, v.sub, v.title]);
+  if (w.over) a.push(['over', 'show-clients', { f: 'follow' }, 'alert', 'r', U.nClients(w.over) + ' فوق سقف الدين', 'راجعهم قبل تسجيل دين جديد عليهم', U.nClients(w.over) + ' فوق السقف']);
+  if (w.late) a.push(['late', 'show-clients', { f: 'follow' }, 'clock', 'a', U.nClients(w.late) + ' تأخر سدادهم', 'مرّت مهلة السداد على أقدم دين عليهم', U.nClients(w.late) + ' تأخر سدادهم']);
+  if (low.length) { const t = U.count(low.length, 'صنف واحد على وشك النفاد', 'صنفان على وشك النفاد', 'أصناف على وشك النفاد', 'صنفًا على وشك النفاد'); a.push(['low', 'goods-low', null, 'goods', 'a', t, low.slice(0, 3).map((x) => U.words(x.name)).join('، '), t]); }
+  if (need) { const t = U.count(need, 'غرض واحد', 'غرضان', 'أغراض', 'غرضًا') + ' في قائمة النواقص'; a.push(['need', 'menu-go', { to: 'shortages' }, 'clip', 'r', t, 'المطلوب شراؤه للمحل', t]); }
+  if (held) { const t = U.count(held, 'عملية مؤجلة واحدة', 'عمليتان مؤجلتان', 'عمليات مؤجلة', 'عملية مؤجلة'); a.push(['held', 'menu-go', { to: 'deferred' }, 'history', 'b', t, 'تنتظر التسجيل أو التأكيد', t]); }
+  if (S.hasRate('SYP') && S.data.rates.manual !== true && age > 48) a.push(['rate', 'menu-go', { to: 'rates' }, 'exchange', 'c', 'سعر الدولار قديم', 'لم يتحدّث منذ أكثر من يومين', 'سعر الدولار قديم']);
+  return a;
+};
+UI.alerts = P.alerts;
+P.alertRow = ([k, act, d, i, tone, t, x]) => UI.row({ k, act, d, lead: ico(i, tone), t, s: x, end: ic('left', 'chev') });
+UI.view('alerts', { tone: 'amber', pull: true, render: () => { const a = P.alerts(); return P.bar('التنبيهات') + P.sc(a.length ? UI.strips(a.map(P.alertRow), 'al') : '<div class="card">' + UI.empty('bell', 'لا توجد تنبيهات', 'العملاء المتأخرون، والأصناف التي قاربت النفاد، وما ينتظر منك شيئًا يظهر هنا.') + '</div>'); } });
+/* The banners: what people owe, what came into the hand today, and what was written on people today. The finger moves from one to the next. */
+const banner = (k, tone, i, name, b, em, label, act, d) => { const [big, l] = P.money(b); return P.banner({ k, tone, ic: i, name, big, l, em, label, act, d }); };
+/* The sections, each on a cover of the shop's colour with its own icon in a ring. */
+const SECT = ['sales', 'stats', 'deferred', 'shortages', 'paylog', 'rates', 'sync', 'backup', 'settings'], SHORT = { sales: 'المبيعات', sync: 'الشركاء', shortages: 'النواقص', paylog: 'الدفعات', settings: 'الإعدادات', backup: 'النسخ الاحتياطي' };
+const section = (k) => { const [i, t, c] = D.places[k], w = D.waiting(k); return '<button type="button" class="sct" data-k="' + k + '" data-act="menu-go" data-to="' + k + '"><span class="cv k-' + c + '"><i>' + ic(i) + '</i>' + (w && k !== 'rates' ? '<em class="' + w[1] + '">' + w[0] + '</em>' : '') + '</span><b>' + (SHORT[k] || t) + '</b></button>'; };
 /* The day as it happened: sales, amounts written on people, and payments. */
 P.feed = (k) => { const a = D.box.sold(k); for (const e of T.byDay().get(k) || []) if (e.type === 'payment') a.push({ at: e.createdAt, k: 'pay', e }); return a.sort((x, y) => (x.at < y.at ? 1 : -1)); };
-P.attention = attention;
 UI.view('home', {
-  tone: 'slate', pull: true, state: () => ({ all: false }),
+  tone: 'blue', pull: true, state: () => ({ all: false, q: '' }),
   render(_p, s) {
-    const v = D.sync.statusView(), w = attention(), k = U.today(), day = D.box.day(k), feed = P.feed(k), shown = s.all ? feed : feed.slice(0, 10), held = S.data.deferred.length + D.sync.waitingPayments().length, need = S.data.shortages.filter((x) => x.status !== 'bought').length, tot = L.totals(), low = D.goods.short(), ok = v.state === 'ok' || v.state === 'local';
-    return P.bar(esc(S.data.shop.name), { main: true, sub: v.state === 'ok' ? P.dot() + 'متصل' : '', end: UI.pc ? '' : ib('laptop', 'desk-on', 'وضع اللابتوب') }) +
-      P.sc(P.hero({ tone: 'blue', pic: 'ledger', t: 'ديون العملاء', s: v.first ? 'نجلب الدفتر' : w.owe ? U.nClients(w.owe) + ' عليهم دين' : 'لا يوجد دين على أحد', act: w.owe ? 'show-clients' : '', d: { f: 'due' }, body: P.balances(tot, { cls: v.first ? 'soon' : '', name: 'رصيد تركي على ' + U.nClients(S.data.clients.filter((c) => L.of(c.id).due.TRY > 0).length), end: btn('عرضهم', 'show-clients', { cls: 'sm', d: { f: 'due', by: 'try_desc' } }) }) }) +
-        (ok ? '' : strip(v)) +
-        '<div class="card day" data-k="day">' + half('blue', 'debt', 'دين اليوم', day.debt, 'purchase', 'تسجيل دين', 'sales') + half('green', 'cash', 'مقبوض اليوم', D.box.taken(day), 'payment', 'تسجيل دفعة', 'cash') + '</div>' +
-        '<div class="card quick" data-k="quick">' + corner('sales', 'receipt', 'المبيعات', 'violet') + corner('deferred', 'clock', 'المؤجل', 'blue', held) + corner('shortages', 'clip', 'النواقص', 'amber', need) + corner('stats', 'chart', 'التقارير', 'cyan') + '</div>' +
-        (w.n || low.length ? '<div class="card list" data-k="asks">' +
-          (w.n ? ask('follow', 'show-clients', { f: 'follow' }, 'alert', w.over ? 'r' : 'a', U.nClients(w.n) + ' للمتابعة', [w.over ? '<span class="badt">' + U.fmt(w.over) + ' فوق السقف</span>' : '', w.late ? '<span class="waitt">' + U.fmt(w.late) + ' تأخر سدادهم</span>' : ''].filter(Boolean).join('، ')) : '') +
-          (low.length ? ask('low', 'goods-low', null, 'goods', '', U.count(low.length, 'صنف واحد على وشك النفاد', 'صنفان على وشك النفاد', 'أصناف على وشك النفاد', 'صنفًا على وشك النفاد'), low.slice(0, 3).map((p) => U.words(p.name)).join('، ')) : '') + '</div>' : '') +
-        sec('حركات اليوم', feed.length ? '<small>' + U.nOps(feed.length) + '</small>' : '') +
-        (feed.length ? list(shown.map((x) => P.saleLine(x)), '', 'today') + (feed.length > shown.length ? btn('عرض كل حركات اليوم، ' + U.fmt(feed.length), 'today-all') : '') : v.first ? UI.skeleton(4) : '<div class="card">' + UI.empty('receipt', 'لا توجد حركات اليوم', 'أول بيع أو دين أو دفعة تسجلها اليوم تظهر هنا مباشرة.') + '</div>'));
-  }
+    const v = D.sync.statusView(), w = attention(), k = U.today(), day = D.box.day(k), feed = P.feed(k), shown = s.all ? feed : feed.slice(0, 6), al = P.alerts().filter((x) => x[0] !== 'need' && x[0] !== 'held').slice(0, 2), q = String(s.q || '').trim(), words = P.words(q), c = S.hasRate('SYP') ? 'SYP' : S.hasRate('TRY') ? 'TRY' : '';
+    const search = fld('q', { id: 'home-q', ic: 'search', ph: 'ابحث عن عميل أو صنف…', v: s.q, on: 'home-q', clear: true, enter: 'search', cls: 'big1' });
+    if (words.length) {
+      const who = S.data.clients.filter((x) => P.match(x, words)).sort(P.byName), what = D.goods.search(q);
+      return P.sc(search + (who.length ? sech('العملاء', who.length) + P.clients(who.slice(0, 8), { k: 'hq1' }) : '') + (what.length ? sech('البضاعة', what.length) + UI.strips(what.slice(0, 8).map((x) => P.goodLine(x)), 'hq2') : '') + (who.length || what.length ? '' : '<div class="card">' + UI.empty('search', 'لا توجد نتيجة', 'جرّب جزءًا من الاسم، أو رقم الهاتف، أو الباركود.') + '</div>'));
+    }
+    return P.sc('<div class="bans" data-k="bans"><div class="banr">' +
+          banner('due', '', 'ledger', 'ديون العملاء', L.totals(), v.first ? 'نجلب الدفتر' : w.owe ? U.nClients(w.owe) + ' عليهم دين' : 'لا يوجد دين على أحد', 'عرض العملاء', 'show-clients', { f: w.owe ? 'due' : '' }) +
+          banner('in', 'green', 'cash', 'مقبوض اليوم', D.box.taken(day), day.ns + day.np ? U.nOps(day.ns + day.np) : 'لا شيء بعد', 'فتح الصندوق', 'menu-go', { to: 'cash' }) +
+          banner('debt', 'violet', 'receipt', 'دين اليوم', day.debt, feed.length ? U.nOps(feed.length) + ' اليوم' : 'لا حركات اليوم', 'سجل المبيعات', 'menu-go', { to: 'sales' }) + '</div><div class="bdots"><i class="on"></i><i></i><i></i></div></div>' +
+        (al.length ? '<button type="button" class="tick" data-k="tick" data-act="menu-go" data-to="alerts">' + al.map((x, i) => '<span>' + (i ? ic('spark') : '') + x[7] + '</span>').join('') + '</button>' : '') +
+        search +
+        '<div class="two rec2" data-k="rec">' + btn('تسجيل دين', 'record', { cls: 'ink', ic: 'debt', d: { kind: 'purchase' } }) + btn('تسجيل دفعة', 'record', { cls: 'go', ic: 'pay', d: { kind: 'payment' } }) + '</div>' +
+        sech('الأقسام', SECT.length, '<button type="button" class="coin" data-act="menu-go" data-to="rates">' + (c ? '<span><bdi dir="ltr">1$</bdi> = ' + amt(c, S.rate(c)) + '</span>' : 'سعر الدولار') + ic('refresh') + '</button>') +
+        '<div class="scts" data-k="scts">' + SECT.map(section).join('') + '</div>' +
+        sec('حركات اليوم', feed.length > 6 && !s.all ? btn('عرض الكل', 'today-all', { cls: 'sm' }) : feed.length ? '<small>' + U.nOps(feed.length) + '</small>' : '') +
+        (feed.length ? UI.strips(shown.map((x) => P.saleLine(x)), 'today') : v.first ? UI.skeleton(4) : '<div class="card">' + UI.empty('receipt', 'لا توجد حركات اليوم', 'أول بيع أو دين أو دفعة تسجلها اليوم تظهر هنا مباشرة.') + '</div>'));
+  },
+  after(pg) { const r = UI.$('.banr', pg.el); if (!r || r.dataset.on) return; r.dataset.on = '1'; r.addEventListener('scroll', () => { const n = Math.round(Math.abs(r.scrollLeft) / Math.max(1, r.clientWidth)); [...r.nextElementSibling.children].forEach((x, i) => x.classList.toggle('on', i === n)); }, { passive: true }); },
+  back: (pg) => { if (pg.s.q) { pg.s.q = ''; UI.now(); return true; } return false; }
 });
-UI.on({ 'today-all': () => { UI.top().s.all = true; UI.now(); }, 'show-clients': (d) => UI.tab('clients', { s: { f: d.f, q: '', by: d.by || '' } }) });
+UI.input({ 'home-q': (v) => { const pg = UI.top(); pg.s.q = v; UI.now(); const sc = UI.$('.sc', pg.el); if (sc) sc.scrollTop = 0; } });
+UI.on({ 'today-all': () => { UI.top().s.all = true; UI.now(); }, 'show-clients': (d) => UI.tab('clients', { s: { f: d.f || '', q: '', by: d.by || '' } }) });
 
 /* ---- customers ---- */
-const SORTS = [['pinned_name', 'المثبتون أولًا', 'ثم باقي العملاء حسب الاسم', 'pin'], ['name', 'الاسم', 'ترتيب أبجدي', 'أ'], ['last', 'آخر حركة', 'الأحدث أولًا', 'clock'], ['syp_desc', 'الأعلى دينًا', 'بالسوري', 'ل.س', 'sy'], ['syp_asc', 'الأقل دينًا', 'بالسوري', 'ل.س', 'sy'], ['usd_desc', 'الأعلى دينًا', 'بالدولار', '$'], ['usd_asc', 'الأقل دينًا', 'بالدولار', '$'], ['try_desc', 'الأعلى دينًا', 'بالتركي', '₺'], ['try_asc', 'الأقل دينًا', 'بالتركي', '₺'], ['newest', 'الجدد أولًا', 'حسب الإضافة', 'userPlus'], ['oldest', 'القدامى أولًا', 'حسب الإضافة', 'calendar']];
+const SORTS = [['pinned_name', 'المثبتون أولًا', 'ثم باقي العملاء حسب الاسم', 'pin'], ['name', 'الاسم', 'ترتيب أبجدي', 'أ'], ['last', 'آخر حركة', 'الأحدث أولًا', 'clock'], ['syp_desc', 'الأعلى دينًا', 'بالسوري', 'ل.س', 'sy'], ['syp_asc', 'الأقل دينًا', 'بالسوري', 'ل.س', 'sy'], ['usd_desc', 'الأعلى دينًا', 'بالدولار', '$'], ['usd_asc', 'الأقل دينًا', 'بالدولار', '$'], ['try_desc', 'الأعلى دينًا', 'بالتركي', '₺'], ['try_asc', 'الأقل دينًا', 'بالتركي', '₺'], ['newest', 'الأحدث إضافة', 'الجدد أولًا', 'userPlus'], ['oldest', 'الأقدم إضافة', 'القدامى أولًا', 'calendar']];
 /* The Turkish pair is offered while someone still owes in it. */
 const sorts = () => { const t = L.totals().TRY > 0; return SORTS.filter((x) => t || !/^try/.test(x[0])); };
 const OLD = { debt_desc: 'usd_desc', debt_asc: 'usd_asc', purchase_desc: 'usd_desc', purchase_asc: 'usd_asc' };
@@ -51,24 +72,25 @@ function sorted(a, k) {
   if (k === 'newest') return a.sort((x, y) => born(y) - born(x)); if (k === 'oldest') return a.sort((x, y) => born(x) - born(y));
   return a.sort((x, y) => (k === 'pinned_name' ? (y.pinned ? 1 : 0) - (x.pinned ? 1 : 0) : 0) || P.byName(x, y));
 }
-const FILTERS = { due: owes, follow };
+const FILTERS = { due: owes, follow, clear: (c) => !owes(c) };
 /* The customers a search, a filter and an order leave, and the filter itself with its numbers. Both views use them. */
 P.clientList = (s) => {
   const all = S.data.clients, w = P.words(s.q), f = s.f && FILTERS[s.f] ? s.f : '', a = sorted(all.filter((c) => (!f || FILTERS[f](c)) && (!w.length || P.match(c, w))), s.by || sortKey());
   /* Over the limit first, then whoever has waited longest. */
   if (f === 'follow') a.sort((x, y) => { const p = L.flags(x), q = L.flags(y); return (q.over ? 1 : 0) - (p.over ? 1 : 0) || q.days - p.days; }); return a;
 };
-P.clientFilter = (s) => { const n = { '': S.data.clients.length, due: 0, follow: 0 }; for (const c of S.data.clients) for (const x in FILTERS) if (FILTERS[x](c)) n[x]++; if (s.f && !n[s.f]) s.f = ''; return S.data.clients.length ? UI.seg('cl-filter', [['', 'الكل'], ['due', 'عليهم دين'], ['follow', 'للمتابعة']].map(([f, t]) => [f, t + ' <b>' + U.fmt(n[f]) + '</b>', f && !n[f]]), s.f, { label: 'أي العملاء' }) : ''; };
+P.clientFilter = (s) => { const n = { '': S.data.clients.length, due: 0, follow: 0, clear: 0 }; for (const c of S.data.clients) for (const x in FILTERS) if (FILTERS[x](c)) n[x]++; if (s.f && !n[s.f]) s.f = ''; return S.data.clients.length ? UI.seg('cl-filter', [['', 'الكل', ''], ['due', 'عليهم دين', 'red'], ['follow', 'للمتابعة', 'amber'], ['clear', 'بلا دين', 'green']].map(([f, t, c]) => [f, t + ' <b' + (c ? ' class="k-' + c + '"' : '') + '>' + U.fmt(n[f]) + '</b>', f && !n[f]]), s.f, { label: 'أي العملاء' }) : ''; };
 UI.view('clients', {
   tone: 'blue',
   /* by: an order asked for from another page, until one is chosen here. */
   pull: true, state: () => ({ q: '', f: '', by: '' }),
   render(_p, s) {
-    const all = S.data.clients, w = P.words(s.q), flt = P.clientFilter(s), a = P.clientList(s), card = (html) => '<div class="card">' + html + '</div>';
-    return P.bar('العملاء', { main: true, sub: D.sync.first() ? 'نجلب دفتر المتجر' : w.length ? U.nClients(a.length) + ' من ' + U.fmt(all.length) : s.by ? 'من الأعلى دينًا' + (s.by === 'try_desc' ? ' بالتركي' : '') : '', end: S.can('clients') ? btn('عميل جديد', 'client-new', { cls: 'ink sm', ic: 'userPlus' }) : '' }) +
-      '<div class="tools" data-k="tools"><div class="tl">' + fld('q', { id: 'cl-q', ic: 'search', ph: 'ابحث بالاسم أو الهاتف', v: s.q, on: 'cl-q', clear: true, enter: 'search' }) + btn('ترتيب', 'cl-sort', { ic: 'sort', cls: 'sort' }) + '</div>' + flt + '</div>' +
-      P.sc(!all.length && D.sync.first() ? UI.skeleton(8) : !all.length ? card(UI.empty('users', 'لا يوجد عملاء بعد', 'أضف أول عميل، وبعدها سجّل عليه الدين والدفعات.', btn('إضافة عميل', 'client-new', { cls: 'ink', ic: 'userPlus' })))
-        : !a.length ? card(UI.empty('search', 'لا يوجد عميل بهذا الاسم', '', S.can('clients') ? btn('إضافة «' + esc(s.q.trim()) + '»', 'client-new', { cls: 'ink', ic: 'userPlus', d: { name: s.q.trim() } }) : '')) : P.clients(a, { k: 'cl' }), 'tight');
+    const all = S.data.clients, w = P.words(s.q), flt = P.clientFilter(s), a = P.clientList(s), owe = all.some(owes), card = (html) => '<div class="card">' + html + '</div>', sum = pair(L.totals(), { sep: '&nbsp;&nbsp;' });
+    return P.bar('العملاء', { main: true, end: S.can('clients') ? btn('عميل جديد', 'client-new', { cls: 'ink sm', ic: 'userPlus' }) : '' }) +
+      P.sc((all.length ? '<div class="tl" data-k="tools">' + fld('q', { id: 'cl-q', ph: 'ابحث بالاسم أو الهاتف', v: s.q, on: 'cl-q', clear: true, enter: 'search', srch: true }) + ib('sort', 'cl-sort', 'ترتيب العملاء', { cls: 'sort' }) + '</div>' + flt : '') +
+        (!all.length && D.sync.first() ? UI.skeleton(8) : !all.length ? card(UI.empty('users', 'لا يوجد عملاء بعد', 'أضف أول عميل، وبعدها سجّل عليه الدين والدفعات.', btn('إضافة عميل', 'client-new', { cls: 'ink', ic: 'userPlus' })))
+        : (w.length || s.f ? '<p class="hint" data-k="found">' + U.nClients(a.length) + (s.by ? '، الأعلى دينًا أولًا' : '') + '</p>' : owe ? P.sumline('إجمالي الديون', sum, 'tally') : '') +
+          (a.length ? P.clients(a, { k: 'cl' }) : card(UI.empty('search', 'لا يوجد عميل بهذا الاسم', '', S.can('clients') ? btn('إضافة «' + esc(s.q.trim()) + '»', 'client-new', { cls: 'ink', ic: 'userPlus', d: { name: s.q.trim() } }) : '')))));
   }
 });
 UI.input({ 'cl-q': (v) => { const pg = UI.top(); pg.s.q = v; UI.now(); const sc = UI.$('.sc', pg.el); if (sc) sc.scrollTop = 0; } });
@@ -90,40 +112,43 @@ function ledgerLines(c) {
   return out.reverse();
 }
 P.ledgerLines = ledgerLines;
-/* The statement: date, what happened, the amount, and the balance it left. */
-const kindTag = P.kindTag = (e, x) => '<span class="kind' + (x.fx ? ' q' : e.type === 'payment' ? ' g' : e.type === 'opening' ? ' q' : '') + '">' + (x.fx ? 'تحويل' : x.parts ? 'فاتورة' : e.type === 'payment' ? 'دفعة' : e.type === 'opening' ? 'رصيد سابق' : 'دين') + '</span>';
+/* The statement: what happened and when, the amount, and the balance it left. */
+const kindName = (e, x) => (x.fx ? 'تحويل إلى دولار' : x.parts ? 'فاتورة' : e.type === 'payment' ? 'دفعة' : e.type === 'opening' ? 'رصيد سابق' : 'دين');
+P.kindTag = (e, x) => '<span class="tag ' + (x.fx || e.type === 'opening' ? '' : e.type === 'payment' ? 'good' : 'blue') + '">' + kindName(e, x) + '</span>';
+P.ledState = (x) => { const e = x.e; return x.status === 'review' ? '<span class="tag bad">غير محتسبة</span>' : x.status === 'pending' ? '<span class="tag wait">بانتظار التأكيد</span>' : x.status === 'archive' ? '<span class="tag">أرشيف</span>' : e.syncError ? '<span class="tag bad">لم تُرفع</span>' : S.linked() && !e.cloudId && e.paymentStatusV195 !== 'rejected' ? '<span class="tag wait">تُرفع عند الاتصال</span>' : ''; };
 function statement(rows, n) {
-  const val = (q, fx) => (fx && q.cur === 'TRY' ? -1 : 1) * (q.amt === undefined ? U.num(q.e.originalAmount) : q.amt / 100), paid = [], left = []; for (const x of rows) for (const q of x.parts || [x]) { paid.push([q.cur, val(q, x.fx)]); if (q.status === 'ok') left.push([q.cur, q.after]); }
-  const A = P.col(paid), B = P.col(left, 8.3);
-  return P.table({
-    k: 'led', cls: 'led', words: 66, cols: [{ t: 'التاريخ', px: 44 }, { t: 'العملية' }, { t: 'المبلغ', col: A }, { t: 'الرصيد بعدها', col: B }],
-    rows: rows.slice(0, n).map((x) => {
-      const e = x.e, pay = e.type === 'payment', parts = x.parts || [x], t = L.describe(e), plain = t === 'شراء' || t === 'دفعة';
-      const state = x.status === 'review' ? '<span class="badt">غير محتسبة</span>' : x.status === 'pending' ? '<span class="waitt">بانتظار التأكيد</span>' : x.status === 'archive' ? 'أرشيف' : e.syncError ? '<span class="badt">لم تُرفع</span>' : S.linked() && !e.cloudId && e.paymentStatusV195 !== 'rejected' ? '<span class="waitt">تُرفع عند الاتصال</span>' : '';
-      const what = state || (x.fx ? 'على ' + amt('TRY', e.rateUsdTry) : x.parts ? (x.invoice ? U.count(x.invoice.items.length, 'منتج واحد', 'منتجان', 'منتجات', 'منتجًا') : '') : plain || e.type === 'opening' ? '' : U.words(t));
-      return P.tr({ k: e.id, act: x.invoice || (x.parts && !x.fx) ? 'go' : 'entry', d: x.parts && !x.fx ? { to: 'invoice', id: e.invoiceId } : { id: e.id }, cls: (UI.isFresh(e.id) ? 'fresh' : '') + (x.status === 'ok' ? '' : ' off'), cells: [P.date(U.entryDate(e)), '<span class="tx">' + kindTag(e, x) + (what ? '<small' + (x.fx ? ' class="w"' : '') + '>' + what + '</small>' : '') + '</span>', P.n(parts.map((q) => A.put(q.cur, val(q, x.fx), pay && !x.fx ? 'go' : '')).join('')), P.n(x.status === 'ok' ? parts.map((q) => B.put(q.cur, q.after)).join('') : '<span class="no">—</span>')] });
-    })
-  });
+  const val = (q, fx) => (fx && q.cur === 'TRY' ? -1 : 1) * (q.amt === undefined ? U.num(q.e.originalAmount) : q.amt / 100);
+  return UI.list(rows.slice(0, n).map((x) => {
+    const e = x.e, pay = e.type === 'payment', parts = x.parts || [x], t = L.describe(e), plain = t === 'شراء' || t === 'دفعة', state = P.ledState(x), d = U.entryDate(e);
+    const what = x.fx ? 'على ' + amt('TRY', e.rateUsdTry) : x.parts ? (x.invoice ? U.count(x.invoice.items.length, 'منتج واحد', 'منتجان', 'منتجات', 'منتجًا') : '') : plain || e.type === 'opening' ? '' : U.words(t);
+    return UI.row({
+      k: e.id, act: x.invoice || (x.parts && !x.fx) ? 'go' : 'entry', d: x.parts && !x.fx ? { to: 'invoice', id: e.invoiceId } : { id: e.id }, cls: 'lr' + (UI.isFresh(e.id) ? ' fresh' : '') + (x.status === 'ok' ? '' : ' off'),
+      lead: ico(x.fx ? 'exchange' : pay ? 'pay' : x.parts ? 'receipt' : e.type === 'opening' ? 'ledger' : 'debt', x.fx ? 'c' : pay ? 'g' : e.type === 'opening' ? 'q' : 'b'), t: kindName(e, x) + (what ? '<small>، ' + what + '</small>' : ''), s: state + U.dayName(d) + '، ' + P.at(d),
+      m: parts.map((q) => amt(q.cur, val(q, x.fx), pay && !x.fx ? 'go' : '')).join('') + (x.status === 'ok' ? '<span class="aft">الرصيد ' + parts.map((q) => amt(q.cur, q.after)).join(' ') + '</span>' : '')
+    });
+  }), 'led', 'led');
 }
 UI.view('client', {
   tone: 'blue',
-  pull: true, foot: true, foldAt: 84, state: () => ({ q: '', find: false, n: 70 }),
+  pull: true, foot: true, foldAt: 150, state: () => ({ q: '', find: false, n: 70 }),
   render(p, s, pg) {
     const c = O.client(p.id); if (!c) return P.bar('سجل العميل') + P.sc(UI.empty('users', 'هذا العميل لم يعد موجودًا'));
     const l = L.of(c.id), f = L.flags(c), w = P.words(s.q); let rows = ledgerLines(c); const total = rows.length;
     if (w.length) rows = rows.filter((x) => { const h = U.fold(L.describe(x.e) + ' ' + (x.fx ? 'تحويل' : x.e.type === 'payment' ? 'دفعة' : 'دين شراء') + ' ' + U.dmy(U.entryDate(x.e)) + ' ' + (x.e.createdBy || '') + ' ' + (x.invoice ? x.invoice.number + ' ' + x.invoice.items.map((i) => i.name + ' ' + i.barcode).join(' ') : '')) + ' ' + x.e.originalAmount; return w.every((q) => h.includes(q)); });
     pg.more = rows.length > s.n ? () => { s.n += 80; UI.now(); } : null; const has = owes(c), wait = D.sync.waitingPayments(c.id), id = { d: { id: c.id } };
     const place = c.area === 'outside' ? 'من خارج القرية' : 'من القرية';
-    return '<header class="bar" data-k="bar">' + ib('arrowR', 'back', 'رجوع') + '<h1 class="ttl"><span class="fa">سجل العميل</span><span class="fo">' + esc(c.name) + '<small>' + pair(l.due, { sep: '&nbsp;&nbsp;&nbsp;' }) + '</small></span></h1>' + ib('file', 'client-pdf', 'كشف PDF', { ...id, off: !total }) + ib('dots', 'client-more', 'المزيد', id) + '</header>' +
-      P.sc(P.hero({ lead: P.avatar(c, f, 'lg'), nm: true, t: esc(c.name), s: c.phone ? '<bdi dir="ltr">' + esc(c.phone) + '</bdi>' : place,
-        end: c.phone ? '<span class="calls">' + ib('phone', 'client-call', 'اتصال', id) + ib('chat', 'client-chat', 'واتساب', id) + '</span>' : S.can('clients') ? btn('إضافة رقم', 'client-edit', { ...id, cls: 'sm', ic: 'phone' }) : '', body: P.balances(l.due, { name: 'رصيد تركي', end: S.storeOwner() ? btn('تحويل إلى دولار', 'client-fx', { ...id, cls: 'sm', ic: 'exchange' }) : '' }) +
-        (has && (f.over || f.late) ? '<p class="flag">' + (f.over ? '<span class="tag bad">فوق السقف</span><span>عليه ' + amt('USD', f.usd) + ' والسقف ' + amt('USD', f.limit) + '</span>' : '<span class="tag wait">متأخر ' + U.nDays(f.days) + '</span><span>أقدم دين لم يُسدد</span>') + '</p>' : '') }) +
-        P.sums([['إجمالي الدين المسجل', l.buy], ['إجمالي الدفعات', l.paid, 'go']], { k: 'tot' }) +
+    const act = (i, tone, a, t, off) => '<button type="button" class="ra" data-act="' + a + '" data-id="' + c.id + '"' + (off ? ' disabled' : '') + '>' + ico(i, tone) + '<span>' + t + '</span></button>';
+    return '<header class="bar" data-k="bar"><h1 class="ttl"><span class="fa">سجل العميل</span><span class="fo">' + esc(c.name) + '<small>' + pair(l.due, { sep: '&nbsp;&nbsp;&nbsp;' }) + '</small></span></h1>' + ib('dots', 'client-more', 'المزيد', id) + '</header>' +
+      P.sc('<section class="ident" data-k="hero">' + P.avatar(c, f, 'lg') + '<b class="nm">' + esc(c.name) + (c.pinned ? ic('pin', 'pin') : '') + '</b><span class="pills"><span class="pillc">' + (c.phone ? '<bdi dir="ltr">' + esc(c.phone) + '</bdi>' : place) + '</span>' + (has && f.over ? '<span class="tag bad">' + ic('alert') + 'فوق السقف</span>' : has && f.late ? '<span class="tag wait">' + ic('clock') + 'متأخر ' + U.nDays(f.days) + '</span>' : '') + '</span></section>' +
+        P.balances(l.due) +
+        '<div class="card acts4" data-k="acts">' + (c.phone ? act('phone', 'b', 'client-call', 'اتصال') + act('chat', 'g', 'client-chat', 'واتساب') : act('phone', 'b', 'client-edit', 'إضافة رقم', !S.can('clients'))) + act('file', 'r', 'client-pdf', 'كشف PDF', !total) + (l.due.TRY > 0 && S.storeOwner() ? act('exchange', 'c', 'client-fx', 'إلى دولار') : act('pencil', 'v', 'client-edit', 'تعديل', !S.can('clients'))) + '</div>' +
+        (has && f.over ? UI.note('bad', 'عليه ' + amt('USD', f.usd) + ' والسقف ' + amt('USD', f.limit) + '.', '', 'lim') : '') +
         (wait.length || l.invalid.length ? '<div class="stackv" data-k="notes">' + wait.map((a) => UI.note('wait', 'دفعة ' + amt(a.currency, a.amount) + ' لم يؤكدها السيرفر بعد. تُحتسب تلقائيًا عند عودة الاتصال.', '<button type="button" data-act="pay-cancel" data-key2="' + esc(a.key) + '">إلغاء</button>')).join('') + (l.invalid.length ? UI.note('bad', U.count(l.invalid.length, 'دفعة واحدة غير محتسبة', 'دفعتان غير محتسبتين', 'دفعات غير محتسبة', 'دفعة غير محتسبة') + ' لأنها أكبر من الدين وقتها. راجعها في السجل.') : '') + '</div>' : '') +
+        (total ? P.facts([['إجمالي الدين المسجل', pair(l.buy, { sep: '&nbsp;&nbsp;' })], ['إجمالي الدفعات', '<span class="go">' + (U.CURS.some((x) => l.paid[x]) ? pair(l.paid, { sep: '&nbsp;&nbsp;' }) : 'لا شيء') + '</span>']]) : '') +
         sec('كشف الحركات', (total ? '<small>' + U.nOps(total) + '</small>' : '') + (total > 8 ? ib(s.find ? 'x' : 'search', 'led-find', s.find ? 'إغلاق البحث' : 'بحث داخل السجل') : '')) +
-        (s.find ? '<div data-k="find">' + fld('q', { id: 'led-q', ic: 'search', ph: 'مبلغ أو تاريخ أو بيان', v: s.q, on: 'led-q', enter: 'search' }) + '</div>' : '') +
+        (s.find ? '<div data-k="find">' + fld('q', { id: 'led-q', ph: 'مبلغ أو تاريخ أو بيان', v: s.q, on: 'led-q', enter: 'search', srch: true }) + '</div>' : '') +
         (rows.length ? statement(rows, s.n) : '<div class="card">' + (total ? UI.empty('search', 'لا توجد حركة مطابقة') : UI.empty('receipt', 'لا توجد حركات بعد', 'سجّل أول دين من الزر في الأسفل.')) + '</div>')) +
-      P.foot('<div class="two">' + btn('دين جديد', 'record', { cls: 'ink', ic: 'debt', d: { kind: 'purchase', id: c.id } }) + btn('دفعة', 'record', { cls: 'go', ic: 'wallet', d: { kind: 'payment', id: c.id }, off: !has }) + '</div>');
+      P.foot('<div class="two">' + btn('دين جديد', 'record', { cls: 'ink', ic: 'debt', d: { kind: 'purchase', id: c.id } }) + btn('دفعة', 'record', { cls: 'go', ic: 'pay', d: { kind: 'payment', id: c.id }, off: !has }) + '</div>');
   }
 });
 UI.input({ 'led-q': (v) => { const pg = UI.top(); pg.s.q = v; pg.s.n = 70; UI.now(); } });

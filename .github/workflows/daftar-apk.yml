@@ -41,6 +41,8 @@ jobs:
           node tests/syp.test.cjs
           node tests/shop.test.cjs
           node tests/share.test.cjs
+          # the records of the first app, as it wrote them itself
+          node tests/move.test.cjs
           node tests/faults.test.cjs
           node tests/screens.test.cjs
           # every drawing exists once; every button has a name and answers the keyboard; every word reads at WCAG AA
@@ -49,6 +51,7 @@ jobs:
           node tests/keys.test.cjs 390x844
           node tests/contrast.cjs 1366x768
           node tests/contrast.cjs 390x844
+          node tests/contrast.cjs 390x844 light
           node preview/build.cjs
           node tests/preview.test.cjs
 
@@ -84,25 +87,28 @@ jobs:
         with:
           gradle-version: '8.9'
 
-      - name: Java tests and the test app
+      - name: Java tests, the test app, and the app that stands beside the first one
         working-directory: daftar
         run: |
           set -euo pipefail
-          gradle --no-daemon testDebugUnitTest assembleDebug
+          gradle --no-daemon testDebugUnitTest assembleDebug assembleBeside
           mkdir -p /tmp/apk
-          cp app/build/outputs/apk/debug/app-debug.apk /tmp/apk/Daftar-2.1.0-TEST.apk
-          "$ANDROID_HOME/build-tools/35.0.0/aapt2" dump badging /tmp/apk/Daftar-2.1.0-TEST.apk | head -n 3
+          cp app/build/outputs/apk/debug/app-debug.apk /tmp/apk/Daftar-Test.apk
+          cp app/build/outputs/apk/beside/app-beside-unsigned.apk /tmp/apk/Daftar-unsigned.apk
+          for file in /tmp/apk/*.apk; do "$ANDROID_HOME/build-tools/35.0.0/aapt2" dump badging "$file" | grep -E "^package|^application-label:|^sdkVersion|debuggable" ; done
+          "$ANDROID_HOME/build-tools/35.0.0/aapt2" dump badging /tmp/apk/Daftar-unsigned.apk | grep "package: name='com.uchiha.daftar'" | grep "versionCode='2020000'"
 
       - name: Keep the test app
         uses: actions/upload-artifact@v4
         with:
-          name: Daftar-2.1.0-TEST
-          path: /tmp/apk/Daftar-2.1.0-TEST.apk
+          name: Daftar-Test
+          path: /tmp/apk/Daftar-Test.apk
           if-no-files-found: error
           retention-days: 60
 
-      - name: The test app in the log
-        run: sha256sum /tmp/apk/*.apk && base64 -w 6000 /tmp/apk/Daftar-2.1.0-TEST.apk | sed 's/^/FILE Daftar-2.1.0-TEST.apk /'
+      # The app beside the first one leaves without a signature. Its key is kept by the owner and never comes here.
+      - name: Both in the log
+        run: sha256sum /tmp/apk/*.apk && for name in Daftar-Test.apk Daftar-unsigned.apk; do base64 -w 6000 "/tmp/apk/$name" | sed "s/^/FILE $name /"; done
 
       - name: The app itself, signed
         if: env.RELEASE_KEY != ''
@@ -119,12 +125,12 @@ jobs:
           printf '%s' "$RELEASE_KEY" | base64 -d > /tmp/release.jks
           DAFTAR_KEYSTORE=/tmp/release.jks gradle --no-daemon assembleRelease
           mkdir -p /tmp/release
-          APK=/tmp/release/Daftar-2.1.0.apk
+          APK=/tmp/release/Daftar.apk
           cp app/build/outputs/apk/release/app-release.apk "$APK"
           TOOLS="$ANDROID_HOME/build-tools/35.0.0"
           "$TOOLS/zipalign" -c -p 4 "$APK"
           "$TOOLS/apksigner" verify --min-sdk-version 26 --print-certs "$APK" | tee /tmp/certificate.txt
-          "$TOOLS/aapt2" dump badging "$APK" | grep "package: name='com.uchiha.debtstore'" | grep "versionCode='2010000'"
+          "$TOOLS/aapt2" dump badging "$APK" | grep "package: name='com.uchiha.debtstore'" | grep "versionCode='2020000'"
           if grep -q "$INSTALLED" /tmp/certificate.txt; then echo "Updates the installed app." >> "$GITHUB_STEP_SUMMARY"
           else echo "::warning::Signed with a different key. It cannot update the installed app; the old one must be removed first, after saving a backup."; fi
           sha256sum "$APK" > "$APK.sha256"
@@ -133,7 +139,7 @@ jobs:
         if: env.RELEASE_KEY != ''
         uses: actions/upload-artifact@v4
         with:
-          name: Daftar-2.1.0
+          name: Daftar-update
           path: /tmp/release
           if-no-files-found: error
           retention-days: 90
@@ -142,7 +148,10 @@ jobs:
     name: On Android ${{ matrix.android }}
     needs: app
     runs-on: ubuntu-24.04
-    timeout-minutes: 45
+    timeout-minutes: 55
+    permissions:
+      contents: read
+      actions: read
     strategy:
       fail-fast: false
       matrix:
@@ -177,6 +186,15 @@ jobs:
           grep "OpenGL renderer" /tmp/glx.txt
       - name: A tool that makes small copies of the pictures
         run: npm install --no-save --no-audit --no-fund --prefix /tmp/tools sharp@0.34.5
+      - name: The released first app, while GitHub still keeps it
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          id=$(gh api "repos/$GITHUB_REPOSITORY/actions/artifacts?name=UCHIHA-Debt-Store-v1.5.39-STRICT-PAYMENT" --jq '[.artifacts[] | select(.expired | not)][0].id')
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$id/zip" > /tmp/first.zip
+          unzip -qo /tmp/first.zip -d /tmp/first && cp "$(find /tmp/first -name '*.apk' | head -1)" /tmp/first.apk && ls -la /tmp/first.apk
       - name: The app on a real Android system
         id: phone
         continue-on-error: true

@@ -2,6 +2,13 @@ plugins {
     id 'com.android.application'
 }
 
+/* Three apps come out of this project:
+   release - the update of the first app. It has the first app's name and takes over its book in place, and Android accepts it only when it
+             is signed with the first app's own key.
+   beside  - the same app under a name of its own, for when that key is gone. It stands beside the first app, whose records are brought over
+             from inside it (Door.java, js/40-gate.js).
+   debug   - the test app, with a book of its own. */
+
 /* The release key comes from the build machine's secrets and is never kept in the project. */
 def releaseKey = System.getenv('DAFTAR_KEYSTORE')
 
@@ -14,8 +21,8 @@ android {
         applicationId 'com.uchiha.debtstore'
         minSdk 26
         targetSdk 35
-        versionCode 2010000
-        versionName '2.1.0'
+        versionCode 2020000
+        versionName '2.2.0'
         testInstrumentationRunner 'androidx.test.runner.AndroidJUnitRunner'
     }
 
@@ -47,11 +54,19 @@ android {
             minifyEnabled false
             if (releaseKey) signingConfig signingConfigs.release
         }
+        beside {
+            initWith release
+            matchingFallbacks = ['release']
+        }
         debug {
             applicationIdSuffix '.debug'
             versionNameSuffix '-test'
         }
     }
+}
+
+androidComponents {
+    onVariants(selector().withBuildType('beside')) { it.applicationId.set('com.uchiha.daftar') }
 }
 
 dependencies {

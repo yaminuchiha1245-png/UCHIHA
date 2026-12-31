@@ -79,6 +79,6 @@ jobs:
 
       - uses: actions/upload-artifact@v4
         with:
-          name: Daftar-Windows-2.1.0
+          name: Daftar-Windows
           path: daftar/windows/setup/out/*.exe
           retention-days: 30

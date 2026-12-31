@@ -12,7 +12,7 @@ const entry = (id) => S.data.entries.find((e) => e.id === id) || null;
 /* Time of a new row. In a linked shop it follows the server clock, so a phone with a wrong clock cannot shuffle the ledger. */
 const stampNow = () => new Date(Date.now() + (S.linked() ? U.num(S.data.cloudSync?.clockOffset) : 0)).toISOString();
 const mark = (row) => { row.syncDirty = U.uid('ED'); return row; };
-const grave = (table, row) => { const id = row.cloudId || row.remoteId; if (S.linked() && id) S.data.tombstones.push({ table, id, at: U.nowIso(), restore: JSON.parse(JSON.stringify(row)) }); };
+const grave = (table, row) => { const id = row.cloudId || row.remoteId; if ((S.linked() || S.data.cloudWas) && id) S.data.tombstones.push({ table, id, at: U.nowIso(), restore: JSON.parse(JSON.stringify(row)) }); };
 function done(action, detail, reason) { S.audit(action, detail); S.touch(); D.native?.snapshot(reason || 'record'); D.sync?.schedule(); }
 
 /* ---- customers ---- */

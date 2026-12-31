@@ -66,13 +66,17 @@ async function exportBackup(name) { S.flush(); await J()?.fold(''); exportText(J
 async function copyUpTo(max) { S.flush(); let v = null; for (const n of [200, 60, 14, 2]) { await J()?.fold(since(n)); v = whole(since(n)); if (new Blob([JSON.stringify(v)]).size <= max) return v; } return { ...S.data }; }
 let pickDone = null;
 function pickBackup() { return new Promise((done) => { if (has('pickBackup')) { pickDone = done; safe(() => A().pickBackup()); return; } const i = document.createElement('input'); i.type = 'file'; i.accept = '.json,application/json'; i.onchange = async () => done(i.files[0] ? await i.files[0].text() : ''); i.click(); }); }
+/* A copy that the first app handed over through the phone's share list. The phone gives it once. */
+const handed = () => (has('takeIncoming') ? String(safe(() => A().takeIncoming(), '') || '') : ''), oldApp = () => has('oldApp') && safe(() => A().oldApp() === true, false), openOldApp = () => safe(() => A().openOldApp());
 window.onNativeBackupPicked = (t) => { const f = pickDone; pickDone = null; f?.(t); }; window.onNativeBackupCancelled = () => { const f = pickDone; pickDone = null; f?.(''); };
 /* Restoring keeps a copy of the current book on the phone first. A linked shop then lines up with the server again. */
 async function restore(copy1) {
   if (!S.valid(copy1) || !copy1.setupDone) return { ok: false, error: 'هذا الملف ليس نسخة صالحة من الدفتر.' }; const { journal, ...incoming } = copy1;
   const next = S.normalize(JSON.parse(JSON.stringify(incoming))); const keep = S.linked() ? { sync: S.data.cloudSync, cloud: S.data.cloud } : null;
-  if (keep && next.cloudSync?.storeId && next.cloudSync.storeId !== keep.sync.storeId) return { ok: false, error: 'هذه النسخة من متجر آخر غير المتجر المرتبط بهذا الجهاز.' };
-  if (keep) { next.cloudSync = { storeId: keep.sync.storeId, userId: keep.sync.userId, linked: true, needFull: true }; next.cloud = { ...keep.cloud, pending: [] }; } else { next.cloudSync = {}; next.cloud = { ...next.cloud, linked: false, storeId: '', pending: [] }; }
+  /* The shop this copy belonged to. A device that is not in it keeps its name and what was still on its way there, for when the owner signs in again. */
+  const c = next.cloud, from = next.cloudSync.storeId || ((c.linked || next.entries.some((e) => e.cloudId) || next.clients.some((x) => x.cloudId)) && c.storeId) || '', was = from ? { storeId: from, userId: next.cloudSync.userId || c.userId || '', email: c.email || '', name: c.storeName || '', pending: c.pending, tombstones: next.tombstones } : next.cloudWas;
+  if (keep && was?.storeId && was.storeId !== keep.sync.storeId) return { ok: false, error: 'هذه النسخة من متجر آخر غير المتجر المرتبط بهذا الجهاز.' }; delete next.cloudWas;
+  if (keep) { next.cloudSync = { storeId: keep.sync.storeId, userId: keep.sync.userId, linked: true, needFull: true }; next.cloud = { ...keep.cloud, pending: [] }; } else { next.cloudSync = {}; next.cloud = { ...c, linked: false, storeId: '', pending: [] }; if (was?.storeId) next.cloudWas = was; }
   next.tombstones = []; for (const c of next.clients) if (!c.cloudId && !c.remoteId && !c.syncKey) c.restoreLegacy = true; for (const e of next.entries) if (!e.cloudId && !e.remoteId && !e.syncKey) e.restoreLegacy = true;
   /* A copy from before the day book was kept leaves the one on this device as it is. */
   const raw = JSON.stringify(next), lost = { ok: false, error: 'تعذر حفظ نسخة من الدفتر الحالي، لذلك لم نغيّر شيئًا.' }, back = journal && J() ? await J().import(journal) : () => true; if (!back) return lost;
@@ -96,5 +100,5 @@ window.onNativeDriveBackupResult = (r) => { if (r && !r.ok && r.error !== 'NOT_C
 
 /* A computer with printers: which ones it knows, and which it takes by itself. */
 const printers = () => safe(() => JSON.parse(A().printers?.() || '{}'), {});
-D.native = { canPrint: () => has('printImage'), printers, canScan: () => has('scanShow') || has('scanBarcode'), has, copy, share, notify, haptic, open, whatsapp, dial, biometric, scan, refreshRate, rateAge, shareBytes, cleanName, csv, exportText, exportBackup, copyUpTo, pickBackup, restore, drive, snapshot, writeSnapshot, pickDrive, dropDrive };
+D.native = { canPrint: () => has('printImage'), printers, canScan: () => has('scanShow') || has('scanBarcode'), has, copy, share, notify, haptic, open, whatsapp, dial, biometric, scan, refreshRate, rateAge, shareBytes, cleanName, csv, exportText, exportBackup, copyUpTo, pickBackup, handed, oldApp, openOldApp, restore, drive, snapshot, writeSnapshot, pickDrive, dropDrive };
 })();

@@ -1,18 +1,18 @@
 ; The installer. Built on Windows with Inno Setup:
 ;   iscc /DApp=<folder of the built program> /DWebView=<MicrosoftEdgeWebview2Setup.exe> [/DTrial] daftar.iss
 ; It installs for the person who runs it, without asking for an administrator, and leaves the book alone when the program is removed.
-#define Version "2.1.0"
+#define Version "2.2.0"
 #ifdef Trial
   #define Title "دفتر تجريبي"
   #define Folder "Daftar-Trial"
   #define Id "{{6E0B7B0B-7F0E-4E0B-9B53-2A9B3C4C7D11}"
-  #define Output "Daftar-Setup-" + Version + "-TEST"
+  #define Output "Daftar-Setup-Test"
   #define Mark "UCHIHA.Daftar.Trial"
 #else
   #define Title "دفتر الديون"
   #define Folder "Daftar"
   #define Id "{{B4D1A6B2-93C5-4B62-8E0B-5B2A7C6D9F20}"
-  #define Output "Daftar-Setup-" + Version
+  #define Output "Daftar-Setup"
   #define Mark "UCHIHA.Daftar"
 #endif
 

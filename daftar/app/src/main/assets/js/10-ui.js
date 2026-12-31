@@ -1,4 +1,4 @@
-/* Daftar 2.1 — interface engine: pages that stay alive, sheets you can pull down, messages with undo.
+/* Daftar 2.2 — interface engine: pages that stay alive, sheets you can pull down, messages with undo.
    Screens return HTML text; only the parts that differ are changed, so typing, scroll and focus are never lost. */
 (function () {
 'use strict';
@@ -9,16 +9,16 @@ const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 const tpl = document.createElement('template');
 
 /* ---- small building blocks ---- */
-const ic = (n, c) => '<svg class="ic' + (c ? ' ' + c : '') + '" viewBox="0 0 24 24" aria-hidden="true">' + (window.DaftarIcons[n] || '') + '</svg>';
-/* The seven inks by their letter, and the ink a small icon usually stands in at the head of a row. Red is kept for the key that sells, for
-   what takes away, and for what is wrong. */
+const ic = (n, c) => '<svg class="ic' + (c ? ' ' + c : '') + '" viewBox="0 0 32 32" aria-hidden="true">' + (window.DaftarIcons[n] || '') + '</svg>';
+/* The seven colours by their letter, and the one a small icon usually stands in at the head of a row. Red is kept for what takes away and for what is wrong. */
 const INK = { r: 'red', b: 'blue', g: 'green', a: 'amber', v: 'violet', c: 'cyan', q: 'slate' };
-const USUAL = {}; for (const [k, a] of Object.entries({ r: 'cashOut alert dn trash undo', b: 'ledger users user userPlus debt link cloud refresh shield building clock', g: 'cash cashIn pay wallet chat headset sheet unlock send', a: 'goods box clip key truck tally tag bell cloudOff note pad pin', v: 'receipt cloudUp drive download upload', c: 'chart exchange laptop mobile up', q: 'home store sell bag settings history print sound search pencil lock finger file barcode' })) for (const n of a.split(' ')) USUAL[n] = k;
-/* The picture of a section in its own ink, in that of a tone, or with '-' in the ink of the card it stands on. */
-const pic = (n, t, c) => { const m = window.DaftarMarks[n]; return m ? '<svg class="pic' + (t === '-' ? '' : ' k-' + INK[t || m[0]]) + (c ? ' ' + c : '') + '" viewBox="0 0 48 48" aria-hidden="true">' + m[1] + '</svg>' : ic(n, c); };
-/* The large drawing for a place with nothing in it, by the thing that would be there. */
-const ART = { search: 'find', users: 'book', user: 'book', receipt: 'slips', goods: 'shelf', box: 'done', sell: 'till', barcode: 'till', cash: 'drawer', clock: 'later', history: 'day', cloudOff: 'offline', cloud: 'shared', link: 'shared', wallet: 'purse', truck: 'van', key: 'pass', chart: 'figures', cloudUp: 'vault' };
-const art = (n, c) => { const m = window.DaftarArt[ART[n] || n]; return m ? '<svg class="art k-' + INK[m[0]] + (c ? ' ' + c : '') + '" viewBox="0 0 160 120" aria-hidden="true">' + m[1] + '</svg>' : pic(n, '', 'l'); };
+const USUAL = {}; for (const [k, a] of Object.entries({ r: 'cashOut alert dn trash undo', b: 'ledger users user userPlus debt move link cloud refresh shield building clock', g: 'cash cashIn pay wallet chat headset sheet unlock send', a: 'goods box clip key truck tally tag bell cloudOff note pad pin', v: 'receipt cloudUp drive download upload', c: 'chart exchange laptop mobile up', q: 'home store sell bag settings history print sound search pencil lock finger file barcode' })) for (const n of a.split(' ')) USUAL[n] = k;
+/* The picture of a section in its own full colours; where there is none, the plain icon. */
+const pic = (n, c) => { const m = window.DaftarMarks[n]; return m ? '<svg class="pic' + (c ? ' ' + c : '') + '" viewBox="0 0 32 32" aria-hidden="true">' + m[1] + '</svg>' : ic(n, c); };
+/* A place with nothing in it shows the thing that would be there, on a round of the shop's colour. */
+const art = (n) => '<span class="art">' + ic(n) + '</span>';
+/* The cover of a thing for sale, or of a section: its icon in white on a field of its colour. */
+const cov = (n, tone, c) => '<span class="cov' + (tone ? ' k-' + tone : '') + (c ? ' ' + c : '') + '">' + ic(n) + '</span>';
 const data = (d) => Object.entries(d || {}).map(([k, v]) => (v === undefined || v === null || v === false ? '' : ' data-' + k + '="' + esc(v) + '"')).join('');
 /* An amount. In a column that has cents, whole amounts carry a dim ".00", so the units stand under each other. */
 const amt = (cur, v, c, dot) => { const n = U.round2(v), a = U.fmt(Math.abs(n)) + (dot && Number.isInteger(n) ? '<s>.00</s>' : ''), sg = n < 0 ? '−' : ''; return '<bdi class="amt' + (c ? ' ' + c : '') + '" data-c="' + cur + '" dir="' + (cur === 'SYP' ? 'rtl"><span dir="ltr">' + sg + a + '</span> <i>ل.س</i>' : 'ltr">' + sg + '<i>' + U.CUR[cur].sym + '</i>' + a) + '</bdi>'; };
@@ -29,29 +29,35 @@ const ib = (icon, act, label, o) => { o = o || {}; return '<button type="button"
 /* The head of a row: a small icon, a letter or the sign of a currency, on a quiet tile. "tone" is the letter of an ink, with s for the small size;
    where none is given it is the usual one of that icon, marked "own", and a list of choices leaves it out. */
 const ico = (name, tone) => { const w = String(tone || '').split(' ').filter(Boolean), t = w.find((x) => INK[x]), k = t || USUAL[name], known = window.DaftarIcons[name]; return '<span class="ico' + (k ? ' k-' + INK[k] : '') + (t ? '' : ' own') + (known ? '' : ' sym') + w.filter((x) => !INK[x]).map((x) => ' ' + x).join('') + '">' + (known ? ic(name) : esc(name)) + '</span>'; };
+/* The first letter of a name, in a round. Letters that hang under the line would look low there, so each is moved by what was measured in the font. */
+const DROP = { 'ب': -.23, 'ج': -.28, 'ح': -.28, 'خ': -.17, 'د': -.11, 'ر': -.24, 'ز': -.14, 'س': -.24, 'ش': -.06, 'ص': -.24, 'ض': -.13, 'ع': -.28, 'غ': -.17, 'ق': -.14, 'ل': -.14, 'م': -.28, 'ن': -.15, 'ه': -.11, 'و': -.24, 'ي': -.35, 'أ': .14, 'إ': -.17, 'آ': .09, 'ئ': -.24 };
+const face = (name, c) => { const x = U.initials(name), y = DROP[x]; return '<span class="av' + (c ? ' ' + c : '') + '">' + (y ? '<i style="transform:translateY(' + y + 'em)">' + esc(x) + '</i>' : esc(x)) + '</span>'; };
+/* At the head of a line that opens something: the thing in its own full colours, with nothing around it. */
+const lead = (n) => '<span class="ico pl' + (USUAL[n] ? ' k-' + INK[USUAL[n]] : '') + (window.DaftarIcons[n] || window.DaftarMarks[n] ? '">' + pic(n) : ' sym">' + esc(n)) + '</span>';
 /* One line per field, its name inside it. "pre" keeps the name in view at the start once a value is typed, "after" is a unit at the end. */
 function fld(name, o) {
   o = o || {}; const id = o.id || 'f-' + name;
-  return '<label class="fld' + (o.pre ? ' named' : '') + (o.cls ? ' ' + o.cls : '') + (o.bad ? ' bad' : '') + '" data-k="' + id + '">' + (o.ic ? ic(o.ic) : '') + (o.pre ? '<span class="pre">' + o.pre + '</span>' : '') +
+  return '<label class="fld' + (o.pre ? ' named' : '') + (o.srch ? ' srch' : '') + (o.cls ? ' ' + o.cls : '') + (o.bad ? ' bad' : '') + '" data-k="' + id + '">' + (o.ic ? ic(o.ic) : '') + (o.pre ? '<span class="pre">' + o.pre + '</span>' : '') +
     (o.area ? '<textarea' : '<input type="' + (o.type || 'text') + '"') + ' name="' + name + '" id="' + id + '" placeholder="' + esc(o.ph || '') + '" aria-label="' + esc(o.label || o.pre || o.ph || '') + '"' + (o.mode ? ' inputmode="' + o.mode + '"' : '') + (o.dir ? ' dir="' + o.dir + '"' : '') +
     (o.max ? ' maxlength="' + o.max + '"' : '') + (o.on ? ' data-in="' + o.on + '"' : '') + (o.auto ? ' autocomplete="' + o.auto + '"' : ' autocomplete="off"') + (o.caps ? ' autocapitalize="characters"' : '') + (o.off ? ' disabled' : '') + ' spellcheck="false" enterkeyhint="' + (o.enter || 'done') + '"' + (o.area ? ' rows="' + (o.rows || 3) + '">' + esc(o.v) + '</textarea>' : ' value="' + esc(o.v) + '">') +
-    (o.clear && o.v ? '<button type="button" class="sq mini" data-act="clear" data-for="' + id + '" aria-label="مسح">' + ic('x') + '</button>' : '') + (o.after ? '<span class="sfx">' + o.after + '</span>' : '') + (o.end || '') + '</label>';
+    (o.clear && o.v ? '<button type="button" class="sq mini" data-act="clear" data-for="' + id + '" aria-label="مسح">' + ic('x') + '</button>' : '') + (o.after ? '<span class="sfx">' + o.after + '</span>' : '') + (o.end || '') + (o.srch ? '<span class="go1">' + ic('search') + '</span>' : '') + '</label>';
 }
-const seg = (name, list, cur, o) => '<div class="seg' + (o && o.cls ? ' ' + o.cls : '') + '"' + (o && o.k ? ' data-k="' + o.k + '"' : '') + ' role="radiogroup"' + (o && o.label ? ' aria-label="' + esc(o.label) + '"' : '') + '><i style="--of:' + list.length + ';--at:' + Math.max(0, list.findIndex((x) => x[0] === cur)) + '"' + (list.some((x) => x[0] === cur) ? '' : ' data-off="1"') + '></i>' + list.map(([k, t, off]) => '<button type="button" role="radio" aria-checked="' + (k === cur) + '" data-act="' + name + '" data-v="' + k + '"' + (off ? ' disabled' : '') + '>' + t + '</button>').join('') + '</div>';
-const toggle = (act, on, title, sub, d, pic) => '<button type="button" class="tgl" role="switch" aria-checked="' + !!on + '" data-act="' + act + '"' + data(d) + '>' + (pic ? ico(pic) : '') + '<span><b>' + title + '</b>' + (sub ? '<small>' + sub + '</small>' : '') + '</span><i></i></button>';
+const seg = (name, list, cur, o) => '<div class="seg' + (list.length === 4 && !(o && o.line) ? ' four' : '') + (o && o.cls ? ' ' + o.cls : '') + '"' + (o && o.k ? ' data-k="' + o.k + '"' : '') + ' role="radiogroup"' + (o && o.label ? ' aria-label="' + esc(o.label) + '"' : '') + '><i style="--of:' + list.length + ';--at:' + Math.max(0, list.findIndex((x) => x[0] === cur)) + '"' + (list.some((x) => x[0] === cur) ? '' : ' data-off="1"') + '></i>' + list.map(([k, t, off]) => '<button type="button" role="radio" aria-checked="' + (k === cur) + '" data-act="' + name + '" data-v="' + k + '"' + (off ? ' disabled' : '') + '>' + t + '</button>').join('') + '</div>';
+const toggle = (act, on, title, sub, d, pic) => '<button type="button" class="tgl" role="switch" aria-checked="' + !!on + '" data-act="' + act + '"' + data(d) + '>' + (pic ? lead(pic) : '') + '<span><b>' + title + '</b>' + (sub ? '<small>' + sub + '</small>' : '') + '</span><i></i></button>';
 const empty = (icon, title, text, action) => '<div class="empty">' + art(icon) + '<b>' + title + '</b>' + (text ? '<p>' + text + '</p>' : '') + (action || '') + '</div>';
-const note = (kind, text, action, k) => '<div class="note' + (kind ? ' ' + kind : '') + '"' + (k ? ' data-k="' + esc(k) + '"' : '') + '>' + ic(kind === 'good' ? 'check' : kind ? 'alert' : 'info') + '<p>' + text + '</p>' + (action || '') + '</div>';
-/* A row: an icon or a letter on the right, the words, and the money or a state at the far end. */
+const note = (kind, text, action, k) => '<div class="note' + (kind ? ' ' + kind : '') + '"' + (k ? ' data-k="' + esc(k) + '"' : '') + '>' + ic(kind === 'good' ? 'done' : kind ? 'alert' : 'info') + '<p>' + text + '</p>' + (action || '') + '</div>';
+/* A row: an icon or a letter on the right, the words, and the money or a state at the far end. With "md" it is as the store lists its orders: the words,
+   in the middle how it stands and when, and the money. */
 function row(o) {
   const b = o.act ? 'button' : 'div';
-  return '<' + b + (o.act ? ' type="button"' : '') + ' class="row' + (o.lead ? '' : ' bare') + (o.cls ? ' ' + o.cls : '') + '"' + (o.act ? ' data-act="' + o.act + '"' : '') + data(o.d) + (o.k ? ' data-k="' + esc(o.k) + '"' : '') + '>' + (o.lead || '') + '<span class="tx"><b>' + o.t + '</b>' + (o.s ? '<small' + (/class="tag/.test(o.s) ? ' class="marks"' : '') + '>' + o.s + '</small>' : '') + '</span>' + (o.m ? '<span class="mn">' + o.m + '</span>' : o.end || '') + '</' + b + '>';
+  return '<' + b + (o.act ? ' type="button"' : '') + ' class="row' + (o.md ? ' mid' : o.lead ? '' : ' bare') + (o.cls ? ' ' + o.cls : '') + '"' + (o.act ? ' data-act="' + o.act + '"' : '') + data(o.d) + (o.k ? ' data-k="' + esc(o.k) + '"' : '') + '>' + (o.lead || '') + '<span class="tx"><b>' + o.t + '</b>' + (o.s ? '<small' + (/class="tag/.test(o.s) ? ' class="marks"' : '') + '>' + o.s + '</small>' : '') + '</span>' + (o.md ? '<span class="md">' + o.md + '</span>' : '') + (o.m ? '<span class="mn">' + o.m + '</span>' : o.end || '') + '</' + b + '>';
 }
 /* Rows inside one card, or each row a card of its own. */
 const list = (rows, cls, k) => '<div class="card list' + (cls ? ' ' + cls : '') + '"' + (k ? ' data-k="' + k + '"' : '') + '>' + (Array.isArray(rows) ? rows.join('') : rows) + '</div>';
 const strips = (rows, k) => '<div class="strips"' + (k ? ' data-k="' + k + '"' : '') + '>' + rows.join('') + '</div>';
 const sec = (title, end) => '<div class="sec"><h2>' + title + '</h2>' + (end || '') + '</div>';
 const skeleton = (n) => list(Array.from({ length: n || 6 }, (_x, i) => '<div class="row sk" data-k="sk' + i + '"><span class="ico"></span><span class="tx"><b></b><small></small></span></div>'));
-Object.assign(UI, { ic, pic, art, ico, INK, data, amt, pair, btn, ib, fld, seg, toggle, empty, note, row, list, strips, sec, skeleton });
+Object.assign(UI, { ic, pic, art, cov, ico, lead, face, INK, data, amt, pair, btn, ib, fld, seg, toggle, empty, note, row, list, strips, sec, skeleton });
 
 /* ---- patching ---- */
 const keyOf = (n) => (n.nodeType === 1 ? n.getAttribute('data-k') : null);
@@ -105,7 +111,7 @@ function makePage(name, p, main) {
   const pg = { name, p: p || {}, s: v.state ? v.state(p || {}) : {}, el, v, scroll: 0 }; $('#pages').append(el); return pg;
 }
 /* A sum that has changed moves a little, so that the eye finds it. */
-const said = new WeakMap(), ticks = (root) => { const still = calm(); for (const x of root.querySelectorAll('.sumb,.curs .amt,.boxes .amt,.hf b,.kv,.back1 b')) { const t = x.textContent, was = said.get(x); said.set(x, t); if (was !== undefined && was !== t && !still) x.animate?.([{ transform: 'translateY(6px)', opacity: .3 }, { transform: 'none', opacity: 1 }], { duration: 200, easing: 'cubic-bezier(.2,.8,.2,1)' }); } };
+const said = new WeakMap(), ticks = (root) => { const still = calm(); for (const x of root.querySelectorAll('.sumb,.ct .amt,.bn .amt,.boxes .amt,.kv,.back1 b')) { const t = x.textContent, was = said.get(x); said.set(x, t); if (was !== undefined && was !== t && !still) x.animate?.([{ transform: 'translateY(6px)', opacity: .3 }, { transform: 'none', opacity: 1 }], { duration: 200, easing: 'cubic-bezier(.2,.8,.2,1)' }); } };
 function drawPage(pg) {
   if (!pg) return; pg.rev = S.rev; const wide = UI.desk && !!pg.v.wide; if (pg.wide !== wide) { pg.wide = wide; pg.html = undefined; pg.bound = false; pg.el.classList.toggle('wide', wide); }
   UI.col = UI.desk && !wide ? (pg.v.dialog ? 460 : Math.min(760, UI.w - (UI.rail ? 122 : 300))) : 0; let html = (wide ? pg.v.wide : pg.v.render)(pg.p, pg.s, pg); if (UI.desk && UI.hub) html = UI.hub(pg, html); draw(pg, html); UI.col = 0; if (!pg.bound) { pg.bound = true; watchScroll(pg); } pg.v.after?.(pg); D.chart?.grow(pg.el); ticks(pg.el);
@@ -142,28 +148,35 @@ function setTab(name, o) {
 function resetPages() { for (const p of [...stack, ...Object.values(tabs)]) p.el.remove(); stack = []; tab = ''; for (const k in tabs) delete tabs[k]; closeSheets(); }
 const blur = () => { const a = document.activeElement; if (a && a !== document.body && !a.closest?.('#sheets')) a.blur(); };
 
-/* ---- the bottom bar: five sections, each in its own ink. Selling is the key in the middle and opens over any of them ---- */
-const NAV = [['home', 'home', 'الرئيسية', 'slate'], ['clients', 'users', 'العملاء', 'blue'], ['sell', 'sell', 'بيع', 'red'], ['goods', 'goods', 'البضاعة', 'amber'], ['cash', 'cash', 'الصندوق', 'green']];
+/* ---- the bar at the foot: five sections under their pictures. Selling is the round key in the middle and opens over any of them. It stays on
+   every page, but for those that have keys of their own there ---- */
+const NAV = [['home', 'home', 'الرئيسية'], ['clients', 'users', 'العملاء'], ['sell', 'sell', 'بيع'], ['goods', 'goods', 'البضاعة'], ['cash', 'cash', 'الصندوق']];
 UI.nav = () => {
-  const n = $('#nav'), main = !stack.length && !!tab && !D.gate?.open && !UI.desk; if (!n) return;
-  if (!n.firstChild) n.innerHTML = '<div><span class="nt"><i></i><i></i></span>' + NAV.map(([k, i, t, c]) => '<button type="button" class="k-' + c + (k === 'sell' ? ' mid' : '') + '" data-act="' + (k === 'sell' ? 'sell' : 'tab') + '" data-v="' + k + '">' + (k === 'sell' ? '<i>' + ic(i) + '</i>' : ic(i)) + '<span>' + t + '</span></button>').join('') + '</div>';
-  const at = NAV.findIndex((x) => x[0] === tab), mark = n.querySelector('.nt'); if (at >= 0) { mark.className = 'nt k-' + NAV[at][3]; mark.style.setProperty('--at', at); }
-  n.classList.toggle('away', !main); const badge = UI.badges?.() || {};
-  for (const b of n.querySelectorAll('button')) { const k = b.dataset.v, e = b.querySelector('em'), v = badge[k] || ''; if (k === tab) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); if (!v) e?.remove(); else if (e) { if (e.textContent !== v) e.textContent = v; } else b.insertAdjacentHTML('beforeend', '<em>' + v + '</em>'); }
+  const n = $('#nav'), v = top()?.v, main = !!tab && !D.gate?.open && !UI.desk && !(stack.length && (v?.foot || v?.quiet)); if (!n) return;
+  if (!n.firstChild) n.innerHTML = '<div>' + NAV.map(([k, i, t]) => '<button type="button"' + (k === 'sell' ? ' class="mid"' : '') + ' data-act="' + (k === 'sell' ? 'sell' : 'tab') + '" data-v="' + k + '"><i>' + (k === 'sell' ? ic(i) : pic(i)) + '</i><span>' + t + '</span></button>').join('') + '</div>';
+  n.classList.toggle('away', !main); top()?.el.classList.toggle('tabpage', UI.desk ? !stack.length : main); const badge = UI.badges?.() || {};
+  for (const b of n.querySelectorAll('button')) { const k = b.dataset.v, e = b.querySelector('em'), v = badge[k] || ''; if (k === tab && !stack.length) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); if (!v) e?.remove(); else if (e) { if (e.textContent !== v) e.textContent = v; } else b.insertAdjacentHTML('beforeend', '<em>' + v + '</em>'); }
   UI.side?.();
+};
+/* ---- the bar at the top: the menu, the rate, what waits for a look, and the shop. The same on every page; away from home it also goes back ---- */
+UI.head = () => {
+  const t = $('#top'); if (!t || UI.desk || !tab) return; /* the laptop view draws its own */ const n = UI.alerts?.().length || 0, c = S.hasRate('SYP') ? 'SYP' : S.hasRate('TRY') ? 'TRY' : '', name = S.data.shop.name || 'دفتر الديون';
+  const html = '<button type="button" class="hb burger" data-act="drawer" aria-label="القائمة">' + ic('menu') + '</button><button type="button" class="hrate" data-act="menu-go" data-to="rates" aria-label="سعر الدولار">' + ic('exchange') + (c ? amt(c, S.rate(c)) : '<span>السعر</span>') + '</button><button type="button" class="hb" data-act="menu-go" data-to="alerts" aria-label="التنبيهات">' + ic('bell') + (n ? '<em>' + n + '</em>' : '') + '</button>' +
+    '<button type="button" class="hshop" data-act="tab" data-v="home" aria-label="' + esc(name) + '"><b>' + esc(name) + '</b><img src="img/icon.webp" alt="" width="38" height="38"></button>' + (stack.length || tab !== 'home' ? '<button type="button" class="hb goback" data-act="back" aria-label="رجوع">' + ic('arrowL') + '</button>' : '');
+  if (t.dataset.is === html) return; t.dataset.is = html; tpl.innerHTML = html; kids(t, tpl.content);
 };
 UI.isTab = (name) => UI.desk || NAV.some((x) => x[0] === name && name !== 'sell');
 /* The colour a sheet opened from here takes. */
-const toneNow = () => (D.gate?.open ? 'red' : top()?.v.tone || 'slate');
+const toneNow = () => (D.gate?.open ? 'blue' : top()?.v.tone || 'blue');
 
 /* ---- refresh: one redraw per frame, however many changes arrive ---- */
 let queued = 0;
 UI.refresh = () => { if (queued) return; queued = requestAnimationFrame(() => { queued = 0; redraw(); }); };
-function redraw() { const g = D.gate, sh = sheets[sheets.length - 1]; if (sh) sh.update(); if (g?.open) { g.draw(); return; } if (tab) { drawPage(top()); } }
+function redraw() { const g = D.gate, sh = sheets[sheets.length - 1]; if (sh) sh.update(); if (g?.open) { g.draw(); return; } if (tab) { drawPage(top()); UI.head(); } }
 UI.now = () => { cancelAnimationFrame(queued); queued = 0; redraw(); };
 /* The open page follows the book: whatever changed it, a page that still shows older numbers is drawn again in the next frame. */
 let behind = 0;
-UI.follow = () => { if (behind) return; behind = requestAnimationFrame(() => { behind = 0; const pg = top(); if (pg && !D.gate?.open && pg.rev !== S.rev) drawPage(pg); }); };
+UI.follow = () => { if (behind) return; behind = requestAnimationFrame(() => { behind = 0; const pg = top(); if (pg && !D.gate?.open && pg.rev !== S.rev) { drawPage(pg); UI.head(); } }); };
 
 /* ---- sheets ---- */
 const sheets = [];
@@ -225,7 +238,7 @@ document.addEventListener('focusin', (e) => { if (e.target.matches?.('[data-hint
 let toastTimer = null, toastRun = null;
 function toast(text, o) {
   o = o || {}; const t = $('#toast'), ft = !sheets.length && !UI.desk && $('.foot', top()?.el); clearTimeout(toastTimer); toastRun = o.run || null; t.style.bottom = ft ? ft.offsetHeight + 12 + 'px' : top()?.v.quiet ? '20px' : '';
-  t.innerHTML = '<div class="toast ' + (o.bad ? 'bad' : o.good ? 'good' : '') + '">' + (o.bad ? ic('alert') : o.good ? ic('check') : '') + '<p>' + esc(text) + '</p>' + (o.action ? '<button type="button" data-act="toast-run">' + esc(o.action) + '</button>' : '') + '</div>';
+  t.innerHTML = '<div class="toast ' + (o.bad ? 'bad' : o.good ? 'good' : '') + '">' + (o.bad ? ic('alert') : o.good ? ic('done') : '') + '<p>' + esc(text) + '</p>' + (o.action ? '<button type="button" data-act="toast-run">' + esc(o.action) + '</button>' : '') + '</div>';
   if (o.bad) D.native?.haptic('bad'); toastTimer = setTimeout(hideToast, o.ms || (o.action ? 6200 : o.long ? 6500 : 3200));
 }
 function hideToast() { clearTimeout(toastTimer); const b = $('#toast .toast'); toastRun = null; if (!b) return; b.classList.add('out'); setTimeout(() => b.remove(), 220); }
@@ -269,7 +282,7 @@ window.appBack = () => { live2(); return UI.back(); };
    it would be lost. As soon as the finger goes up or down enough, the page scrolls as always. */
 (function sideways() {
   let x0 = 0, y0 = 0, way = 0; const FREE = 2;
-  document.addEventListener('touchstart', (e) => { way = e.touches.length === 1 && !UI.desk && !e.target.closest?.('input,textarea,.pan,.chips') ? 0 : FREE; x0 = e.touches[0].clientX; y0 = e.touches[0].clientY; }, { passive: true });
+  document.addEventListener('touchstart', (e) => { way = e.touches.length === 1 && !UI.desk && !e.target.closest?.('input,textarea,.banr,.chips') ? 0 : FREE; x0 = e.touches[0].clientX; y0 = e.touches[0].clientY; }, { passive: true });
   document.addEventListener('touchmove', (e) => { if (way === FREE || !e.cancelable) return; if (!way) { const dx = Math.abs(e.touches[0].clientX - x0), dy = Math.abs(e.touches[0].clientY - y0); if (dx < 3 && dy < 3) return; if (dy > dx * 0.6) { way = FREE; return; } if (dx > 30) way = 1; } e.preventDefault(); }, { passive: false });
 })();
 
@@ -283,7 +296,7 @@ window.appBack = () => { live2(); return UI.back(); };
 })();
 
 /* ---- around the pages: bottom navigation, the phone's own bars, and the room left for content ---- */
-UI.frame = () => { UI.nav(); D.scan?.place(); const pull = $('#pull'); if (pull && !pull.firstChild) pull.innerHTML = ic('refresh'); };
+UI.frame = () => { UI.nav(); UI.head(); D.scan?.place(); const pull = $('#pull'); if (pull && !pull.firstChild) pull.innerHTML = ic('refresh'); };
 /* ---- the stage: the phone view, or the laptop view ----
    A wide window opens in the laptop view by itself; under ROOM the sections stand in a narrow strip, and on a tablet held upright an open record slides over its list. Either view can be asked for anywhere. On a phone, however it is held, the long side
    of the screen becomes a laptop's width and everything is drawn a little smaller; an app that can turn its own screen turns it, a web page turns the picture. */
@@ -305,7 +318,7 @@ UI.fit = (top, bottom) => {
   const r = document.documentElement; if (typeof top === 'number') { above = top; below = bottom; }
   const typing = /^(input|textarea)$/.test(document.activeElement?.localName || ''); if (typing && UI.desk && small) { lift(); return; }
   if (typing && !UI.desk) { r.style.setProperty('--sat', above + 'px'); r.style.setProperty('--sab', below + 'px'); return; } /* the keyboard is up; keep the layout as it is */
-  UI.stage(); const h = UI.h - above - below; r.classList.toggle('h-short', !UI.desk && h <= 620); r.classList.toggle('h-mid', !UI.desk && h <= 700); r.classList.toggle('h-tall', !UI.desk && h >= 800);
+  UI.stage(); const h = UI.h - above - below; r.classList.toggle('h-short', !UI.desk && h <= 660); r.classList.toggle('h-mid', !UI.desk && h <= 740); r.classList.toggle('h-tall', !UI.desk && h >= 800);
 };
 /* How much the phone enlarges text (100% to 115%); columns of numbers are measured with it. */
 UI.zoom = 1; UI.measure = () => { const x = document.createElement('div'); x.style.cssText = 'position:absolute;visibility:hidden;font-size:100px;line-height:1'; x.textContent = '0'; document.body.append(x); UI.zoom = Math.max(1, x.offsetHeight / 100 || 1); x.remove(); document.documentElement.style.setProperty('--zoom', UI.zoom); };
@@ -315,7 +328,15 @@ window.onInsets = (top, bottom) => UI.fit(Number(top) || 0, Number(bottom) || 0)
 UI.view2 = (on) => { S.data.settings.desk = on; S.touch(); try { S.native()?.wide?.(on); } catch (_e) {} UI.stage(); UI.fit(); };
 UI.moved = (on) => { const name = tab; if (!name) return; for (const p of stack) p.el.remove(); stack = []; for (const k in tabs) { tabs[k].el.remove(); delete tabs[k]; } tab = ''; setTab(on || NAV.some((x) => x[0] === name && name !== 'sell') ? name : 'home'); };
 window.addEventListener('resize', () => UI.fit());
-UI.start = () => { if (S.data.settings?.desk) try { S.native()?.wide?.(true); } catch (_e) {} let i = null; try { i = JSON.parse(window.Android?.insets?.() || 'null'); } catch (_e) {} if (i) window.onInsets(i.top, i.bottom); else UI.fit(); };
+/* ---- the look: dark, as the store opens, or light; and the colour of the shop, on the bars and the keys. The page keeps it for its next
+   opening, so that the first thing seen is already right; the phone turns the icons of its own bar with it ---- */
+UI.BRANDS = { blue: '#2F5BC7', indigo: '#4F46E5', teal: '#0B7285', green: '#0B7A4B', violet: '#7C3AED', red: '#C8293E' };
+UI.look = () => {
+  const s = S.data.settings || {}, r = document.documentElement, b = UI.BRANDS[s.brand] ? s.brand : 'blue', light = s.look === 'light';
+  r.classList.toggle('light', light); if (b === 'blue') r.removeAttribute('data-brand'); else r.dataset.brand = b; $('meta[name=theme-color]')?.setAttribute('content', UI.BRANDS[b]);
+  try { localStorage.setItem('daftar-look', (light ? 'light' : 'dark') + ' ' + b); } catch (_e) {} try { S.native()?.bars?.(light); S.native()?.tint?.(UI.BRANDS[b], light); } catch (_e) {}
+};
+UI.start = () => { UI.look(); if (S.data.settings?.desk) try { S.native()?.wide?.(true); } catch (_e) {} let i = null; try { i = JSON.parse(window.Android?.insets?.() || 'null'); } catch (_e) {} if (i) window.onInsets(i.top, i.bottom); else UI.fit(); };
 
 /* A row that was just written is marked for a moment, so the eye finds it. */
 UI.glow = (id) => { UI.fresh.set(id, Date.now()); UI.newest = id; if (UI.fresh.size > 40) UI.fresh.delete(UI.fresh.keys().next().value); };

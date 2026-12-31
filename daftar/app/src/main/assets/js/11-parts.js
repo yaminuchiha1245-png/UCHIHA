@@ -2,16 +2,20 @@
 (function () {
 'use strict';
 const D = window.Daftar, U = D.util, S = D.state, L = D.ledger, O = D.ops, UI = D.ui, esc = U.esc;
-const { ic, pic, ico, ib, btn, amt, pair, fld, row, list, strips, sec } = UI;
+const { ic, ico, ib, btn, amt, pair, fld, row, list, strips, sec } = UI;
 const P = (D.parts = {});
 
 /* ---- bars ---- */
-/* A main page opens the side menu from its corner; any other page goes back from the same place. */
-P.bar = (title, o) => { o = o || {}; return '<header class="bar" data-k="bar">' + (o.main ? ib('menu', 'drawer', 'القائمة', { cls: 'burger', dot: D.sync.issues().length > 0 }) : ib(o.x && UI.desk ? 'x' : 'arrowR', 'back', 'رجوع', { cls: 'goback' })) + '<h1 class="ttl">' + title + (o.sub ? '<small>' + o.sub + '</small>' : '') + '</h1>' + (o.end || '') + '</header>'; };
+/* The title of a page and what can be done there. The menu and the way back are in the bar above it, but in the laptop view the way back is here. */
+P.bar = (title, o) => { o = o || {}; return '<header class="bar" data-k="bar">' + (UI.desk && !o.main ? ib(o.x ? 'x' : 'arrowR', 'back', 'رجوع', { cls: 'goback' }) : '') + '<h1 class="ttl">' + title + (o.sub ? '<small>' + o.sub + '</small>' : '') + '</h1>' + (o.end || '') + '</header>'; };
+/* The head of a group: its name behind a short line of the shop's colour, how many, and a key at the other end. */
+P.sech = (title, n, end) => '<div class="sech"><h2>' + title + '</h2>' + (n ? '<em>' + n + '</em>' : '') + (end || '<i></i>') + '</div>';
 P.sc = (html, cls) => '<div class="sc' + (cls ? ' ' + cls : '') + '" data-k="sc"><div class="in">' + html + '</div></div>';
-/* The large card of a page: a deep field of its ink, the picture of its thing, what it is, and then the numbers. With "act" its head opens a page.
-   o: { t, s, pic, tone, lead, end, act, d, nm: a name that may take two lines, body, cls, k } */
-P.hero = (o) => { const h = (o.lead || '') + '<span class="tx"><b' + (o.nm ? ' class="nm"' : '') + '>' + o.t + (o.act ? ic('left', 'chev') : '') + '</b>' + (o.s ? '<small>' + o.s + '</small>' : '') + '</span>' + (o.end || ''); return '<section class="card hero' + (o.tone ? ' k-' + o.tone : '') + (o.pic ? ' hasp' : '') + (o.cls ? ' ' + o.cls : '') + '" data-k="' + (o.k || 'hero') + '">' + (o.pic ? '<span class="hp">' + pic(o.pic, '-', 'l') + '</span>' : '') + (o.act ? '<button type="button" class="hh" data-act="' + o.act + '"' + UI.data(o.d) + '>' + h + '</button>' : '<div class="hh">' + h + '</div>') + (o.body || '') + '</section>'; };
+/* The banner of a page: a field of full colour, the thing itself large and white in two rings, what it is, and then the rest. With "act" its head
+   opens a page. o: { t, s, pic, tone: a colour of its own instead of the shop's, lead, end, act, d, nm: a name that may take two lines, body, cls, k } */
+P.hero = (o) => { const h = (o.lead || '') + '<span class="tx"><b' + (o.nm ? ' class="nm"' : '') + '>' + o.t + (o.act ? ic('left', 'chev') : '') + '</b>' + (o.s ? '<small>' + o.s + '</small>' : '') + '</span>' + (o.end || ''); return '<section class="card hero' + (o.tone ? ' k-' + o.tone : '') + (o.pic ? ' hasp' : '') + (o.cls ? ' ' + o.cls : '') + '" data-k="' + (o.k || 'hero') + '">' + (o.pic ? '<span class="hp">' + ic(o.pic) + '</span>' : '') + (o.act ? '<button type="button" class="hh" data-act="' + o.act + '"' + UI.data(o.d) + '>' + h + '</button>' : '<div class="hh">' + h + '</div>') + (o.body || '') + '</section>'; };
+/* The wide banner of the store: a small name, what matters in large letters, and one white key with a word beside it. "l" is how many letters the large line has. */
+P.banner = (o) => '<article class="bn' + (o.tone ? ' k-' + o.tone : '') + '" data-k="' + o.k + '"><i>' + ic(o.ic) + '</i><small>' + o.name + '</small><b style="--l:' + o.l + '">' + o.big + '</b><span>' + (o.act ? '<button type="button" data-act="' + o.act + '"' + UI.data(o.d) + '>' + o.label + '</button>' : '') + (o.em ? '<em>' + o.em + '</em>' : '') + '</span></article>';
 /* Groups of a page that stand under each other on the phone, and in two columns where there is room. */
 P.grp = (html) => '<section class="grp">' + html + '</section>'; P.cols2 = (a) => '<div class="cols2">' + a.filter(Boolean).map(P.grp).join('') + '</div>';
 P.foot = (html) => '<footer class="foot" data-k="foot">' + html + '</footer>';
@@ -43,12 +47,24 @@ P.n = (html) => '<span class="n">' + html + '</span>';
 /* The date column: today and yesterday by name, then day and month, and the year below it when it is not this one. */
 P.date = (d) => { const k = U.daysBetween(d, new Date()); return '<span class="dt">' + (k === 0 ? 'اليوم' : k === 1 ? 'أمس' : '<bdi dir="ltr">' + U.dmy(d).slice(0, 5) + '</bdi>' + (d.getFullYear() === new Date().getFullYear() ? '' : '<small>' + d.getFullYear() + '</small>')) + '</span>'; };
 
+/* Figures on full colour, side by side. a: [name, what stands there, colour, { act, d, l: how many letters its longest line has }].
+   P.money makes the second and the last from an amount in each currency: the first currency large, the others under it. */
+P.money = (b, o) => { const show = U.CURS.filter((c) => b[c]), a = show.length ? show : [o?.zero || L.mainCurrency()]; return [a.map((c, i) => amt(c, b[c] || 0, i ? 'second' : '')).join(''), Math.max(...a.map((c, i) => (wide(U.fmt(Math.abs(U.round2(b[c] || 0)))) + (c === 'SYP' ? 2.6 : 1)) * (i ? .72 : 1))).toFixed(1)]; };
+P.ct = ([name, html, tone, o]) => { o = o || {}; const b = o.act ? 'button' : 'div'; return '<' + b + (o.act ? ' type="button" data-act="' + o.act + '"' + UI.data(o.d) : '') + ' class="ct k-' + tone + (o.cls ? ' ' + o.cls : '') + '"' + (o.l ? ' style="--l:' + o.l + '"' : '') + '><b>' + html + '</b><small>' + name + '</small></' + b + '>'; };
+P.cts = (a, k, n) => '<div class="cts" style="--n:' + (n || a.length) + '"' + (k ? ' data-k="' + k + '"' : '') + '>' + a.map(P.ct).join('') + '</div>';
+/* A whole and its parts: a name, then [what, its value, colour, what is written] for each. */
+P.share = (name, a, k) => { const all = a.reduce((s, x) => s + Math.max(0, x[1]), 0); if (!all) return ''; const p = a.map((x) => Math.round(Math.max(0, x[1]) / all * 100)); return '<div class="card share"' + (k ? ' data-k="' + k + '"' : '') + '><div class="sh1"><b>' + name + '</b>' + a.map((x, i) => '<span class="k-' + x[2] + '">' + x[0] + ' <b>' + (x[3] || p[i] + '%') + '</b></span>').join('') + '</div><div class="meter">' + a.map((x, i) => (x[1] > 0 ? '<i class="k-' + x[2] + '" style="flex:' + Math.max(2, p[i]) + '"></i>' : '')).join('') + '</div></div>'; };
+/* How far a list has come, as a ring, and what it comes to. */
+P.tally = (part, all, words, sum, k) => { const p = all ? Math.round(part / all * 100) : 0; return '<div class="tally1" data-k="' + (k || 'tally') + '"><svg class="ring" viewBox="0 0 36 36" aria-hidden="true"><circle cx="18" cy="18" r="15.5"/><circle cx="18" cy="18" r="15.5" stroke-dasharray="' + (p * .974).toFixed(1) + ' 97.4"' + (p ? '' : ' stroke="none" opacity="0"') + '/></svg><b>' + p + '%</b><span>' + words + '</span>' + (sum ? '<span class="pillc">' + sum + '</span>' : '') + '</div>'; };
+
+/* How many there are and what they come to, on one line. */
+P.sumline = (words, sum, k) => '<div class="tally1" data-k="' + (k || 'sum') + '"><b>' + words + '</b>' + (sum ? '<span class="pillc"><b>' + sum + '</b></span>' : '') + '</div>';
 /* What was bought and what was paid, side by side: a name, then each currency on a line of its own. rows: [label, amounts, class, small print] */
 P.sums = (rows, o) => { o = o || {}; const none = '<span class="no">لا شيء</span>'; return '<div class="two"' + (o.k ? ' data-k="' + o.k + '"' : '') + '>' + rows.map((r) => '<div class="card sum"><small>' + r[0] + (r[3] ? '<em>' + r[3] + '</em>' : '') + '</small><b class="' + (r[2] || '') + '">' + (U.CURS.some((c) => r[1][c]) ? pair(r[1]) : none) + '</b></div>').join('') + '</div>'; };
 /* Records outside their customer's page: whose, what, when and who wrote it, then the amount. */
 P.signed = (e) => (e.type === 'payment' ? -1 : 1) * U.num(e.originalAmount);
 P.opState = (e) => (e.paymentStatusV195 === 'pending' ? '<span class="tag wait">بانتظار التأكيد</span>' : e.paymentStatusV195 === 'rejected' ? '<span class="tag bad">غير محتسبة</span>' : e.syncError ? '<span class="tag bad">لم تُرفع</span>' : '');
-P.opIcon = (e, s) => ico(e.type === 'payment' ? 'wallet' : e.invoiceId ? 'receipt' : 'debt', (e.invoiceId && e.type !== 'payment' ? 'b' : '') + (s ? ' s' : ''));
+P.opIcon = (e, s) => ico(e.type === 'payment' ? 'pay' : e.invoiceId ? 'receipt' : 'debt', (e.invoiceId && e.type !== 'payment' ? 'b' : '') + (s ? ' s' : ''));
 /* The hour inside a line of words. */
 P.at = (d) => '<span class="nu">' + U.time(d) + '</span>';
 P.opLine = (e, o) => {
@@ -59,13 +75,10 @@ P.ops = (a, o) => strips(a.map((e) => P.opLine(e, o)), o.k);
 
 /* The state of the shared book, as a dot and a few words. */
 P.dot = () => { const v = D.sync.statusView(); return '<i class="dot ' + ({ wait: 'wait', off: 'wait', auth: 'bad', local: 'off' }[v.state] || '') + '"></i>'; };
-/* The two balances side by side, each currency always in its own place and colour. The numbers shrink before they are ever cut.
-   What is left in Turkish liras stands on a line of its own under them, and only while there is some. o: { cls, name, end } for that line. */
-P.balances = (b, o) => {
-  o = o || {}; const n = Math.max(5.6, wide(U.fmt(Math.abs(b.USD || 0))) + 1.1, wide(U.fmt(Math.abs(b.SYP || 0))) + 3.2).toFixed(1);
-  return '<div class="curs' + (o.cls ? ' ' + o.cls : '') + '" style="--n:' + n + '">' + [['SYP', 'ليرة سورية'], ['USD', 'دولار']].map(([c, t]) => '<div class="' + c.toLowerCase() + '"><small>' + t + '</small>' + amt(c, b[c] || 0) + '</div>').join('') + '</div>' +
-    (b.TRY ? '<div class="oldb" data-k="try"><span class="tx"><small>' + (o.name || 'ليرة تركية') + '</small>' + amt('TRY', b.TRY) + '</span>' + (o.end || '') + '</div>' : '');
-};
+/* The balances side by side, each currency always in its own place and on its own colour. The numbers shrink before they are ever cut. Turkish
+   liras stand there only while some are left. o: { k, names: words instead of the names of the currencies } */
+P.CUR3 = { SYP: ['ليرة سورية', 'green'], USD: ['دولار', 'blue'], TRY: ['ليرة تركية', 'violet'] };
+P.balances = (b, o) => P.cts(['SYP', 'USD', 'TRY'].filter((c) => c !== 'TRY' || b.TRY).map((c) => { const [h, l] = P.money({ [c]: b[c] || 0 }, { zero: c }); return [P.CUR3[c][0], h, P.CUR3[c][1], { l }]; }), o?.k || 'bal');
 /* The currency switch. A new record offers what the shop writes in, the one it already has, and any currency still owed ("also"). */
 P.curs = (cur, also) => U.CURS.filter((c) => c === cur || S.buyCurs().includes(c) || also?.[c] > 0);
 P.curSeg = (act, cur, also) => { const a = P.curs(cur, also); return UI.seg(act, a.map((c) => [c, U.CUR[c].sym]), cur, { cls: 'cur2' + (a.length > 2 ? ' three' : ''), label: 'العملة' }); };
@@ -79,17 +92,17 @@ function hayOf(c) { const k = c.name + '|' + c.phone + '|' + c.address; let h = 
 P.match = (c, q) => { const w = Array.isArray(q) ? q : words(q), h = hayOf(c); return w.every((x) => h.includes(x)); };
 P.words = words;
 /* What needs attention about a customer, in a few words. */
-P.warn = (f) => (f.over ? '<span class="tag bad">فوق السقف</span>' : '') + (f.late ? '<span class="tag wait">متأخر ' + U.nDays(f.days) + '</span>' : '');
+P.warn = (f) => (f.over ? '<span class="tag bad">' + ic('alert') + 'فوق السقف</span>' : '') + (f.late ? '<span class="tag wait">' + ic('clock') + 'متأخر ' + U.nDays(f.days) + '</span>' : '');
 /* A person keeps his colour everywhere. Red is left for whoever is over his limit. */
 const FACES = ['blue', 'green', 'amber', 'violet', 'cyan'];
 P.tone = (id) => { let h = 0; const s = String(id || ''); for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) >>> 0; return FACES[h % FACES.length]; };
-P.avatar = (c, f, cls) => { const d = L.of(c.id).due; return '<span class="av k-' + (f?.over ? 'red' : P.tone(c.id)) + (f === undefined || L.owes(d) || cls ? '' : ' none') + (cls ? ' ' + cls : '') + '">' + esc(U.initials(c.name)) + '</span>'; };
+P.avatar = (c, f, cls) => UI.face(c.name, 'k-' + (f?.over ? 'red' : P.tone(c.id)) + (f === undefined || cls || L.owes(L.of(c.id).due) ? '' : ' none') + (cls ? ' ' + cls : ''));
 /* A customer in a list: his letter, his name, what needs attention or his phone, and what he owes. */
 P.clientLine = (c, o) => {
   o = o || {}; const d = L.of(c.id).due, f = L.flags(c), warn = P.warn(f);
-  return row({ k: c.id, act: o.act || 'go', d: o.act ? { id: c.id } : { to: 'client', id: c.id }, cls: 'cl' + (o.sel === c.id ? ' sel' : '') + (UI.isFresh(c.id) ? ' fresh' : ''), lead: P.avatar(c, f), t: esc(c.name) + (c.pinned ? ic('pin', 'pin') : ''), s: warn || (c.phone ? '<bdi dir="ltr">' + esc(c.phone) + '</bdi>' : c.area === 'outside' ? 'من خارج القرية' : 'من القرية'), end: '<span class="mn">' + (L.owes(d) ? pair(d) : '<span class="tag">لا دين</span>') + '</span>' + ic('left', 'chev') });
+  return row({ k: c.id, act: o.act || 'go', d: o.act ? { id: c.id } : { to: 'client', id: c.id }, cls: 'cl' + (o.sel === c.id ? ' sel' : '') + (UI.isFresh(c.id) ? ' fresh' : ''), lead: P.avatar(c, f), t: esc(c.name) + (c.pinned ? ic('pin', 'pin') : ''), s: warn || (c.phone ? '<bdi dir="ltr">' + esc(c.phone) + '</bdi>' : c.area === 'outside' ? 'من خارج القرية' : 'من القرية'), m: L.owes(d) ? pair(d) : '<span class="tag good">لا دين</span>' });
 };
-P.clients = (a, o) => list(a.map((c) => P.clientLine(c, o)), '', o?.k);
+P.clients = (a, o) => strips(a.map((c) => P.clientLine(c, o)), o?.k);
 /* The customers served most in the last days come first when picking. */
 P.frequent = (n) => { const m = new Map(), from = Date.now() - 12 * 864e5, a = S.data.entries; for (let i = a.length - 1; i >= 0 && a.length - i < 900; i--) { const e = a[i], t = L.at(e); if (t < from) continue; const w = 1 + Math.max(0, 1 - (Date.now() - t) / 432e5) * 2; m.set(e.clientId, (m.get(e.clientId) || 0) + w); } return [...m].sort((x, y) => y[1] - x[1]).slice(0, n).map(([id]) => O.client(id)).filter(Boolean); };
 

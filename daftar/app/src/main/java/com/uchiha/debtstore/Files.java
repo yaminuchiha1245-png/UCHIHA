@@ -80,8 +80,10 @@ final class Files {
     }
 
     /** A backup file the owner picked. */
-    String read(Uri uri) throws IOException {
-        try (InputStream in = app.getContentResolver().openInputStream(uri)) {
+    String read(Uri uri) throws IOException { return read(app.getContentResolver(), uri); }
+
+    static String read(ContentResolver from, Uri uri) throws IOException {
+        try (InputStream in = from.openInputStream(uri)) {
             if (in == null) throw new IOException("no file");
             java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream();
             byte[] part = new byte[1 << 15];

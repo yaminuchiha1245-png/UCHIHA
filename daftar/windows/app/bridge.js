@@ -14,6 +14,7 @@
     serviceStatus: () => text('serviceStatus'), serviceRequest: (a, v, id) => { text('serviceRequest', a, v, id); },
     shareFile: (b64, name, mime) => { text('file', b64, name, mime); }, exportCsv: (t, n) => { text('csv', t, n); }, exportBackup: (t, n) => { text('backup', t, n); }, pickBackup: () => { text('pickBackup'); },
     driveBackupStatus: () => text('copyStatus'), pickDriveBackup: () => { text('copyPick'); }, disconnectDriveBackup: () => { text('copyDrop'); }, driveBackup: (t) => { text('copyWrite', t); },
+    tint: (colour, light) => { text('tint', colour, light ? '1' : ''); },
     refreshRates: () => { text('rates'); }, notifyUser: (t, b) => { text('notice', t, b); }, copyText: (t) => { text('copy', t); }, shareText: (t, b) => { text('shareText', t, b); },
     printers: () => text('printers'), printImage: (b64, name, mm) => { text('print', b64, name, mm); }
   };

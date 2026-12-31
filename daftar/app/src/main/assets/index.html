@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
-<meta name="theme-color" content="#151517">
+<meta name="theme-color" content="#2F5BC7">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; script-src 'self'; connect-src 'none'; font-src data:; base-uri 'none'; form-action 'none'">
 <title>دفتر الديون</title>
 <link rel="stylesheet" href="fonts/fonts.css">
@@ -13,8 +13,8 @@
 </head>
 <body>
 <div id="stage">
-<div id="app"><aside id="side" aria-label="أقسام البرنامج"></aside><div id="pages"></div><nav id="nav" class="away" aria-label="التنقل الرئيسي"></nav><div id="pull"></div></div>
-<div id="gate" class="k-red" hidden></div>
+<div id="app"><header id="top"></header><aside id="side" aria-label="أقسام البرنامج"></aside><div id="pages"></div><nav id="nav" class="away" aria-label="التنقل الرئيسي"></nav><div id="pull"></div></div>
+<div id="gate" class="k-blue" hidden></div>
 <div id="sheets"></div>
 <div id="toast" role="status" aria-live="polite"></div>
 </div>
@@ -22,7 +22,6 @@
 <script src="js/00-check.js"></script>
 <script src="js/00-icons.js"></script>
 <script src="js/00-marks.js"></script>
-<script src="js/00-art.js"></script>
 <script src="js/01-util.js"></script>
 <script src="js/02-state.js"></script>
 <script src="js/03-ledger.js"></script>

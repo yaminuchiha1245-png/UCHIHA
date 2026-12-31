@@ -4,7 +4,7 @@
 const D = window.Daftar, S = D.state, UI = D.ui, G = D.gate;
 S.load(); D.journal.boot(); D.exports.init(); UI.start();
 /* Accounts linked to a shop see the server's own list of members and its permissions; nothing else changes them. */
-G.next(); document.documentElement.classList.remove('boot'); UI.$('#splash')?.remove();
+G.next(); G.receive(); document.documentElement.classList.remove('boot'); UI.$('#splash')?.remove();
 D.service.refresh();
 const limit = () => Math.max(0, D.util.num(S.data.settings.lockMinutes)) * 60000;
 const expired = () => S.account && limit() > 0 && Date.now() - UI.lastTouch > limit();

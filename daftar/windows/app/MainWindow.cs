@@ -47,7 +47,10 @@ namespace Uchiha.Daftar
     {
         const string Server = "https://jmluqclcwwuldwhaspgz.supabase.co", ServerKey = "sb_publishable_zhOXbcCDipCmq0TGC3kQJA_32IaYRZq";
         const string Host = "daftar.example", Home = "https://" + Host + "/index.html";
-        static readonly Color Night = Color.FromArgb(11, 11, 13);
+        /* The ground of the pages in their dark and in their light look, and the colour of the shop: seen before the pages have opened. */
+        static readonly Color Night = Color.FromArgb(16, 21, 27), Day = Color.FromArgb(243, 245, 249);
+        Color shop = Color.FromArgb(47, 91, 199);
+        bool day;
 
         readonly Book book;
         readonly Blocks blocks;
@@ -83,10 +86,10 @@ namespace Uchiha.Daftar
             bridge = Encoding.UTF8.GetString(Resource(me, "bridge.js")).TrimStart('\uFEFF');
 
             Text = App.Title;
-            BackColor = Night;
             Icon = new Icon(new MemoryStream(Resource(me, "daftar.ico")));
             MinimumSize = new Size(400, 560);
             TakePlace();
+            BackColor = day ? Day : Night;
             NetworkChange.NetworkAvailabilityChanged += (s, e) => { if (e.IsAvailable) live.Hurry(); };
             SystemEvents.PowerModeChanged += Woke;
         }
@@ -112,6 +115,8 @@ namespace Uchiha.Daftar
             {
                 var was = File.Exists(PlaceFile) ? Json.Read(File.ReadAllText(PlaceFile)) : null;
                 if (was == null) return;
+                day = was.True("day");
+                shop = Shade(was.Text("shop"), shop);
                 var at = new Rectangle((int)was.Number("x"), (int)was.Number("y"), (int)was.Number("w"), (int)was.Number("h"));
                 /* A screen that is no longer connected must not hide the window. */
                 foreach (Screen s in Screen.AllScreens)
@@ -126,12 +131,29 @@ namespace Uchiha.Daftar
             try
             {
                 Rectangle at = WindowState == FormWindowState.Normal ? Bounds : RestoreBounds;
-                File.WriteAllText(PlaceFile, Json.Write(Json.Of("x", at.X, "y", at.Y, "w", at.Width, "h", at.Height, "max", WindowState == FormWindowState.Maximized)));
+                File.WriteAllText(PlaceFile, Json.Write(Json.Of("x", at.X, "y", at.Y, "w", at.Width, "h", at.Height, "max", WindowState == FormWindowState.Maximized, "day", day, "shop", ColorTranslator.ToHtml(shop))));
             }
             catch (Exception e) { App.Log(e); }
         }
 
-        protected override void OnHandleCreated(EventArgs e) { base.OnHandleCreated(e); Native.Dark(Handle, 0x130E0B); }
+        static Color Shade(string text, Color otherwise)
+        {
+            int all;
+            if (text == null || text.Length != 7 || text[0] != '#' || !int.TryParse(text.Substring(1), System.Globalization.NumberStyles.HexNumber, null, out all)) return otherwise;
+            return Color.FromArgb(all >> 16 & 255, all >> 8 & 255, all & 255);
+        }
+
+        /* The person chose another look, or another colour for the shop. */
+        void Paint(string colour, bool light)
+        {
+            shop = Shade(colour, shop);
+            day = light;
+            Native.Title(Handle, shop);
+            BackColor = day ? Day : Night;
+            if (web != null) web.DefaultBackgroundColor = BackColor;
+        }
+
+        protected override void OnHandleCreated(EventArgs e) { base.OnHandleCreated(e); Native.Title(Handle, shop); }
         protected override async void OnLoad(EventArgs e) { base.OnLoad(e); await OpenPages(); }
         protected override void OnActivated(EventArgs e) { base.OnActivated(e); if (page != null) web.Focus(); }
 
@@ -196,7 +218,7 @@ namespace Uchiha.Daftar
             try
             {
                 if (kind == null) kind = await CoreWebView2Environment.CreateAsync(null, Path.Combine(App.Data, "web"), new CoreWebView2EnvironmentOptions(null, "ar"));
-                var view = new WebView2 { Dock = DockStyle.Fill, DefaultBackgroundColor = Night, AllowExternalDrop = false };
+                var view = new WebView2 { Dock = DockStyle.Fill, DefaultBackgroundColor = day ? Day : Night, AllowExternalDrop = false };
                 Controls.Add(view);
                 await view.EnsureCoreWebView2Async(kind);
                 web = view;
@@ -366,6 +388,7 @@ namespace Uchiha.Daftar
                 case "copyDrop": files.DropCopy(); return "";
                 case "copyWrite": disk.Add(() => Call("onNativeDriveBackupResult", files.WriteCopy(a))); return "";
 
+                case "tint": BeginInvoke((Action)(() => Paint(a, b == "1"))); return "";
                 case "notice": Notice(a, b); return "";
                 case "copy": Copy(a); Toast("نُسخ", false); return "";
                 case "shareText": Copy(b); Toast("نُسخ النص. الصقه حيث تريد", false); return "";

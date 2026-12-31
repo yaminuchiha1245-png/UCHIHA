@@ -56,7 +56,7 @@ async function start(assets, simOpts) {
     page.on('pageerror', (e) => errors.push('pageerror: ' + e.message));
     page.on('console', (m) => { if (m.type() === 'error' && !/favicon|404|ERR_/.test(m.text())) errors.push('console: ' + m.text()); });
     if (cfg.clock) await page.clock.install({ time: cfg.clock });
-    await page.addInitScript({ content: 'window.__DEVICE__=' + JSON.stringify({ base, name: cfg.name, session: cfg.session, state: cfg.state, service: cfg.service, delay: cfg.delay, biometric: cfg.biometric, rates: cfg.rates, nextScan: cfg.nextScan, wide: cfg.wide, pc: cfg.pc, printers: cfg.printers, noPaper: cfg.noPaper, memBlocks: cfg.memBlocks, extraBridge: cfg.extraBridge, drive: cfg.drive, drivePlace: cfg.drivePlace, insets: cfg.insets, blocks: cfg.blocks }) + ';' });
+    await page.addInitScript({ content: 'window.__DEVICE__=' + JSON.stringify({ base, name: cfg.name, session: cfg.session, state: cfg.state, service: cfg.service, delay: cfg.delay, biometric: cfg.biometric, rates: cfg.rates, nextScan: cfg.nextScan, wide: cfg.wide, pc: cfg.pc, printers: cfg.printers, noPaper: cfg.noPaper, memBlocks: cfg.memBlocks, extraBridge: cfg.extraBridge, drive: cfg.drive, drivePlace: cfg.drivePlace, insets: cfg.insets, blocks: cfg.blocks, incoming: cfg.incoming, oldApp: cfg.oldApp, appName: cfg.appName, file: cfg.file }) + ';' });
     if (cfg.throttle) { const cdp = await ctx.newCDPSession(page); await cdp.send('Emulation.setCPUThrottlingRate', { rate: cfg.throttle }); }
     await page.addInitScript({ content: bridge });
     if (strict && !cfg.old && !/debt-app/.test(root)) await page.addInitScript({ content: strict });

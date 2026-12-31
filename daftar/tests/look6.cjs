@@ -9,7 +9,7 @@ const OUT = (process.env.SHOTS || '/tmp/daftar-shots') + '/'; require('fs').mkdi
     try {
       await wait(300); await shot('0lock'); console.log(name, await ev(() => [Daftar.ui.desk, Daftar.ui.w, Daftar.ui.h, document.documentElement.className]));
       for (const k of '1234') await tap('.lock .keys [data-k="' + k + '"], .lock .keys button:text-is("' + k + '")'); await wait(500); await ev(() => Daftar.sync.run({ full: true })); await wait(500); await ev(() => Daftar.ui.hideToast()); await shot('1home');
-      await tap('#side [data-act=sell]'); await tap('.tile >> nth=2'); await tap('.tile >> nth=5'); await shot('2sell'); await tap('#side [data-to=clients]'); await shot('3clients'); await tap('#side [data-act=desk-off]'); await shot('4back');
+      await tap('#side [data-act=sell]'); await tap('.tile >> nth=2'); await tap('.tile >> nth=5'); await shot('2sell'); await tap('#side [data-to=clients]'); await shot('3clients'); await tap('#top [data-act=desk-off]'); await shot('4back');
     } catch (e) { console.log('STEP FAILED', name, e.message.split('\n').slice(0, 4).join(' | ')); await p.screenshot({ path: OUT + 'pfail-' + name + '.png' }); }
     if (d.errors.length) console.log('ERRORS', d.errors.slice(0, 8)); await w.stop();
   }

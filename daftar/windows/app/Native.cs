@@ -22,14 +22,14 @@ namespace Uchiha.Daftar
             PostMessage((IntPtr)0xffff, ShowMe, IntPtr.Zero, IntPtr.Zero);
         }
 
-        /* A title bar in the colour of the pages. Older versions of Windows keep their own. */
-        public static void Dark(IntPtr window, int colour)
+        /* A title bar in the colour of the shop, with white words on it. Windows 10 knows only the dark one, and older versions keep their own. */
+        public static void Title(IntPtr window, System.Drawing.Color colour)
         {
             try
             {
-                int on = 1;
+                int on = 1, ground = colour.R | colour.G << 8 | colour.B << 16;
                 if (DwmSetWindowAttribute(window, 20, ref on, 4) != 0) DwmSetWindowAttribute(window, 19, ref on, 4);
-                DwmSetWindowAttribute(window, 35, ref colour, 4);
+                DwmSetWindowAttribute(window, 35, ref ground, 4);
             }
             catch (Exception) { /* Windows 7 */ }
         }

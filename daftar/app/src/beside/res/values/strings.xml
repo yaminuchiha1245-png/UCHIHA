@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Stands beside the first app, so its name must tell the two apart, also in the phone's share list. -->
+    <string name="app_name">دفتر الديون 2</string>
+</resources>
