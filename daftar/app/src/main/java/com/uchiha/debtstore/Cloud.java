@@ -33,7 +33,7 @@ final class Cloud {
             "/rest/v1/stores", "/rest/v1/store_members", "/rest/v1/customers", "/rest/v1/transactions",
             "/rest/v1/products", "/rest/v1/invoices", "/rest/v1/invoice_items", "/rest/v1/whatsapp_notifications",
             "/rest/v1/pos_sales", "/rest/v1/pos_moves", "/rest/v1/pos_cash", "/rest/v1/pos_stock",
-            "/rest/v1/rpc/debt_record_payment_v195", "/rest/v1/rpc/debt_record_payment_v196", "/rest/v1/rpc/debt_convert_v196",
+            "/rest/v1/rpc/debt_record_payment_v195", "/rest/v1/rpc/debt_record_payment_v196", "/rest/v1/rpc/debt_convert_v196", "/rest/v1/rpc/debt_relabel_v198",
             "/rest/v1/rpc/create_store", "/rest/v1/rpc/join_store",
             "/functions/v1/send-whatsapp"));
     private static final Set<String> METHODS = new HashSet<>(Arrays.asList("GET", "POST", "PATCH"));

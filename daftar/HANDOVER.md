@@ -1,4 +1,4 @@
-# دليل المتابعة — دفتر الديون 2.2.1
+# دليل المتابعة — دفتر الديون 2.3.0
 
 هذا الملف لمن يكمل العمل على المشروع، شخصًا كان أو أداة ذكاء اصطناعي. حالته كما هي يوم 01/01/2027.
 
@@ -87,4 +87,11 @@
 
 ## 6. نص جاهز لأداة ذكاء اصطناعي
 
-> هذا مشروع «دفتر الديون» 2.2.1: تطبيق أندرويد وبرنامج ويندوز بواجهة ويب واحدة بلا مكتبات. اقرأ `HANDOVER.md` ثم `README.md` ثم `design/DESIGN.md` قبل أي تعديل. لا تغيّر أسماء الحقول المحفوظة ولا حساب الأرصدة، ولا تكتب على قاعدة البيانات الحقيقية. بعد كل تعديل شغّل فحوص مجلد `tests` وأصلح ما يفشل منها. ابدأ بالقسم 2 من `HANDOVER.md`، بالترتيب المكتوب.
+> هذا مشروع «دفتر الديون» 2.3.0: تطبيق أندرويد وبرنامج ويندوز بواجهة ويب واحدة بلا مكتبات. اقرأ `HANDOVER.md` ثم `README.md` ثم `design/DESIGN.md` قبل أي تعديل. لا تغيّر أسماء الحقول المحفوظة ولا حساب الأرصدة، ولا تكتب على قاعدة البيانات الحقيقية. بعد كل تعديل شغّل فحوص مجلد `tests` وأصلح ما يفشل منها. ابدأ بالقسم 2 من `HANDOVER.md`، بالترتيب المكتوب.
+
+## 2.3.0: the Turkish lira put in order, and the bot
+
+- One shop turned its liras into dollars (28 to 30 December 2026) and from 31 December wrote Syrian pounds under the name of the lira; another still has true liras. So the shop says which: notice «برصيد تركي قديم» → `js/30-lira.js`. «سوري، وكُتب باسم التركي» renames records from a day on (same numbers, `D.sync.relabel`, `O.liraPlan`, `O.liraSince` finds the day the numbers grew); «تركي حقيقي» turns every balance into dollars at one rate (`D.sync.convertAll`, the same conversion as on a customer's page). Goods: third choice «هي سوري».
+- Server: `server/bot-v198.sql` (+ test, + undo). `debt_relabel_v198` is for the owner, all or none, only on the count and the sum he saw, and keeps what each record was in `app_private.debt_relabel_v198`. The two update guards have a `when` that only this function can switch. **Not applied to the live server until the owner of the project says so.**
+- Bot: `bot/` is the whole Telegram bot of the debts app as it runs on the server, with `books.py` (shops, customers, last purchases and payments, entry links) and `book_pdf.py`. The server function `debt_telegram_book_v198` decides who sees what: the administrator everything, an owner or partner his own shop, by a link that works once within 24 hours. A shop on one phone is read from its last copy, only with its owner's consent.
+- `.github/workflows/daftar-bot.yml` tests the bot on every push; its second job puts it on the server only for a commit message that begins with `bot: deploy`.

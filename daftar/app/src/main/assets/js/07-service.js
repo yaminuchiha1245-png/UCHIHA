@@ -2,7 +2,7 @@
 (function () {
 'use strict';
 const D = window.Daftar, U = D.util, S = D.state;
-const PHONE = '963942586044', APP = '2.2.1';
+const PHONE = '963942586044', APP = '2.3.0';
 let meta = {}, seq = 0; const waiting = new Map();
 try { meta = JSON.parse(window.Android?.serviceStatus?.() || '{}'); } catch (_e) {}
 /* The test app has a name and a book of its own, and can be tried without a code. */

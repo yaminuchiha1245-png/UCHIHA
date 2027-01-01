@@ -4,7 +4,7 @@
 (function () {
 'use strict';
 const D = window.Daftar, U = D.util, S = D.state, L = D.ledger;
-const ENGINE = '2.2.1', DAY = 864e5, OVERLAP = 26 * 36e5, FULL_EVERY = 20 * 36e5;
+const ENGINE = '2.3.0', DAY = 864e5, OVERLAP = 26 * 36e5, FULL_EVERY = 20 * 36e5;
 const TX = 'id,source_key,customer_id,kind,description,original_currency,original_amount,usd_amount,rate_usd_try,rate_usd_syp,recorded_by_name,auth_method,invoice_id,created_at,updated_at,is_deleted';
 const net = { online: true, realtime: false, busy: false, progress: null, error: '', got: 0 };
 const cs = () => (S.data.cloudSync = S.data.cloudSync || {});
@@ -409,6 +409,41 @@ async function convert(p) {
   }
   S.audit('تحويل رصيد', c.name + ' — ' + U.moneyText('TRY', p.amount) + ' ← ' + U.moneyText('USD', p.usd)); D.native?.snapshot(); S.touch(); return { ok: true, usd: p.usd, late: !here() };
 }
+/* Every Turkish balance of the shop at one rate. One customer after the other, each of them whole or not at all; one that could not be turned is left as
+   it was and named. keys: customer -> key, kept by whoever asks, so that a second try never converts twice. */
+async function convertAll(p) {
+  const out = { ok: true, done: 0, usd: 0, left: [] }, list = S.data.clients.filter((c) => L.of(c.id).due.TRY > 0), no = (error, x) => ({ ...out, ok: false, error, ...(x || {}) });
+  if (!S.storeOwner()) return no('تحويل الرصيد متاح لصاحب المحل.');
+  if (!S.linked()) { for (const c of list) { const q = D.ops.fxQuote(c.id, p.rate), r = q ? D.ops.fxLocal(c.id, q, p.keys[c.id] = p.keys[c.id] || U.uuid(), p.auth) : { ok: false }; if (r.ok) { out.done++; out.usd = U.round2(out.usd + q.usd); } else out.left.push(c.name); p.step?.(out.done, list.length); } return out; }
+  const s = session(), lost = 'انقطع الاتصال. جرّب مرة ثانية ويكمل من حيث وقف.'; if (!s.signedIn || !s.userId) return no('انتهى دخول هذا الجهاز إلى المتجر. سجّل الدخول من صفحة المزامنة.', { needLogin: true });
+  while (running) await running; if (!(await run({ quiet: true }))) return no(lost, { lost: true }); let cut = false;
+  for (const c of S.data.clients.filter((x) => L.of(x.id).due.TRY > 0)) {
+    const q = D.ops.fxQuote(c.id, p.rate); if (!q || waitingPayments(c.id).length || L.rows(c.id).some((e) => !e.cloudId && e.paymentStatusV195 !== 'rejected' && !e.archived)) { out.left.push(c.name); continue; }
+    const r = await request('POST', '/rest/v1/rpc/debt_convert_v196', { p_store: cs().storeId, p_customer: c.cloudId, p_id: p.keys[c.id] = p.keys[c.id] || U.uuid(), p_amount: q.amount, p_rate: q.rate, p_usd: q.usd });
+    if (r.ok) { out.done++; out.usd = U.round2(out.usd + q.usd); } else if (missing(reason(r))) return no(OLD_SERVER); else if (refused(r)) out.left.push(c.name); else { cut = true; break; }
+    p.step?.(out.done, list.length);
+  }
+  while (running) await running; await run({ quiet: true }); D.native?.snapshot();
+  if (out.done) S.audit('تحويل التركي كله', U.nClients(out.done) + ' ← ' + U.moneyText('USD', out.usd)); S.touch(); return cut ? no(lost, { lost: true }) : out;
+}
+/* Liras that were pounds, from a day on. In a shared shop the server does it, all or none, and only on what the owner saw. */
+const sent = new Map();
+async function relabel(p) {
+  const no = (error, x) => ({ ok: false, error, ...(x || {}) }), say = (n) => { S.audit('تصحيح العملة', U.fmt(n) + ' حركة من ' + U.dmy(p.day) + ': من تركي إلى سوري'); D.native?.snapshot(); S.touch(); };
+  if (!S.storeOwner()) return no('تصحيح العملة متاح لصاحب المحل.'); if (!S.hasRate('SYP')) return no('سجّل سعر الدولار بالسوري أولًا.', { needRate: 'SYP' });
+  const same = () => { const x = D.ops.liraPlan(p.day); return x.rows.length === p.n && U.cents(x.total) === U.cents(p.total) ? x : null; }, moved = () => no('تغيّرت الحركات قبل قليل. راجع العدد الجديد ثم أكّد.', { moved: true });
+  if (!S.linked()) { const x = same(); if (!x) return moved(); const r = D.ops.relabelLocal(x); if (r.ok) say(r.n); return r; }
+  const s = session(); if (!s.signedIn || !s.userId) return no('انتهى دخول هذا الجهاز إلى المتجر. سجّل الدخول من صفحة المزامنة.', { needLogin: true });
+  const lost = no('لا يوجد اتصال. جرّب مرة ثانية، ولن يتكرر التصحيح.', { lost: true }); while (running) await running; if (!(await run({ quiet: true }))) return lost;
+  /* An earlier try may have been done while its answer was lost on the way: the very same order goes again, and the server knows it by its key. */
+  let body = sent.get(p.key); if (!body) {
+    const x = same(); if (!x) return moved(); if (x.rows.some((e) => !e.cloudId)) return no('بعض الحركات لم تصل للسيرفر بعد. حدّث المزامنة ثم أعد المحاولة.');
+    body = { p_store: cs().storeId, p_id: p.key, p_since: x.since, p_customers: x.clients.map((c) => c.cloudId), p_rate: S.rate('SYP'), p_count: x.rows.length, p_total: x.total };
+  }
+  const r = await request('POST', '/rest/v1/rpc/debt_relabel_v198', body); sent.delete(p.key);
+  if (!r.ok) { const m = reason(r); if (/RELABEL_STALE/.test(m)) { await run({ quiet: true }); return moved(); } return /RELABEL_UNAUTHORIZED/.test(m) ? no('تصحيح العملة متاح لصاحب المحل.') : missing(m) ? no(OLD_SERVER) : refused(r) ? no('رفض السيرفر التصحيح ولم يتغيّر شيء.') : (sent.set(p.key, body), lost); }
+  while (running) await running; await run({ quiet: true }); say(body.p_count); return { ok: true, n: body.p_count };
+}
 let verifying = false;
 async function verifyPending() {
   if (verifying || !S.account) return; verifying = true;
@@ -509,5 +544,5 @@ window.addEventListener('offline', () => { net.online = false; net.error = net.e
 document.addEventListener('visibilitychange', () => { if (!S.linked()) return; if (document.hidden) { try { S.native()?.cloudRealtimeStop?.(); } catch (_e) {} streaming = ''; } else { rerun = false; stale = true; D.share?.missed(); schedule(250); } });
 setInterval(() => { if (document.hidden || !S.linked()) return; if (cs().storeId && cs().userId) beat(cs().storeId, cs().userId); if (Date.now() - ms(cs().lastSuccess) > 170000) schedule(0); }, 60000);
 
-D.sync = { call, turn, newGoods, heldLeft, issue, why, stream: () => { streaming = ''; }, net, first, run, schedule, hold, isHeld, pay, convert, free, waitingPayments, cancelPayment, verifyPending, link, attach, relogin, former, rejoin, stayHere, signIn, setMember, saveWhatsapp, statusView, pendingCount, online, session, request, onChange: (f) => watchers.push(f), dismissIssue: (id) => { cs().issues = (cs().issues || []).filter((x) => x.id !== id); S.touch(); }, issues: () => cs().issues || [], ENGINE };
+D.sync = { call, turn, newGoods, heldLeft, issue, why, stream: () => { streaming = ''; }, net, first, run, schedule, hold, isHeld, pay, convert, convertAll, relabel, free, waitingPayments, cancelPayment, verifyPending, link, attach, relogin, former, rejoin, stayHere, signIn, setMember, saveWhatsapp, statusView, pendingCount, online, session, request, onChange: (f) => watchers.push(f), dismissIssue: (id) => { cs().issues = (cs().issues || []).filter((x) => x.id !== id); S.touch(); }, issues: () => cs().issues || [], ENGINE };
 })();

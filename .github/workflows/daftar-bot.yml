@@ -1,0 +1,56 @@
+name: Daftar bot
+
+on:
+  push:
+    branches: ['daftar/**']
+    paths: ['daftar/bot/**', '.github/workflows/daftar-bot.yml']
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: The bot and its statements
+    runs-on: ubuntu-22.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get install -y -q fonts-dejavu-core poppler-utils >/dev/null && python3 -m pip install -q -r daftar/bot/requirements.txt pymupdf
+      - working-directory: daftar/bot
+        run: for t in tests/test_*.py; do echo "== $t"; PDF_OUT=/tmp/statement.pdf PYTHONPATH=. python3 -W ignore $t 2>&1 | tail -12; test "${PIPESTATUS[0]}" = 0 || exit 1; done
+      - name: The statement in the log
+        run: |
+          pdftoppm -r 80 -png /tmp/statement.pdf /tmp/st; ls -l /tmp/st*
+          for f in $(ls /tmp/st*.png | head -2); do n=$(basename $f); base64 -w 6000 $f | sed "s/^/PIC $n /"; done
+
+  # Runs only for a commit whose message begins with "bot: deploy", which is made after the owner said yes.
+  deploy:
+    name: On the server
+    needs: test
+    if: startsWith(github.event.head_commit.message, 'bot: deploy')
+    runs-on: ubuntu-22.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Key
+        env: { HOST: '${{ secrets.UCHIHA_VPS_HOST }}', PORT: '${{ secrets.UCHIHA_VPS_PORT }}', KEY: '${{ secrets.UCHIHA_VPS_SSH_KEY_B64 }}', KNOWN: '${{ secrets.UCHIHA_VPS_KNOWN_HOSTS }}' }
+        run: |
+          set -euo pipefail; test -n "$HOST" && test -n "$KEY"; install -d -m 700 ~/.ssh; printf '%s' "$KEY" | base64 -d > ~/.ssh/vps; chmod 600 ~/.ssh/vps
+          if [ -n "$KNOWN" ]; then printf '%s\n' "$KNOWN" > ~/.ssh/known_hosts; else ssh-keyscan -p "${PORT:-22}" -H "$HOST" > ~/.ssh/known_hosts; fi
+      - name: Replace, start, and go back if it does not stand
+        env: { HOST: '${{ secrets.UCHIHA_VPS_HOST }}', PORT: '${{ secrets.UCHIHA_VPS_PORT }}', WHO: '${{ secrets.UCHIHA_VPS_USER }}' }
+        run: |
+          set -euo pipefail; S="ssh -o BatchMode=yes -o StrictHostKeyChecking=yes -i $HOME/.ssh/vps -p ${PORT:-22} ${WHO:-root}@$HOST"
+          tar -C daftar/bot -c bot.py books.py book_pdf.py | $S 'rm -rf /tmp/daftar-bot && install -d -m 700 /tmp/daftar-bot && tar -C /tmp/daftar-bot -x'
+          $S 'bash -s' <<'REMOTE'
+          set -euo pipefail; T=/opt/uchiha/debt-admin; N=/tmp/daftar-bot; U=uchiha-debt-admin.service; B=/opt/uchiha/backups/debt-admin/$(date -u +%Y%m%dT%H%M%SZ)
+          test -f $T/bot.py && test -f $T/user_report_pdf.py
+          # Only over the version this one was made from, or over itself: anything else on the server was changed by somebody and is not overwritten.
+          live=$(sha256sum < $T/bot.py | cut -c1-64); mine=$(sha256sum < $N/bot.py | cut -c1-64)
+          [ "$live" = 16ee8e3a0aecc49043accb7832ea7982e6a804992cf59472de4801357aa9e3ea ] || [ "$live" = "$mine" ] || { echo "the bot on the server is another version: $live"; exit 1; }
+          install -d -m 700 $B; cp -a $T/bot.py $B/; for f in bot.sqlite3 books.py book_pdf.py; do [ -e $T/$f ] && cp -a $T/$f $B/ || true; done
+          for f in bot.py books.py book_pdf.py; do install -o $(stat -c %u $T/user_report_pdf.py) -g $(stat -c %g $T/user_report_pdf.py) -m $(stat -c %a $T/user_report_pdf.py) $N/$f $T/$f; done; rm -rf $N
+          stands() { systemctl restart $U || return 1; sleep 12; systemctl is-active --quiet $U && [ "$(systemctl show -p NRestarts --value $U)" = "$1" ]; }
+          r=$(systemctl show -p NRestarts --value $U)
+          if stands 0 || stands "$r"; then echo "BOT=RUNNING"; else cp -a $B/bot.py $T/bot.py; rm -f $T/books.py $T/book_pdf.py; systemctl restart $U; echo "went back"; journalctl -u $U -n 15 --no-pager -o cat | grep -v -i token || true; exit 1; fi
+          REMOTE

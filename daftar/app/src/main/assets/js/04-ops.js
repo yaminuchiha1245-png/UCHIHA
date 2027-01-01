@@ -230,15 +230,53 @@ function fxLocal(id, q, key, auth) {
 /* Prices of goods that are still in liras, all at once: into pounds or dollars at the rate that was written. */
 const tryGoods = () => S.data.products.filter((p) => p.active !== false && (p.currency === 'TRY' || (U.num(p.cost) > 0 && p.costCur === 'TRY')));
 function goodsFx(rate, into) {
-  const r = U.num(rate); if (!(r > 0)) return no('اكتب سعر الدولار.'); if (!S.storeOwner()) return no('أسعار البضاعة يعدلها صاحب المحل.'); if (into === 'SYP' && !S.hasRate('SYP')) return no('سجّل سعر الدولار بالسوري أولًا.', { needRate: 'SYP' });
-  const a = tryGoods(), one = (v) => { const usd = U.num(v) / r; return into === 'SYP' ? Math.max(1, Math.round(usd * S.rate('SYP'))) : Math.max(.01, U.round2(usd)); };
+  const r = into === 'SAME' ? 1 : U.num(rate); if (!(r > 0)) return no('اكتب سعر الدولار.'); if (!S.storeOwner()) return no('أسعار البضاعة يعدلها صاحب المحل.'); if (into === 'SYP' && !S.hasRate('SYP')) return no('سجّل سعر الدولار بالسوري أولًا.', { needRate: 'SYP' });
+  /* Prices that were pounds all along, under the old name. */
+  const a = tryGoods(), same = into === 'SAME'; if (same) into = 'SYP'; const one = (v) => { if (same) return U.num(v); return turned(v); }, turned = (v) => { const usd = U.num(v) / r; return into === 'SYP' ? Math.max(1, Math.round(usd * S.rate('SYP'))) : Math.max(.01, U.round2(usd)); };
   for (const p of a) { if (p.currency === 'TRY') { if (U.num(p.cost) > 0 && !p.costCur) p.costCur = 'TRY'; p.price = one(p.price); p.currency = into; } if (p.costCur === 'TRY') { if (U.num(p.cost) > 0) p.cost = one(p.cost); p.costCur = into; } mark(p); }
   D.goods?.changed(); done('تحويل أسعار البضاعة', U.count(a.length, 'صنف واحد', 'صنفان', 'أصناف', 'صنفًا'), 'product-edit'); return { ok: true, n: a.length };
+}
+/* ---- liras that were pounds: a shop that went over to the Syrian pound and kept writing under the old name ---- */
+const old = (e) => e.originalCurrency === 'TRY' && !e.archived && !L.isFx(e) && (e.type !== 'payment' || (e.paymentStatusV195 !== 'pending' && e.paymentStatusV195 !== 'rejected'));
+const mid = (a) => { a = a.slice().sort((x, y) => x - y); return a.length ? a[a.length >> 1] : 0; };
+/* The days that have liras in them, the newest first, and how large an amount usually was: the day the numbers jump is the day the money changed. */
+function liraDays() {
+  const m = new Map(); for (const e of S.data.entries) if (old(e)) { const k = U.entryDay(e); let d = m.get(k); if (!d) m.set(k, (d = { k, n: 0, v: [] })); d.n++; if (e.type !== 'payment') d.v.push(U.num(e.originalAmount)); }
+  return [...m.values()].sort((a, b) => (a.k < b.k ? 1 : -1)).map((d) => ({ k: d.k, n: d.n, mid: mid(d.v) }));
+}
+function liraSince() {
+  const a = S.data.entries.filter((e) => old(e) && e.type !== 'payment').map((e) => [U.entryDay(e), U.num(e.originalAmount)]).sort((x, y) => (x[0] < y[0] ? -1 : x[0] > y[0] ? 1 : 0)).slice(-1500); let best = '', top = .75;
+  /* The day that parts the small amounts from the large ones best, if the large ones are usually three times as much or more. */
+  for (let i = a.length - 5; i >= 20; i--) {
+    if (a[i][0] === a[i - 1][0]) continue; const b = a.slice(Math.max(0, i - 200), i).map((x) => x[1]), n = a.slice(i).map((x) => x[1]), lo = mid(b), hi = mid(n); if (!(hi >= lo * 3)) continue;
+    const cut = Math.sqrt(Math.max(.01, lo) * hi), good = (b.filter((v) => v < cut).length / b.length + n.filter((v) => v >= cut).length / n.length) / 2; if (good > top) { top = good; best = a[i][0]; }
+  }
+  return best;
+}
+/* What would change from a day on. Customers whose payment would be left without its debt are not touched: they are named. */
+function liraPlan(day) {
+  const from = new Date(day + 'T00:00:00').getTime(), by = new Map(), skip = []; if (!day || !Number.isFinite(from)) return { rows: [], clients: [], skip, total: 0, since: '' };
+  for (const e of S.data.entries) if (old(e) && L.at(e) >= from && client(e.clientId)) { const a = by.get(e.clientId); if (a) a.push(e); else by.set(e.clientId, [e]); }
+  const rows = [], clients = []; let total = 0;
+  for (const [id, a] of by) {
+    const ids = new Set(a.map((e) => e.id)), was = new Set(L.of(id).invalid.map((x) => x.e.id)), now = L.replay(L.rows(id).map((e) => (ids.has(e.id) ? { ...e, originalCurrency: 'SYP' } : e)), { test: true });
+    if (now.invalid.some((x) => !was.has(x.e.id))) { skip.push(client(id)); continue; } clients.push(client(id)); rows.push(...a); for (const e of a) total += U.cents(e.originalAmount);
+  }
+  return { rows, clients, skip, total: total / 100, since: new Date(from).toISOString() };
+}
+/* A book that is only on this phone. The numbers stay, their name changes. */
+function relabelLocal(plan) {
+  const k = today(), bills = new Set(), was = plan.rows.map((e) => [e, { ...e }]);
+  for (const e of plan.rows) { const v = amounts(e.originalAmount, 'SYP', k); if (!v) return noRate('SYP'); Object.assign(e, v, { originalCurrency: 'SYP' }); if (e.invoiceId) bills.add(e.invoiceId); }
+  for (const i of S.data.invoices) if (bills.has(i.id)) { for (const x of i.items) if (x.currency === 'TRY') x.currency = 'SYP'; i.totals = totalsOf(i.items); }
+  L.changed(); for (const c of plan.clients) L.compat(c.id); S.touch();
+  if (!S.flush()) { for (const [e, v] of was) Object.assign(e, v); L.changed(); S.touch(); return no('تعذر الحفظ على هذا الجهاز، ولم يتغيّر شيء.'); }
+  return { ok: true, n: plan.rows.length };
 }
 /* What the customer reads: his balance, in plain words. */
 function balanceMessage(c) {
   const d = L.of(c.id).due, parts = U.CURS.filter((k) => d[k] > 0).map((k) => U.moneyText(k, d[k]));
   return parts.length ? 'مرحبًا ' + c.name + '،\nرصيدك لدى ' + S.data.shop.name + ' حتى ' + U.dmy(new Date()) + ' هو ' + parts.join(' و ') + '.\nشكرًا لتعاملك معنا.' : 'مرحبًا ' + c.name + '،\nلا يوجد عليك أي رصيد لدى ' + S.data.shop.name + '. شكرًا لتعاملك معنا.';
 }
-D.ops = { stampNow, client, entry, addClient, editClient, deleteClient, usualLimit, addPurchase, editPurchase, canRemove, removePurchase, reversePayment, product, byBarcode, addProduct, editProduct, showProduct, invoice, invoiceByRemote, totalsOf, addInvoice, voidInvoice, dropInvoice, addDeferred, removeDeferred, addShortage, setShortage, removeShortage, clearBought, setRates, rateLine, unlockRate, rateMessage, fxQuote, fxLocal, tryGoods, goodsFx, amounts, saveShop, balanceMessage, mark, done };
+D.ops = { stampNow, client, entry, addClient, editClient, deleteClient, usualLimit, addPurchase, editPurchase, canRemove, removePurchase, reversePayment, product, byBarcode, addProduct, editProduct, showProduct, invoice, invoiceByRemote, totalsOf, addInvoice, voidInvoice, dropInvoice, addDeferred, removeDeferred, addShortage, setShortage, removeShortage, clearBought, setRates, rateLine, unlockRate, rateMessage, fxQuote, fxLocal, tryGoods, goodsFx, liraDays, liraSince, liraPlan, relabelLocal, amounts, saveShop, balanceMessage, mark, done };
 })();

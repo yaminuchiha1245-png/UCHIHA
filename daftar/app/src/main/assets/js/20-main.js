@@ -17,7 +17,7 @@ P.alerts = () => {
   if (w.over) a.push(['over', 'show-clients', { f: 'follow' }, 'alert', 'r', U.nClients(w.over) + ' فوق سقف الدين', 'راجعهم قبل تسجيل دين جديد عليهم', U.nClients(w.over) + ' فوق السقف']);
   if (w.late) a.push(['late', 'show-clients', { f: 'follow' }, 'clock', 'a', U.nClients(w.late) + ' تأخر سدادهم', 'مرّت مهلة السداد على أقدم دين عليهم', U.nClients(w.late) + ' تأخر سدادهم']);
   const lira = S.data.clients.filter((c) => L.of(c.id).due.TRY > 0).length, tg = S.storeOwner() ? O.tryGoods().length : 0;
-  if (lira) a.push(['lira', 'show-clients', { f: 'lira' }, 'exchange', 'v', U.nClients(lira) + ' برصيد تركي قديم', 'افتح العميل وحوّل رصيده إلى دولار', U.nClients(lira) + ' برصيد تركي']);
+  if (lira) a.push(['lira', ...(S.storeOwner() ? ['lira', null] : ['show-clients', { f: 'lira' }]), 'exchange', 'v', U.nClients(lira) + ' برصيد تركي قديم', S.storeOwner() ? 'رتّبه مرة واحدة: سوري أو دولار' : 'يحوّله صاحب المحل', U.nClients(lira) + ' برصيد تركي']);
   if (tg) { const t = U.count(tg, 'صنف واحد', 'صنفان', 'أصناف', 'صنفًا') + ' بسعر تركي قديم'; a.push(['tgoods', 'goods-fx', null, 'goods', 'v', t, 'حوّل أسعارها كلها مرة واحدة', t]); }
   if (low.length) { const t = U.count(low.length, 'صنف واحد على وشك النفاد', 'صنفان على وشك النفاد', 'أصناف على وشك النفاد', 'صنفًا على وشك النفاد'); a.push(['low', 'goods-low', null, 'goods', 'a', t, low.slice(0, 3).map((x) => U.words(x.name)).join('، '), t]); }
   if (need) { const t = U.count(need, 'غرض واحد', 'غرضان', 'أغراض', 'غرضًا') + ' في قائمة النواقص'; a.push(['need', 'menu-go', { to: 'shortages' }, 'clip', 'r', t, 'المطلوب شراؤه للمحل', t]); }

@@ -272,6 +272,14 @@
         return clone(this.member(s.id, user) || this.addMember(s.id, user, 'partner', a.p_display_name || 'شريك'));
       }
       if (/_v196$/.test(name) && !this.v196) throw new DbError('Could not find the function public.' + name + ' in the schema cache', 'PGRST202', 404);
+      if (name === 'debt_relabel_v198') {
+        if (this.v198 === false) throw new DbError('Could not find the function public.' + name + ' in the schema cache', 'PGRST202', 404);
+        if (!this.isOwner(a.p_store, user)) throw new DbError('RELABEL_UNAUTHORIZED', '42501', 403); this.relabels = this.relabels || {}; if (this.relabels[a.p_id]) return { ok: true, rows: this.relabels[a.p_id], repeated: true };
+        const rows = this.t.transactions.filter((t) => t.store_id === a.p_store && a.p_customers.includes(t.customer_id) && t.original_currency === 'TRY' && !t.is_deleted && Date.parse(t.created_at) >= Date.parse(a.p_since) && !/^fx196:/.test(t.source_key || ''));
+        if (!rows.length || rows.length !== a.p_count || cents(rows.reduce((s, t) => s + Number(t.original_amount), 0)) !== cents(a.p_total)) throw new DbError('RELABEL_STALE', '23514');
+        for (const t of rows) { Object.assign(t, { original_currency: 'SYP', usd_amount: Math.round(t.original_amount / a.p_rate * 1e4) / 1e4, rate_to_usd: 1 / a.p_rate, rate_usd_syp: a.p_rate, updated_at: this.iso() }); this.emit('transactions', t.store_id, t); }
+        this.relabels[a.p_id] = rows.length; return { ok: true, rows: rows.length };
+      }
       if (name === 'debt_convert_v196') {
         const c = this.t.customers.find((x) => x.id === a.p_customer && x.store_id === a.p_store && !x.is_deleted), amount = Number(a.p_amount), rate = Number(a.p_rate), usd = Number(a.p_usd), key = 'fx196:' + a.p_id + ':', at = this.iso();
         if (!this.isOwner(a.p_store, user) || !c) throw new DbError('FX_UNAUTHORIZED', '42501', 403);
