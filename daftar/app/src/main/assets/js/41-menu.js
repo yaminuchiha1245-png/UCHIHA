@@ -13,7 +13,7 @@ D.waiting = (k) => {
   if (k === 'deferred') { const n = S.data.deferred.length + D.sync.waitingPayments().length; return n ? [U.fmt(n), 'tint'] : null; }
   if (k === 'alerts') { const n = P.alerts().length; return n ? [U.fmt(n), 'bad'] : null; }
   if (k === 'shortages') { const n = S.data.shortages.filter((x) => x.status !== 'bought').length; return n ? [U.fmt(n), 'tint'] : null; }
-  if (k === 'rates') { const c = S.hasRate('SYP') ? 'SYP' : ''; return c ? [UI.amt(c, S.rate(c)), S.data.rates.manual !== true && (S.data.rates.shut || D.native.rateAge() > 48) ? 'wait' : ''] : null; }
+  if (k === 'rates') { const c = S.hasRate('SYP') ? 'SYP' : ''; return c ? [UI.amt(c, S.rate(c)), D.native.rateAge() > 72 ? 'wait' : ''] : null; }
   if (k === 'sync') { const n = D.sync.issues().length, v = D.sync.statusView(); return n ? [U.fmt(n), 'bad'] : v.state === 'local' ? null : [{ ok: 'متصل', auth: 'تسجيل الدخول' }[v.state] || 'بانتظار الاتصال', v.state === 'ok' ? 'good' : v.state === 'auth' ? 'bad' : 'wait']; }
   if (k === 'whatsapp') return S.data.cloud.whatsapp?.enabled ? ['مفعّلة', 'good'] : null; if (k === 'service') return SV.active() ? null : ['غير مفعّل', 'wait'];
   return null;

@@ -22,7 +22,7 @@ P.alerts = () => {
   if (low.length) { const t = U.count(low.length, 'صنف واحد على وشك النفاد', 'صنفان على وشك النفاد', 'أصناف على وشك النفاد', 'صنفًا على وشك النفاد'); a.push(['low', 'goods-low', null, 'goods', 'a', t, low.slice(0, 3).map((x) => U.words(x.name)).join('، '), t]); }
   if (need) { const t = U.count(need, 'غرض واحد', 'غرضان', 'أغراض', 'غرضًا') + ' في قائمة النواقص'; a.push(['need', 'menu-go', { to: 'shortages' }, 'clip', 'r', t, 'المطلوب شراؤه للمحل', t]); }
   if (held) { const t = U.count(held, 'عملية مؤجلة واحدة', 'عمليتان مؤجلتان', 'عمليات مؤجلة', 'عملية مؤجلة'); a.push(['held', 'menu-go', { to: 'deferred' }, 'history', 'b', t, 'تنتظر التسجيل أو التأكيد', t]); }
-  if (S.hasRate('SYP') && S.data.rates.manual !== true && age > 48) a.push(['rate', 'menu-go', { to: 'rates' }, 'exchange', 'c', 'سعر الدولار قديم', 'لم يتحدّث منذ أكثر من يومين', 'سعر الدولار قديم']);
+  if (S.hasRate('SYP') && (D.native.autoRate ? S.data.rates.manual !== true && age > 48 : age > 72)) a.push(['rate', 'menu-go', { to: 'rates' }, 'exchange', 'c', 'سعر الدولار قديم', 'اكتب سعر اليوم إن تغيّر', 'سعر الدولار قديم']);
   return a;
 };
 UI.alerts = P.alerts;

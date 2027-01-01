@@ -98,7 +98,7 @@ jobs:
           cp app/build/outputs/apk/beside/app-beside-unsigned.apk /tmp/apk/Daftar-unsigned.apk
           cp app/build/outputs/apk/release/app-release-unsigned.apk /tmp/apk/Daftar-update-unsigned.apk
           for file in /tmp/apk/*.apk; do "$ANDROID_HOME/build-tools/35.0.0/aapt2" dump badging "$file" | grep -E "^package|^application-label:|^sdkVersion|debuggable" ; done
-          "$ANDROID_HOME/build-tools/35.0.0/aapt2" dump badging /tmp/apk/Daftar-unsigned.apk | grep "package: name='com.uchiha.daftar'" | grep "versionCode='2020000'"
+          "$ANDROID_HOME/build-tools/35.0.0/aapt2" dump badging /tmp/apk/Daftar-unsigned.apk | grep "package: name='com.uchiha.daftar'" | grep "versionCode='2020100'"
 
       - name: Keep the test app
         uses: actions/upload-artifact@v4
@@ -132,7 +132,7 @@ jobs:
           TOOLS="$ANDROID_HOME/build-tools/35.0.0"
           "$TOOLS/zipalign" -c -p 4 "$APK"
           "$TOOLS/apksigner" verify --min-sdk-version 26 --print-certs "$APK" | tee /tmp/certificate.txt
-          "$TOOLS/aapt2" dump badging "$APK" | grep "package: name='com.uchiha.debtstore'" | grep "versionCode='2020000'"
+          "$TOOLS/aapt2" dump badging "$APK" | grep "package: name='com.uchiha.debtstore'" | grep "versionCode='2020100'"
           if grep -q "$INSTALLED" /tmp/certificate.txt; then echo "Updates the installed app." >> "$GITHUB_STEP_SUMMARY"
           else echo "::warning::Signed with a different key. It cannot update the installed app; the old one must be removed first, after saving a backup."; fi
           sha256sum "$APK" > "$APK.sha256"

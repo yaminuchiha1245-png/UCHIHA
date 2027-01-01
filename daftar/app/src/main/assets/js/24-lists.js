@@ -75,19 +75,19 @@ UI.view('rates', {
   tone: 'cyan', cls: 'duo',
   state: () => ({ v: null, err: '' }),
   render(_p, s) {
-    const r = S.data.rates, pin = r.manual === true, old = !pin && D.native.rateAge() > 48, tile = (c, tone) => { const has = S.hasRate(c), [h, l] = P.money({ [c]: has ? S.rate(c) : 0 }, { zero: c }); return ['الدولار بالليرة السورية', has ? h : 'غير مسجّل', tone, { l: has ? l : 9 }]; };
+    const auto = D.native.autoRate, r = S.data.rates, pin = !auto || r.manual === true, old = S.hasRate('SYP') && D.native.rateAge() > (auto ? 48 : 72), tile = (c, tone) => { const has = S.hasRate(c), [h, l] = P.money({ [c]: has ? S.rate(c) : 0 }, { zero: c }); return ['الدولار بالليرة السورية', has ? h : 'غير مسجّل', tone, { l: has ? l : 9 }]; };
     const field = (c) => fld(c, { pre: 'الدولار الواحد', ph: 'كم ليرة سورية؟', v: s.v ? s.v[c] : S.hasRate(c) ? U.qty(S.rate(c)) : '', mode: 'decimal', after: U.CUR[c].sym, bad: !!s.err });
     return P.bar('سعر الصرف', { end: pin ? '' : ib('refresh', 'rate-refresh', 'تحديث السعر الآن') }) +
       P.sc(P.cts([tile('SYP', 'blue')], 'fx') +
-        P.cols2([P.facts([['الحالة', pin ? '<span class="waitt">مثبّت يدويًا</span>' : '<span class="go">يتحدّث تلقائيًا</span>'], [pin ? 'ثُبّت' : 'آخر تحديث', r.updatedAt ? P.when(r.updatedAt) : 'لم يُسجّل بعد'], ['المصدر', esc(r.source || 'غير محدد')]]) +
-        (!pin && r.shut ? UI.note('wait', 'مصدر السعر التلقائي متوقف حاليًا. اكتب سعر اليوم في الأسفل وثبّته.') : old ? UI.note('wait', 'السعر قديم. حدّثه أو ثبّت سعرك قبل التسجيل.') : '') +
-        (pin ? btn('إلغاء التثبيت', 'rate-unlock', { ic: 'unlock' }) : UI.desk ? btn('تحديث السعر الآن', 'rate-refresh', { ic: 'refresh' }) : '') +
-        sec('السعر اليدوي') + '<form class="form" data-form="rate-page">' + field('SYP') + (s.err ? '<p class="err" role="alert">' + s.err + '</p>' : '') + btn('حفظ وتثبيت', '', { submit: true, cls: 'ink', ic: 'check' }) + '</form>' +
-        (!pin && S.hasRate('SYP') && S.rate('SYP') < 1000 ? '<p class="hint">السعر بالليرة السورية الجديدة، بعد حذف الصفرين. إذا كنت تسجّل بالقديمة فثبّت سعرها هنا.</p>' : ''),
+        P.cols2([P.facts([...(auto ? [['الحالة', pin ? '<span class="waitt">مثبّت يدويًا</span>' : '<span class="go">يتحدّث تلقائيًا</span>']] : []), [pin ? 'آخر سعر كتبته' : 'آخر تحديث', r.updatedAt ? P.when(r.updatedAt) : 'لم يُسجّل بعد'], ...(auto ? [['المصدر', esc(r.source || 'غير محدد')]] : [])]) +
+        (old ? UI.note('wait', auto ? 'السعر قديم. حدّثه أو ثبّت سعرك قبل التسجيل.' : 'مضت أيام على هذا السعر. اكتب سعر اليوم إن تغيّر.') : '') +
+        (!auto ? '' : pin ? btn('إلغاء التثبيت', 'rate-unlock', { ic: 'unlock' }) : UI.desk ? btn('تحديث السعر الآن', 'rate-refresh', { ic: 'refresh' }) : '') +
+        sec(auto ? 'السعر اليدوي' : 'سعر اليوم') + '<form class="form" data-form="rate-page">' + field('SYP') + (s.err ? '<p class="err" role="alert">' + s.err + '</p>' : '') + btn(auto ? 'حفظ وتثبيت' : 'حفظ السعر', '', { submit: true, cls: 'ink', ic: 'check' }) + '</form>' +
+        (S.hasRate('SYP') && S.rate('SYP') < 1000 ? '<p class="hint">السعر بالليرة السورية الجديدة، بعد حذف الصفرين. إذا كنت تسجّل بالقديمة فاكتب سعرها هنا.</p>' : ''),
         sec('رسالة السعر') + '<div class="card pad"><p class="msg">' + esc(O.rateMessage()) + '</p></div><div class="two">' + btn('نسخ', 'rate-copy', { ic: 'copy' }) + btn('مشاركة', 'rate-share', { ic: 'share' }) + '</div>']));
   }
 });
-UI.form({ 'rate-page': (v) => { const pg = UI.top(), r = O.setRates(v); pg.s.err = r.ok ? '' : r.error; pg.s.v = r.ok ? null : v; document.activeElement?.blur(); UI.now(); if (r.ok) { D.native.haptic('ok'); UI.toast('ثُبّت السعر: ' + O.rateLine(), { good: true }); } } });
+UI.form({ 'rate-page': (v) => { const pg = UI.top(), r = O.setRates(v); pg.s.err = r.ok ? '' : r.error; pg.s.v = r.ok ? null : v; document.activeElement?.blur(); UI.now(); if (r.ok) { D.native.haptic('ok'); UI.toast('حُفظ السعر: ' + O.rateLine(), { good: true }); } } });
 UI.on({
   'rate-refresh': async () => { const r = await D.native.refreshRate(true); UI.now(); UI.toast(r.ok ? 'السعر الآن ' + O.rateLine() : r.error, { good: r.ok, bad: !r.ok }); },
   'rate-unlock': () => { O.unlockRate(); UI.now(); UI.toast('أُلغي التثبيت ويمكن تحديث السعر الآن', { action: 'تحديث', run: () => UI.acts['rate-refresh']() }); },

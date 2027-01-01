@@ -21,8 +21,8 @@ android {
         applicationId 'com.uchiha.debtstore'
         minSdk 26
         targetSdk 35
-        versionCode 2020000
-        versionName '2.2.0'
+        versionCode 2020100
+        versionName '2.2.1'
         testInstrumentationRunner 'androidx.test.runner.AndroidJUnitRunner'
     }
 

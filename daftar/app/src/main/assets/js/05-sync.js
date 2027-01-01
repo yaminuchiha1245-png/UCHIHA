@@ -4,7 +4,7 @@
 (function () {
 'use strict';
 const D = window.Daftar, U = D.util, S = D.state, L = D.ledger;
-const ENGINE = '2.2.0', DAY = 864e5, OVERLAP = 26 * 36e5, FULL_EVERY = 20 * 36e5;
+const ENGINE = '2.2.1', DAY = 864e5, OVERLAP = 26 * 36e5, FULL_EVERY = 20 * 36e5;
 const TX = 'id,source_key,customer_id,kind,description,original_currency,original_amount,usd_amount,rate_usd_try,rate_usd_syp,recorded_by_name,auth_method,invoice_id,created_at,updated_at,is_deleted';
 const net = { online: true, realtime: false, busy: false, progress: null, error: '', got: 0 };
 const cs = () => (S.data.cloudSync = S.data.cloudSync || {});

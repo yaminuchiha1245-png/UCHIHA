@@ -26,10 +26,14 @@ function scan() { if (has('scanShow') && D.scan) return D.scan.once(); return ne
 window.onNativeBarcodeScanned = (c) => { const f = scanDone; scanDone = null; f?.(U.latin(c).trim()); };
 window.onNativeBarcodeCancelled = () => { const f = scanDone; scanDone = null; f?.(''); };
 
+/* Since the end of December 2026 the source of the rate answers only to a paid account, and its key may not be kept in an app. Until the shop has a
+   source of its own the rate is written by hand, and nothing offers to fetch it. */
+const AUTO_RATE = false;
 /* Exchange rate. A pinned price is never replaced, not even by a late answer. */
 let rateDone = null;
 const rateAge = () => (S.data.rates.updatedAt ? (Date.now() - Date.parse(S.data.rates.updatedAt)) / 36e5 : 1e4);
 function refreshRate(force) {
+  if (!AUTO_RATE) return Promise.resolve(force ? { ok: false, error: 'اكتب سعر اليوم من صفحة سعر الصرف.' } : { ok: true, skipped: true });
   if (S.data.rates.manual === true) return Promise.resolve({ ok: false, error: 'السعر مثبت. ألغِ التثبيت أولًا.' });
   if (!has('refreshRates')) return Promise.resolve({ ok: false, error: 'تحديث السعر يعمل داخل التطبيق.' });
   if (!force && (!S.data.settings.autoRates || rateAge() < U.num(S.data.settings.rateRefreshHours || 8))) return Promise.resolve({ ok: true, skipped: true });
@@ -100,5 +104,5 @@ window.onNativeDriveBackupResult = (r) => { if (r && !r.ok && r.error !== 'NOT_C
 
 /* A computer with printers: which ones it knows, and which it takes by itself. */
 const printers = () => safe(() => JSON.parse(A().printers?.() || '{}'), {});
-D.native = { canPrint: () => has('printImage'), printers, canScan: () => has('scanShow') || has('scanBarcode'), has, copy, share, notify, haptic, open, whatsapp, dial, biometric, scan, refreshRate, rateAge, shareBytes, cleanName, csv, exportText, exportBackup, copyUpTo, pickBackup, handed, oldApp, openOldApp, restore, drive, snapshot, writeSnapshot, pickDrive, dropDrive };
+D.native = { autoRate: AUTO_RATE, canPrint: () => has('printImage'), printers, canScan: () => has('scanShow') || has('scanBarcode'), has, copy, share, notify, haptic, open, whatsapp, dial, biometric, scan, refreshRate, rateAge, shareBytes, cleanName, csv, exportText, exportBackup, copyUpTo, pickBackup, handed, oldApp, openOldApp, restore, drive, snapshot, writeSnapshot, pickDrive, dropDrive };
 })();
