@@ -23,11 +23,11 @@ jobs:
           pdftoppm -r 80 -png /tmp/statement.pdf /tmp/st; ls -l /tmp/st*
           for f in $(ls /tmp/st*.png | head -2); do n=$(basename $f); base64 -w 6000 $f | sed "s/^/PIC $n /"; done
 
-  # Runs only for a commit whose message begins with "bot: deploy", which is made after the owner said yes.
+  # Runs only for a commit whose message begins with "bot-deploy", which is made after the owner said yes.
   deploy:
     name: On the server
     needs: test
-    if: startsWith(github.event.head_commit.message, 'bot: deploy')
+    if: startsWith(github.event.head_commit.message, 'bot-deploy')
     runs-on: ubuntu-22.04
     timeout-minutes: 10
     steps:
