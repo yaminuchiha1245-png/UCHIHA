@@ -500,12 +500,19 @@ class AdminBot:
     def menu() -> list[list[tuple[str, str]]]:
         # One screen, short labels, and a single place for rarely used actions.
         return [
-            [("📒 حسابات المحلات","bk")],
-            [("👥 المشتركون","users:0"),("💰 الأرصدة","wallets:0")],
-            [("🤝 الشركاء","partners"),("🎟 كود تفعيل","code")],
-            [("📎 كشف من ملف","debtor_upload"),("📄 حسابات المستخدمين","reports:0")],
+            [("🏪 المحلات","bk")],
+            [("➕ محل جديد","code"),("💰 الأرصدة","wallets:0")],
             [("🏦 طلبات الشحن","topups:0"),("🛒 الطلبات","orders:0")],
-            [("🔔 التنبيهات","alerts"),("📚 السجلات","logs"),("⚙️ الإعدادات","settings")]
+            [("🔔 التنبيهات","alerts"),("☰ المزيد","more")]
+        ]
+
+    @staticmethod
+    def more() -> list[list[tuple[str, str]]]:
+        return [
+            [("🔑 كل الأكواد","users:0"),("🤝 شركاء المحلات","partners")],
+            [("📎 كشف من ملف","debtor_upload"),("📄 تقارير الأرصدة","reports:0")],
+            [("📚 السجلات","logs"),("⚙️ الإعدادات","settings")],
+            [("🏠 الرئيسية","home")]
         ]
 
     def panel(self, chat: int, message: int | None, text: str,
@@ -748,7 +755,7 @@ class AdminBot:
         for z in active_codes[:6]:
             zid=str(z.get("id") or "")
             if is_uuid(zid):rows.append([("🔑 عرض كود "+str(z.get("label") or "شريك")[:22],"pcode:"+zid)])
-        rows.append([("◀️ المتاجر","partners"),("🏠 الرئيسية","home")])
+        rows.append([("🏪 المحلات","bk"),("🏠 الرئيسية","home")])
         self.panel(chat,message,"\n".join(lines),rows)
 
     def partner_new_code(self,chat:int,store_id:str)->None:
@@ -949,7 +956,7 @@ class AdminBot:
              ("📱 حد الأجهزة", "devices:" + license_id)],
             [("✅ إعادة تفعيل" if not active else "⛔ إيقاف", "toggle:" + license_id)],
             [("📴 إعادة ضبط الأجهزة", "reset:" + license_id)],
-            [("◀️ المستخدمون", "users:0"), ("🏠 الرئيسية", "home")]
+            [("🏪 المحلات", "bk"), ("🏠 الرئيسية", "home")]
         ]
         self.panel(chat, message, text, rows)
 
@@ -1333,6 +1340,7 @@ class AdminBot:
                 parts=data.split(":")
                 if len(parts)!=3:return
                 self.debtor_output(chat,parts[1],parts[2]);return
+            if data=="more":self.panel(chat,mid,"☰ <b>المزيد</b>",self.more());return
             if data=="partners":self.partners(chat,mid);return
             if data.startswith("pstore:"):
                 self.partner_store(chat,mid,data.split(":",1)[1]);return

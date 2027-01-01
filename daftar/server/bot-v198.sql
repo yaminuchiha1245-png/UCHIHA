@@ -1,81 +1,7 @@
--- Daftar 2.3: two things.
--- 1. A shop that wrote Syrian pounds under the name of the Turkish lira puts that right from a day on, all rows or none.
--- 2. The Telegram bot reads the books: the administrator every shop, an owner and his partners only their own.
--- It adds only. Nothing that exists is changed until an owner asks for it, and versions 1.5.39 and older keep working as they do now.
+-- Daftar 2.3: the Telegram bot reads the books: the administrator every shop, an owner and his partners only their own.
+-- It adds only, and reads only: nothing of a shop is ever changed from here.
 set local lock_timeout = '5s';
 
--- ======== 1. liras that were pounds ========
-create table if not exists app_private.debt_relabel_v198(
-  id uuid primary key, store_id uuid not null, actor uuid not null, at timestamptz not null default clock_timestamp(),
-  since timestamptz not null, rate numeric not null, rows jsonb not null
-);
-revoke all on app_private.debt_relabel_v198 from public, anon, authenticated;
-alter table app_private.debt_relabel_v198 enable row level security;
-
--- The guards let an ordinary change through one row at a time, and never a payment. The function below checks the whole customer
--- before and after, and while it writes (and only then) it stands in for them. The setting cannot be reached from outside the database.
-create or replace trigger trg_guard_transaction_update before update on public.transactions for each row
-  when (coalesce(current_setting('app_private.relabel_v198', true),'') <> 'on') execute function app_private.guard_transaction_update();
-create or replace trigger trg_ledger_balance_guard_v195 before insert or update on public.transactions for each row
-  when (coalesce(current_setting('app_private.relabel_v198', true),'') <> 'on') execute function app_private.debt_guard_transaction_v195();
-
--- p_count and p_total: what the owner saw on the page. Anything else there now, and nothing is changed.
-create or replace function public.debt_relabel_v198(
-  p_store uuid,p_id uuid,p_since timestamptz,p_customers uuid[],p_rate numeric,p_count integer,p_total numeric
-)
-returns jsonb language plpgsql volatile security definer set search_path = ''
-as $function$
-declare
-  ids uuid[]; n integer; total numeric; c uuid; cur text; seen integer;
-  bad_before uuid[] := '{}'; bad_after uuid[] := '{}'; r record;
-begin
-  if auth.uid() is null or not exists(select 1 from public.store_members m where m.store_id=p_store and m.user_id=auth.uid() and m.role='owner') then
-    raise exception using errcode='42501',message='RELABEL_UNAUTHORIZED';
-  end if;
-  if p_id is null or p_since is null or p_rate is null or p_count is null or p_total is null or coalesce(cardinality(p_customers),0)=0
-    or cardinality(p_customers)>5000 or not (p_rate between 0.000001 and 9999999999) then
-    raise exception using errcode='23514',message='RELABEL_INVALID';
-  end if;
-  -- A lost answer: the same operation again is accepted and changes nothing.
-  select jsonb_array_length(x.rows) into seen from app_private.debt_relabel_v198 x where x.id=p_id and x.store_id=p_store;
-  if found then return jsonb_build_object('ok',true,'rows',seen,'repeated',true); end if;
-  for c in select distinct x from unnest(p_customers) x order by x loop
-    if not exists(select 1 from public.customers k where k.id=c and k.store_id=p_store) then
-      raise exception using errcode='42501',message='RELABEL_UNAUTHORIZED'; end if;
-    insert into app_private.debt_ledger_locks_v195 as l(customer_id,store_id,revision) values(c,p_store,1)
-      on conflict(customer_id) do update set revision=l.revision+1 where l.store_id=excluded.store_id;
-    if not found then raise exception using errcode='42501',message='RELABEL_UNAUTHORIZED'; end if;
-  end loop;
-  select array_agg(t.id),count(*),coalesce(sum(t.original_amount),0) into ids,n,total from public.transactions t
-    where t.store_id=p_store and t.customer_id=any(p_customers) and t.original_currency='TRY' and not t.is_deleted
-      and t.created_at>=p_since and coalesce(t.source_key,'') not like 'fx196:%';
-  if n<>p_count or total<>p_total or n=0 then
-    raise exception using errcode='23514',message='RELABEL_STALE',detail=jsonb_build_object('count',n,'total',total)::text; end if;
-  for c in select distinct x from unnest(p_customers) x loop foreach cur in array array['TRY','SYP'] loop
-    bad_before := bad_before||(select q.invalid_ids from app_private.debt_replay_v195(p_store,c,cur) q); end loop; end loop;
-  insert into app_private.debt_relabel_v198(id,store_id,actor,since,rate,rows)
-    select p_id,p_store,auth.uid(),p_since,p_rate,jsonb_agg(jsonb_build_object('id',t.id,'usd_amount',t.usd_amount,'rate_to_usd',t.rate_to_usd,
-      'rate_usd_syp',t.rate_usd_syp,'paid_from_row_usd',t.paid_from_row_usd,'remaining_usd',t.remaining_usd)) from public.transactions t where t.id=any(ids);
-  perform set_config('app_private.relabel_v198','on',true);
-  update public.transactions t set original_currency='SYP',usd_amount=round(t.original_amount/p_rate,4),rate_to_usd=1/p_rate,rate_usd_syp=p_rate,
-    paid_from_row_usd=case when t.usd_amount>0 then round(t.original_amount/p_rate*t.paid_from_row_usd/t.usd_amount,4) else 0 end,
-    remaining_usd=case when t.usd_amount>0 then round(t.original_amount/p_rate*t.remaining_usd/t.usd_amount,4) else 0 end,
-    updated_at=clock_timestamp() where t.id=any(ids);
-  perform set_config('app_private.relabel_v198','',true);
-  -- An invoice among them says the same as its record in the ledger.
-  update public.invoice_items i set currency='SYP' where i.currency='TRY' and i.invoice_id in (select t.invoice_id from public.transactions t where t.id=any(ids) and t.invoice_id is not null);
-  update public.invoices v set total_syp=v.total_syp+v.total_try,total_try=0 where v.total_try>0 and v.id in (select t.invoice_id from public.transactions t where t.id=any(ids) and t.invoice_id is not null);
-  for c in select distinct x from unnest(p_customers) x loop foreach cur in array array['TRY','SYP'] loop
-    bad_after := bad_after||(select q.invalid_ids from app_private.debt_replay_v195(p_store,c,cur) q); end loop; end loop;
-  if exists(select 1 from unnest(bad_after) x where not(x=any(bad_before))) then
-    raise exception using errcode='23514',message='RELABEL_PAYMENTS'; end if;
-  return jsonb_build_object('ok',true,'rows',n,'total',total);
-end;
-$function$;
-revoke all on function public.debt_relabel_v198(uuid,uuid,timestamptz,uuid[],numeric,integer,numeric) from public, anon;
-grant execute on function public.debt_relabel_v198(uuid,uuid,timestamptz,uuid[],numeric,integer,numeric) to authenticated;
-
--- ======== 2. the books in the Telegram bot ========
 -- Who may open what. A person of a shared shop is tied to his membership: taken out of the shop, the bot closes for him too.
 -- The owner of a shop that is on one phone is tied to his activation, and reads the last copy his phone sent.
 create table if not exists debt_service.telegram_links(
@@ -89,6 +15,16 @@ create table if not exists debt_service.telegram_invites(
   token_hash text primary key, store_id uuid, user_id uuid, license_id uuid,
   created_at timestamptz not null default now(), expires_at timestamptz not null, used_at timestamptz
 );
+-- One shop, one line in the bot. A shop that is shared and the activation of its owner are the same shop; trials are put aside, never deleted.
+create table if not exists debt_service.telegram_shops(key text primary key check (key ~ '^[sc][0-9a-f-]{36}$'), hidden boolean not null default false, at timestamptz not null default now());
+alter table debt_service.telegram_shops enable row level security;
+revoke all on debt_service.telegram_shops from public, anon, authenticated;
+-- The activation of a shared shop's owner: the one customer activation that carries his name.
+create or replace function debt_service.shop_license(p_store uuid) returns uuid language sql stable set search_path='' as $$
+  select case when count(*)=1 then (array_agg(l.id))[1] end from debt_service.licenses l join public.store_members m on m.store_id=p_store and m.role='owner'
+    and btrim(m.display_name)<>'' and btrim(l.label)=btrim(m.display_name) where l.kind='customer'
+$$;
+revoke all on function debt_service.shop_license(uuid) from public, anon, authenticated;
 alter table debt_service.telegram_links enable row level security;
 alter table debt_service.telegram_invites enable row level security;
 revoke all on debt_service.telegram_links, debt_service.telegram_invites from public, anon, authenticated;
@@ -148,7 +84,7 @@ returns jsonb language plpgsql volatile security definer set search_path = ''
 as $function$
 declare
   cfg debt_service.telegram_admin_config%rowtype; admin boolean; lk debt_service.telegram_links%rowtype; inv debt_service.telegram_invites%rowtype;
-  store uuid; lic uuid; d jsonb; made timestamptz; title text; role_ text; out_ jsonb; total bigint; tok text; who text; term text; skip integer; owner_id uuid; kind_ text; usr uuid;
+  store uuid; lic uuid; d jsonb; made timestamptz; title text; role_ text; out_ jsonb; total bigint; tok text; who text; term text; skip integer; owner_id uuid; kind_ text; usr uuid; card jsonb;
 begin
   if p_secret is null or p_secret !~ '^[a-f0-9]{64}$' or p_telegram_id is null or p_telegram_id<1 then return jsonb_build_object('ok',false,'error','FORBIDDEN'); end if;
   select * into cfg from debt_service.telegram_admin_config where singleton;
@@ -182,16 +118,16 @@ begin
     if p_args->>'book' ~ '^s[0-9a-f-]{36}$' then store := substr(p_args->>'book',2)::uuid; elsif p_args->>'book' ~ '^c[0-9a-f-]{36}$' then lic := substr(p_args->>'book',2)::uuid; end if;
   end if;
 
-  if p_action in ('books','people','invite','unlink') and not admin then return jsonb_build_object('ok',false,'error','FORBIDDEN'); end if;
+  if p_action in ('books','people','invite','unlink','hide') and not admin then return jsonb_build_object('ok',false,'error','FORBIDDEN'); end if;
   select l.id into owner_id from debt_service.licenses l where l.kind='owner' order by l.created_at,l.id limit 1;
   if p_action='books' then
-    select coalesce(jsonb_agg(to_jsonb(x) order by x.customers desc,x.name),'[]') into out_ from (
+    select coalesce(jsonb_agg(to_jsonb(x)||jsonb_build_object('hidden',coalesce(h.hidden,false)) order by x.customers desc,x.name),'[]') into out_ from (
       select 's'||s.id as key,s.name,'cloud' as kind,(select count(*) from public.customers c where c.store_id=s.id and not c.is_deleted) as customers,
-        (select max(m.last_seen_at) from public.store_members m where m.store_id=s.id) as at from public.stores s
+        (select m.display_name from public.store_members m where m.store_id=s.id and m.role='owner' order by m.created_at limit 1) as owner from public.stores s
       union all
-      select 'c'||l.id,coalesce(nullif(b.summary->>'shop',''),l.label),'copy',coalesce((b.summary->>'clients')::int,0),b.created_at from debt_service.licenses l
-        join lateral (select b.summary,b.created_at from debt_service.backups b where b.license_id=l.id order by b.created_at desc,b.id desc limit 1) b on true
-        where l.kind='customer' and l.backup_consent) x;
+      select 'c'||l.id,coalesce(nullif(b.summary->>'shop',''),l.label),case when b.created_at is not null then 'copy' when l.activated_at is null then 'new' else 'phone' end,coalesce((b.summary->>'clients')::int,0),l.label
+        from debt_service.licenses l left join lateral (select b.summary,b.created_at from debt_service.backups b where b.license_id=l.id and l.backup_consent order by b.created_at desc,b.id desc limit 1) b on true
+        where l.kind='customer' and not exists(select 1 from public.stores s where debt_service.shop_license(s.id)=l.id)) x left join debt_service.telegram_shops h on h.key=x.key;
     return jsonb_build_object('ok',true,'items',out_);
   elsif p_action='unlink' then
     delete from debt_service.telegram_links where id=(p_args->>'id')::uuid; if not found then return jsonb_build_object('ok',false,'error','NOT_FOUND'); end if;
@@ -199,8 +135,26 @@ begin
     return jsonb_build_object('ok',true);
   end if;
 
+  if p_action='hide' then
+    if store is null and lic is null or jsonb_typeof(p_args->'hidden') is distinct from 'boolean' then return jsonb_build_object('ok',false,'error','INVALID_REQUEST'); end if;
+    insert into debt_service.telegram_shops(key,hidden) values(p_args->>'book',(p_args->>'hidden')::boolean) on conflict(key) do update set hidden=excluded.hidden,at=now();
+    return jsonb_build_object('ok',true);
+  end if;
+  -- What the administrator has about the shop besides its book: whose it is, his activation, his partners.
+  if admin and p_action='summary' then
+    usr := case when store is not null then debt_service.shop_license(store) else lic end;
+    card := jsonb_build_object('license',usr,'store',store,'hidden',coalesce((select h.hidden from debt_service.telegram_shops h where h.key=p_args->>'book'),false),
+      'owner',coalesce((select m.display_name from public.store_members m where m.store_id=store and m.role='owner' order by m.created_at limit 1),(select l.label from debt_service.licenses l where l.id=usr and l.kind='customer')),
+      'active',(select l.active and (l.expires_at is null or l.expires_at>now()) from debt_service.licenses l where l.id=usr),'devices',(select count(*) from debt_service.devices v where v.license_id=usr and v.released_at is null),
+      'used',(select l.activated_at is not null from debt_service.licenses l where l.id=usr),
+      'partners',(select coalesce(jsonb_agg(m.display_name order by m.created_at),'[]') from public.store_members m where m.store_id=store and m.role<>'owner'),
+      'seen',(select max(m.last_seen_at) from public.store_members m where m.store_id=store));
+    if card->>'owner' is null then return jsonb_build_object('ok',false,'error','NOT_FOUND'); end if;
+  end if;
+
   if store is not null then select s.name,now() into title,made from public.stores s where s.id=store;
   elsif lic is not null then select c.doc,c.made into d,made from debt_service.book_copy(lic) c; title := coalesce(nullif(d#>>'{shop,name}',''),'دفتر الديون');
+    if d is null and card is not null then return jsonb_build_object('ok',true,'role','admin','name',card->>'owner','kind','none','card',card); end if;
     if d is null then return jsonb_build_object('ok',false,'error','NO_COPY'); end if;
   end if;
   if title is null then return jsonb_build_object('ok',false,'error','NOT_FOUND'); end if;
@@ -223,7 +177,7 @@ begin
     select coalesce(jsonb_object_agg(x.cur,x.s),'{}'),coalesce(max(x.people),0) into out_,total from (
       select b.cur,sum(b.due) s,(select count(distinct z.customer) from debt_service.book_due(store,d) z join debt_service.book_people(store,d) y on y.id=z.customer where z.due>0) people
       from debt_service.book_due(store,d) b join debt_service.book_people(store,d) p on p.id=b.customer where b.due>0 group by b.cur) x;
-    return jsonb_build_object('ok',true,'role',role_,'name',title,'kind',case when store is null then 'copy' else 'cloud' end,'at',made,'due',out_,'owing',total,
+    return jsonb_build_object('ok',true,'role',role_,'name',title,'card',card,'kind',case when store is null then 'copy' else 'cloud' end,'at',made,'due',out_,'owing',total,
       'customers',(select count(*) from debt_service.book_people(store,d)),
       'today',(select coalesce(jsonb_object_agg(y.k,y.v),'{}') from (select l.kind||':'||l.cur k,sum(l.amount) v from debt_service.book_lines(store,d) l
         where l.counts and not l.fx and (l.at at time zone 'Asia/Damascus')::date=(now() at time zone 'Asia/Damascus')::date group by 1) y));

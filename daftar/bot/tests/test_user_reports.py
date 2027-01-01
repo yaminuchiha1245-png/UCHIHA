@@ -175,7 +175,9 @@ class PDFTests(unittest.TestCase):
 
     def test_main_menu_keeps_all_management_paths_with_fewer_rows(self):
         menu=bot.AdminBot.menu()
-        self.assertLessEqual(len(menu),6)
+        self.assertLessEqual(len(menu),4)
+        menu=menu+bot.AdminBot.more()
+        self.assertLessEqual(len(menu),8)
         callbacks={cmd for row in menu for _text,cmd in row}
         self.assertTrue({"users:0","wallets:0","reports:0","debtor_upload",
                          "code","topups:0","orders:0","alerts",

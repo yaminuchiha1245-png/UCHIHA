@@ -93,7 +93,7 @@ class Books:
         if x.get("ok"):
             return x
         code = str(x.get("error") or "")
-        back = [[("📒 المحلات", "bk"), HOME]] if user == self.admin else ([] if code in ("INVITE", "NOT_LINKED", "INACTIVE") else [[HOME]])
+        back = [[("🏪 المحلات", "bk"), HOME]] if user == self.admin else ([] if code in ("INVITE", "NOT_LINKED", "INACTIVE") else [[HOME]])
         self.show(user, mid, "⚠️ " + WORDS.get(code, "تعذر فتح الحساب الآن. جرّب بعد قليل."), back)
         return None
 
@@ -127,15 +127,15 @@ class Books:
             self.summary(user, mid, "")
             return True
         p = data.split(":")
-        if p[0] not in ("bk", "bs", "bc", "bu", "bp", "bf", "br", "bw", "bi", "bx", "by"):
+        if p[0] not in ("bk", "bs", "bc", "bu", "bp", "bf", "br", "bw", "bi", "bx", "by", "bh"):
             return False
         self.db.clear_flow(user)
         if p[0] == "bk":
-            self.shops(user, mid)
+            self.shops(user, mid, len(p) > 1)
             return True
         book = "" if len(p) < 2 or p[1] == "0" else self.val(p[1])
         if user == self.admin and not book:
-            self.show(user, mid, "انتهت صلاحية هذا الزر. افتح القائمة من جديد.", [[("📒 المحلات", "bk"), HOME]])
+            self.show(user, mid, "انتهت صلاحية هذا الزر. افتح القائمة من جديد.", [[("🏪 المحلات", "bk"), HOME]])
             return True
         arg = p[2] if len(p) > 2 else ""
         if p[0] == "bs":
@@ -151,6 +151,9 @@ class Books:
             self.tg.send(user, "🔎 اكتب اسم العميل أو رقم هاتفه:")
         elif p[0] == "br":
             self.recent(user, mid, book, "payment" if arg == "p" else "purchase", int(p[3]) if len(p) > 3 and p[3].isdigit() else 0)
+        elif p[0] == "bh":
+            if self.ask(user, "hide", mid, book=book, hidden=arg == "1"):
+                self.shops(user, mid, arg != "1")
         elif p[0] == "bw":
             self.people(user, mid, book)
         elif p[0] == "bi":
@@ -163,30 +166,58 @@ class Books:
         return True
 
     # ---- pages ----
-    def shops(self, user: int, mid: int | None) -> None:
+    def shops(self, user: int, mid: int | None, aside: bool = False) -> None:
         x = self.ask(user, "books", mid)
         if not x:
             return
-        rows = [[(f"{'🏪' if s['kind'] == 'cloud' else '📱'} {s['name'][:28]} · {s['customers']}", "bs:" + self.ref(s["key"]))] for s in x["items"][:40]]
-        self.show(user, mid, "📒 <b>حسابات المحلات</b>\n\n🏪 محل مشترك، أرقامه مباشرة.\n📱 محل على هاتف واحد، من آخر نسخة وصلت للسيرفر.\n\nاختر محلًا:" if rows else "لا توجد محلات بعد.", rows + [[HOME]])
+        mine, rest = [s for s in x["items"] if s["hidden"] == aside], [s for s in x["items"] if s["hidden"] != aside]
+        rows = []
+        for s in mine[:40]:
+            n = f"{s['customers']} عميل" if s["kind"] in ("cloud", "copy") else "لم يُفعّل بعد" if s["kind"] == "new" else "بلا نسخة"
+            rows.append([(f"{'🧪' if aside else '⏳' if s['kind'] == 'new' else '🏪'} {s['name'][:30]} · {n}", "bs:" + self.ref(s["key"]))])
+        if aside:
+            self.show(user, mid, "🧪 <b>التجارب</b>\n\nمحلات وأكواد وضعتها جانبًا. لم يُحذف منها شيء." if rows else "🧪 لا توجد تجارب.", rows + [[("🏪 المحلات", "bk"), HOME]])
+            return
+        if rest:
+            rows.append([(f"🧪 التجارب ({len(rest)})", "bk:h")])
+        live = [s for s in mine if s["kind"] != "new"]
+        text = [f"🏪 <b>المحلات</b>: {len(live)}"] + [f"• <b>{esc(s['name'])}</b>" + (f" · صاحبه {esc(s['owner'])}" if s.get("owner") and s["owner"] != s["name"] else "") for s in live[:25]]
+        self.show(user, mid, "\n".join(text) if mine else "لا توجد محلات بعد.", rows + [[("➕ محل جديد", "code"), HOME]])
 
     def summary(self, user: int, mid: int | None, book: str, x: dict | None = None) -> None:
         x = x or self.ask(user, "summary", mid, book=book)
         if not x:
             return
-        k = self.ref(book) if book else "0"
+        k, c = self.ref(book) if book else "0", x.get("card") or {}
         t = [f"🏪 <b>{esc(x['name'])}</b>"]
-        if x["kind"] == "copy":
-            t.append(f"من نسخة {when(x['at'])}")
-        t.append("\n<b>ديون على العملاء</b>")
-        t += [f"{NAMES[c]}: <b>{money(c, x['due'][c])}</b>" for c in ("SYP", "USD", "TRY") if dec(x["due"].get(c)) > 0] or ["لا توجد ديون."]
-        t.append(f"{x['owing']} عليهم دين من أصل {x['customers']} عميل")
-        day = {w: parts({c: x["today"].get(f"{w}:{c}", 0) for c in SIGN}) for w in ("purchase", "payment")}
-        if any(day.values()):
-            t.append("\n<b>اليوم</b>")
-            t += [f"{n}: {day[w]}" for w, n in (("purchase", "ديون"), ("payment", "دفعات")) if day[w]]
-        rows = [[("👥 العملاء", f"bc:{k}:0"), ("🔎 بحث", f"bf:{k}")], [("🧾 آخر المشتريات", f"br:{k}:b"), ("💵 آخر الدفعات", f"br:{k}:p")]]
-        rows += [[("🔑 دخول صاحب المحل وشركائه", f"bw:{k}")], [("📒 المحلات", "bk"), HOME]] if user == self.admin else [[("🔄 تحديث", f"bs:{k}")]]
+        if c:
+            t.append(f"👤 صاحبه: {esc(c['owner'])}" + (" · ⛔ كوده موقوف" if c.get("active") is False else ""))
+            if c.get("partners"):
+                t.append(f"🤝 شركاؤه {len(c['partners'])}: " + "، ".join(esc(p or "شريك") for p in c["partners"][:12]))
+            elif not c.get("store"):
+                t.append("📱 دفتره على هاتف واحد، بلا شركاء")
+        if x["kind"] == "none":
+            t.append("\nلا توجد نسخة من دفتره على السيرفر. يوافق صاحبه على النسخ من إعدادات التطبيق فتظهر حساباته هنا." if c.get("used") else "\nلم يُفعّل الكود على أي جهاز بعد.")
+            rows = []
+        else:
+            if x["kind"] == "copy":
+                t.append(f"🕘 من نسخة {when(x['at'])}")
+            t.append("\n<b>ديون على العملاء</b>")
+            t += [f"{NAMES[u]}: <b>{money(u, x['due'][u])}</b>" for u in ("SYP", "USD", "TRY") if dec(x["due"].get(u)) > 0] or ["لا توجد ديون."]
+            t.append(f"{x['owing']} عليهم دين من أصل {x['customers']} عميل")
+            day = {w: parts({u: x["today"].get(f"{w}:{u}", 0) for u in SIGN}) for w in ("purchase", "payment")}
+            if any(day.values()):
+                t.append("\n<b>اليوم</b>")
+                t += [f"{n}: {day[w]}" for w, n in (("purchase", "ديون"), ("payment", "دفعات")) if day[w]]
+            rows = [[("👥 العملاء", f"bc:{k}:0"), ("🔎 بحث", f"bf:{k}")], [("🧾 آخر المشتريات", f"br:{k}:b"), ("💵 آخر الدفعات", f"br:{k}:p")]]
+        if user == self.admin:
+            own = ([("🔑 الكود والرصيد", "user:" + c["license"])] if c.get("license") else []) + ([("🤝 الشركاء", "pstore:" + c["store"])] if c.get("store") else [])
+            rows += [own] if own else []
+            if x["kind"] != "none":
+                rows.append([("🔗 دخول البوت لصاحب المحل وشركائه", f"bw:{k}")])
+            rows += [[("↩️ أعده إلى المحلات", f"bh:{k}:0") if c.get("hidden") else ("🧪 ضعه مع التجارب", f"bh:{k}:1")], [("🏪 المحلات", "bk"), HOME]]
+        else:
+            rows.append([("🔄 تحديث", f"bs:{k}")])
         self.show(user, mid, "\n".join(t), rows)
 
     def customers(self, user: int, mid: int | None, book: str, skip: int, term: str = "", everyone: bool = False) -> None:
