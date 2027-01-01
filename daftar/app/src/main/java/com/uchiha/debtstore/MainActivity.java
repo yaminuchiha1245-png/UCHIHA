@@ -69,7 +69,7 @@ public class MainActivity extends Activity {
     /** The pages lie behind the phone's bars. */
     @SuppressWarnings("deprecation") private static final int BEHIND = View.SYSTEM_UI_FLAG_LAYOUT_STABLE | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION;
 
-    private final Keys keys = new Keys();
+    private Keys keys;
     /** Shop requests may overlap, so a slow one does not hold up the others. The service and files are handled one at a time, in order. */
     private final ExecutorService net = Executors.newFixedThreadPool(4), desk = Executors.newSingleThreadExecutor(), disk = Executors.newSingleThreadExecutor();
     private WebView web;
@@ -90,8 +90,10 @@ public class MainActivity extends Activity {
     @Override protected void onCreate(Bundle saved) {
         super.onCreate(saved);
         light = getSharedPreferences("look", MODE_PRIVATE).getBoolean("light", false);
-        book = new Vault(new File(getFilesDir(), "book"), keys);
-        blocks = new Blocks(new File(getFilesDir(), "days"), keys);
+        File place = new File(getFilesDir(), "book"), days = new File(getFilesDir(), "days");
+        keys = new Keys(new File(getFilesDir(), "keys"), () -> saved(place) || saved(days) || !getSharedPreferences("uchiha_secure_state_v1", MODE_PRIVATE).getAll().isEmpty());
+        book = new Vault(place, keys);
+        blocks = new Blocks(days, keys);
         turn(false);
         files = new Files(this);
         barcode = new Barcode(this);
@@ -312,8 +314,12 @@ public class MainActivity extends Activity {
     /* ---- the book ---- */
     private static final String[] OLD_SLOTS = {"state", "state_prev1", "state_prev2", "state_prev3"};
 
+    private static boolean saved(File dir) { String[] all = dir.list(); return all != null && all.length > 0; }
+
+    /** Also asked again by the owner when the first answer was that it does not open: the phone's key store may only have been slow. */
     String openBook() {
         try {
+            unreadable = false;
             if (book.used()) {
                 String text = book.load();
                 if (book.fellBack()) say("استُرجعت آخر نسخة سليمة من الدفتر");
@@ -358,6 +364,7 @@ public class MainActivity extends Activity {
             for (String part : new String[]{"clients", "entries", "accounts"}) if (incoming.optJSONArray(part) == null) return false;
             if (!incoming.optBoolean("setupDone")) return false;
             book.checkpoint("before-restore");
+            keys.renew();
             book.save(text);
             unreadable = false;
             return true;

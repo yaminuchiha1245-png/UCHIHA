@@ -32,7 +32,9 @@ import java.nio.charset.StandardCharsets;
 public class PhoneTest {
     private static final String OLD = "{\"version\":1,\"setupDone\":true,\"shop\":{\"name\":\"بقالة قديمة\"},\"clients\":[{\"id\":\"C1\",\"name\":\"أبو خالد\"}],\"entries\":[],\"accounts\":[{\"id\":\"A\",\"name\":\"المالك\",\"role\":\"owner\",\"pinHash\":\"x\"}]}";
     private final Context app = InstrumentationRegistry.getInstrumentation().getTargetContext();
-    private final Keys keys = new Keys();
+    private final Keys keys = keys();
+
+    private Keys keys() { return new Keys(new File(app.getFilesDir(), "keys"), () -> false); }
 
     private SharedPreferences old() { return app.getSharedPreferences("uchiha_secure_state_v1", Context.MODE_PRIVATE); }
     private File book() { return new File(app.getFilesDir(), "book"); }
@@ -64,7 +66,7 @@ public class PhoneTest {
         vault.save(whole);
         long took = (System.nanoTime() - start) / 1_000_000;
         Log.i("DaftarTest", "saved " + whole.length() / 1024 + " KB in " + took + " ms");
-        assertEquals(whole, new Vault(book(), new Keys()).load());
+        assertEquals(whole, new Vault(book(), keys()).load());
         assertTrue("took " + took + " ms", took < 2500);
     }
 
@@ -79,7 +81,7 @@ public class PhoneTest {
         long start = System.nanoTime();
         for (int i = 100; i < 465; i++) assertTrue(days.save("day-" + i, day));
         long wrote = (System.nanoTime() - start) / 365 / 1000;
-        Blocks again = new Blocks(dir, new Keys());
+        Blocks again = new Blocks(dir, keys());
         start = System.nanoTime();
         for (int i = 100; i < 465; i++) assertEquals(day, again.load("day-" + i));
         long read = (System.nanoTime() - start) / 365 / 1000;

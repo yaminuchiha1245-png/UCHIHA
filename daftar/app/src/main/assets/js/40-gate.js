@@ -87,7 +87,7 @@ screens.setup = (s) => '<div class="gsc sc"><div class="ghead"></div><div class=
 function create(v, pin) { const f = S.normalize(S.base()), a = { id: U.uid('ACC'), name: v.owner.trim(), role: 'owner', pinHash: '', permissions: { purchase: true, payment: true, clients: true } }; f.setupDone = true; f.shop.name = v.shop.trim(); f.accounts = [a]; f.activeAccountId = a.id; S.data = f; S.setPin(a, pin); a.pinLen = pin.length; D.ledger.changed(); S.touch(); S.flush(); S.account = a.id; S.audit('إنشاء الدفتر', 'إعداد التطبيق لأول مرة'); enter(a, ''); }
 
 /* ---- the saved book could not be read ---- */
-screens.recover = () => '<div class="gsc sc"><div class="ghead"></div><div class="gbox">' + art('cloudUp') + '<h1>الدفتر يحتاج استعادة</h1><p class="say">تعذرت قراءة الملف المحفوظ على الجهاز، فأوقفنا الكتابة فوقه. اختر نسخة احتياطية لاستعادة الدفتر منها.</p>' + btn('اختيار ملف نسخة احتياطية', 'gate-file', { cls: 'ink', ic: 'upload' }) + btn('النسخ المحفوظة في الخدمة', SV.licensed() ? 'gate-backups' : 'gate-activate', { ic: 'history' }) + btn('تواصل مع الإدارة', 'gate-help', { ic: 'headset' }) + '</div></div>';
+screens.recover = () => '<div class="gsc sc"><div class="ghead"></div><div class="gbox">' + art('cloudUp') + '<h1>لم يُفتح الدفتر</h1><p class="say">سجلاتك ما زالت على الجهاز ولم نكتب فوقها. قد يكون الهاتف بطيئًا لحظة فتحها، فأعد المحاولة أولًا.</p>' + btn('إعادة المحاولة', 'gate-again', { cls: 'ink', ic: 'refresh' }) + btn('استعادة من ملف نسخة احتياطية', 'gate-file', { ic: 'upload' }) + btn('النسخ المحفوظة في الخدمة', SV.licensed() ? 'gate-backups' : 'gate-activate', { ic: 'history' }) + btn('تواصل مع الإدارة', 'gate-help', { ic: 'headset' }) + '</div></div>';
 
 /* ---- backups kept by the service ---- */
 P.backupLines = (a, act) => UI.strips(a.map((b) => UI.row({ k: b.id, act, d: { id: b.id }, lead: UI.ico('history'), t: U.dayName(b.created_at) + '، ' + U.time(b.created_at), s: esc(b.summary?.shop || 'دفتر الديون') + '، ' + U.nClients(Number(b.summary?.clients) || 0) + ' و' + U.nOps(Number(b.summary?.entries) || 0), end: '<span class="swap">' + (act === 'copy-support' ? 'استخراج' : 'استعادة') + '</span>' })), 'bk');
@@ -142,7 +142,7 @@ UI.on({
 });
 UI.on({
   'gate-close': () => G.next(), 'gate-try': () => G.show('setup'), 'gate-back': () => G.back(), 'gate-go': () => { if (S.account) G.hide(); else G.show('lock', { v: '' }); }, 'gate-ask': () => support(G.s?.other ? 'مرحبًا، أريد نقل تفعيل دفتر الديون إلى هذا الجهاز.\nالكود: ' + String(G.s.code || '').trim() + (S.data.setupDone ? '\nالمحل: ' + S.data.shop.name : '') : 'مرحبًا، أريد طلب كود تفعيل لتطبيق دفتر الديون.'), 'gate-help': () => support(SV.supportText()), 'gate-activate': () => G.show('activate', { canClose: true }),
-  'gate-backups': () => { G.show('backups', { from: G.name, fs: G.s }); loadBackups(); }, 'gate-reload': loadBackups, 'gate-file': () => P.restoreFile(),
+  'gate-backups': () => { G.show('backups', { from: G.name, fs: G.s }); loadBackups(); }, 'gate-reload': loadBackups, 'gate-again': () => location.reload(), 'gate-file': () => P.restoreFile(),
   'gate-restore': async () => { const v = await UI.choose({ title: 'استعادة نسخة احتياطية', list: [{ v: 'file', t: 'من ملف على الجهاز', ic: 'file' }, { v: 'cloud', t: 'من النسخ المحفوظة في الخدمة', ic: 'cloud' }] }); if (v === 'file') P.restoreFile(); else if (v === 'cloud') UI.acts['gate-backups'](); },
   'gate-pick': async (d) => { const r = await SV.call('download', { backup_id: d.id }); if (!r.ok) { UI.toast(SV.errorText(r), { bad: true }); return; } await P.restoreFrom(r.snapshot); }
 });
